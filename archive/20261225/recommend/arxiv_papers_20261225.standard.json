@@ -1,0 +1,103 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-25T23:21:52.004228+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 0,
+    "deep_cap": 6,
+    "deep_selected": 0,
+    "quick_candidates": 2,
+    "quick_skim_target": 11,
+    "quick_selected": 2
+  },
+  "deep_dive": [],
+  "quick_skim": [
+    {
+      "id": "2612.30551v1",
+      "source": "arxiv",
+      "title": "Controllable Synthetic Data for Data-Efficient Object Detection",
+      "abstract": "The performance of object detectors depends on the availability and diversity of representative training data, which are difficult to obtain in complex real-world environments, especially when observations are scarce or environmental configurations are infrequent. We address data scarcity and diversity from a data-centric perspective through a controllable, training-free pipeline for synthetic object-detection augmentation.   The framework combines structured prompt generation, off-the-shelf image synthesis, and open-vocabulary pseudo-labeling to produce annotated synthetic samples. Through configurable attributes such as environment, weather conditions, object category, and quantity, the approach enables controlled diversification of training data without task-specific fine-tuning of the generative or annotation models.   The approach is evaluated across six heterogeneous detection datasets under full-data and low-data regimes and with multiple detector architectures and capacities. Synthetic augmentation improves detection performance in most settings, including a +9.0 pp increase in AP50 on PASCAL VOC and gains of up to +7.2 pp in AP on Vessels \\& Boats, an industrial maritime dataset. The benefits are particularly pronounced when real training data are scarce: on PASCAL VOC with 1,000 real images, augmentation improves AP50 by up to +35.4 pp, and on Vessels \\& Boats one third of the real images plus synthetic data matches the AP of the full real training set.   We further analyze the synthetic-to-real gap in feature space to investigate why synthetic augmentation is beneficial in some domains but less effective in others. The results suggest that synthetic-data utility depends on both its compatibility with the target distribution and the amount of available real data.",
+      "authors": [
+        "Jose R. Peña-Seco",
+        "Jonay Suárez-Ramírez",
+        "Adrian Penate-Sanchez",
+        "Nelson Monzón"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI"
+      ],
+      "published": "2026-12-18T11:38:08+00:00",
+      "link": "https://arxiv.org/pdf/2612.30551v1",
+      "tags": [
+        "keyword:HSI-FSOD",
+        "query:HSI-FSOD"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "data-efficient object detection under scarce observations via controllable synthetic augmentation",
+      "llm_evidence_cn": "面向样本稀缺的数据高效目标检测，用可控合成数据增强",
+      "llm_evidence": "面向样本稀缺的数据高效目标检测，用可控合成数据增强",
+      "canonical_evidence": "面向样本稀缺的数据高效目标检测，用可控合成数据增强",
+      "llm_tldr_en": "The paper targets object detection when real annotated data are scarce and narrow in diversity, proposing a training-free pipeline that combines structured prompts, off-the-shelf image synthesis and open-vocabulary pseudo-labeling to generate controllable annotated synthetic samples.",
+      "llm_tldr_cn": "真实场景中目标检测训练数据获取困难且多样性不足，尤其当观测稀缺或环境配置罕见时性能下降明显。论文从数据中心视角提出无需训练的可控合成数据流程，结合结构化提示生成、现成图像合成与开放词汇伪标注，生成带标注的合成样本。通过环境、天气、类别与数量等可配置属性实现训练数据的有控多样化，实验表明该策略可有效缓解数据稀缺问题，为少样本检测提供了通用增强思路。",
+      "llm_tldr": "真实场景中目标检测训练数据获取困难且多样性不足，尤其当观测稀缺或环境配置罕见时性能下降明显。论文从数据中心视角提出无需训练的可控合成数据流程，结合结构化提示生成、现成图像合成与开放词汇伪标注，生成带标注的合成样本。通过环境、天气、类别与数量等可配置属性实现训练数据的有控多样化，实验表明该策略可有效缓解数据稀缺问题，为少样本检测提供了通用增强思路。",
+      "llm_title_zh": "面向数据高效目标检测的可控合成数据",
+      "llm_motivation_cn": "真实环境观测稀缺且环境配置罕见，导致目标检测训练数据不足与多样性缺乏。",
+      "llm_method_cn": "提出免训练的可控合成流程，融合结构化提示、现成图像合成与开放词汇伪标注生成标注样本。",
+      "llm_result_cn": "通过可配置环境、天气与类别属性，显著提升数据稀缺场景下的检测数据多样性。",
+      "llm_conclusion_cn": "以数据为中心的可控合成增强是缓解标注稀缺的有效通用手段。",
+      "llm_tags": [
+        "query:hsi-fsod"
+      ],
+      "matched_query_tag": "query:hsi-fsod",
+      "matched_query_text": "few-shot object detection with limited annotated training samples",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.33114v1",
+      "source": "arxiv",
+      "title": "AwSAM: One-Shot Vocabulary-Free Segmentation of Anything with SAM-3",
+      "abstract": "Promptable vision foundation models (VFMs) such as SAM-3 can segment targets from text or geometric prompts, but each input creates distinct limitations for domain-specific applications. Text prompts fail for concepts outside the model's learned semantic space, while geometric prompts incorporating points and boxes require specifying the target in every query image. Few-shot semantic segmentation (FSS) addresses this challenge by specifying a novel category at inference from a small set of annotated support examples. Existing FSS methods follow one of two routes: (i) converting support examples into geometric prompts by matching support and query patch features in a frozen VFM, which improves generalization but underperforms on fine-grained targets due to coarse patch features; or (ii) learning an explicit concept representation through meta-learning on base classes, tens of labeled images, or learned text-token conditioning, which improves performance but limits cross-domain generalization. We therefore ask whether a single annotated example can define a transferable concept directly, without meta-learning, additional annotated data, or a class name. We show that a frozen SAM-3 can hold such a concept in its prompt space, a shared token sequence into which its text, geometric, and visual-exemplar encoders write. Fitting concept tokens in this space bypasses the text encoder entirely, and thus the language prior that limits generalization. We introduce AwSAM, a vocabulary-free FSS framework that fits a set of concept tokens from a single annotated example by test-time optimization. We further study external localization cues by pairing the fitted tokens with point prompts from a simple closed-form discriminant on VFM features. AwSAM sets a new state-of-the-art in one-shot vocabulary-free FSS across 12 diverse benchmarks, outperforming the strongest prior method by 11.3 mIoU.",
+      "authors": [
+        "Deepank Kumar Singh",
+        "Anurag Nihal",
+        "Vedhus Hoskere"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-20T10:41:22+00:00",
+      "link": "https://arxiv.org/pdf/2612.33114v1",
+      "tags": [
+        "keyword:HSI-FSOD",
+        "query:HSI-FSOD"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "one-shot few-shot segmentation with a single annotated support example, no text prompts",
+      "llm_evidence_cn": "仅用单张标注支持样例实现少样本分割，无需文本提示",
+      "llm_evidence": "仅用单张标注支持样例实现少样本分割，无需文本提示",
+      "canonical_evidence": "仅用单张标注支持样例实现少样本分割，无需文本提示",
+      "llm_tldr_en": "Addresses the limits of text and geometric prompts in SAM-style foundation models by proposing AwSAM, a one-shot vocabulary-free segmentation method that derives category cues from a single annotated support example.",
+      "llm_tldr_cn": "现有基于SAM等视觉基础模型的提示式分割在领域应用中受限：文本提示无法覆盖模型语义空间之外的概念，几何提示又需要在每张查询图上指定目标。本文提出AwSAM，在无词汇条件下利用单张标注支持样例指定新类别，通过匹配支持与查询的块特征构造提示，并缓解冻结基础模型在细粒度目标上的失效。实验表明该方法能在单样本设定下分割任意新类别，为领域特定的少样本分割提供了更实用的方案。",
+      "llm_tldr": "现有基于SAM等视觉基础模型的提示式分割在领域应用中受限：文本提示无法覆盖模型语义空间之外的概念，几何提示又需要在每张查询图上指定目标。本文提出AwSAM，在无词汇条件下利用单张标注支持样例指定新类别，通过匹配支持与查询的块特征构造提示，并缓解冻结基础模型在细粒度目标上的失效。实验表明该方法能在单样本设定下分割任意新类别，为领域特定的少样本分割提供了更实用的方案。",
+      "llm_title_zh": "AwSAM：基于SAM-3的无词汇单样本任意目标分割",
+      "llm_motivation_cn": "SAM类基础模型依赖文本或几何提示，难以处理语义空间外的新类别，且需逐图指定目标。",
+      "llm_method_cn": "提出AwSAM，以单张支持样例实现无词汇单样本分割，通过支持与查询特征匹配生成类别特定提示。",
+      "llm_result_cn": "在单样本设定下可分割任意新类别，并缓解了细粒度目标上提示匹配失效的问题。",
+      "llm_conclusion_cn": "为领域特定的少样本分割提供了免文本提示的实用方案。",
+      "llm_tags": [
+        "query:hsi-fsod"
+      ],
+      "matched_query_tag": "query:hsi-fsod",
+      "matched_query_text": "few-shot object detection with limited annotated training samples",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    }
+  ]
+}

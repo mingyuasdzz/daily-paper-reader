@@ -1,0 +1,41 @@
+{
+  "date": "20261225",
+  "date_label": "",
+  "generated_at": "2026-12-25 23:22:14 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.30551v1",
+      "route": "202612/25/2612.30551v1-controllable-synthetic-data-for-data-efficient-object-detection",
+      "title": "Controllable Synthetic Data for Data-Efficient Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向样本稀缺的数据高效目标检测，用可控合成数据增强",
+      "first_seen_at": "2026-12-25 23:22:14 UTC",
+      "updated_at": "2026-12-25 23:22:14 UTC"
+    },
+    {
+      "paper_id": "2612.33114v1",
+      "route": "202612/25/2612.33114v1-awsam-one-shot-vocabulary-free-segmentation-of-anything-with-sam-3",
+      "title": "AwSAM: One-Shot Vocabulary-Free Segmentation of Anything with SAM-3",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "仅用单张标注支持样例实现少样本分割，无需文本提示",
+      "first_seen_at": "2026-12-25 23:22:14 UTC",
+      "updated_at": "2026-12-25 23:22:14 UTC"
+    }
+  ]
+}

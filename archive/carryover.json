@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-25T07:59:28.209230+00:00",
-  "updated_date": "20261216-20261225",
+  "generated_at": "2026-12-25T23:21:52.004951+00:00",
+  "updated_date": "20261225",
   "carryover_days": 9,
   "tag_states": {
     "HSI-FSOD": {
-      "updated_date": "20261216-20261225",
+      "updated_date": "20261225",
       "carryover_days": 9,
       "items": []
     }
