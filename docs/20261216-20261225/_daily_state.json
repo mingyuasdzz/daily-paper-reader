@@ -1,8 +1,73 @@
 {
   "date": "20261216-20261225",
   "date_label": "2026-12-16 ~ 2026-12-25",
-  "generated_at": "2026-12-25 07:08:26 UTC",
+  "generated_at": "2026-12-25 08:00:10 UTC",
   "recommend_exists": true,
-  "run_count": 1,
-  "papers": []
+  "run_count": 2,
+  "papers": [
+    {
+      "paper_id": "2612.28858v1",
+      "route": "20261216-20261225/2612.28858v1-towards-a-universal-optical-foundation-model-for-earth-observation",
+      "title": "Towards a Universal Optical Foundation Model for Earth Observation",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "频谱无关分词器配合波段身份编码，支持遥感影像任意波段子集",
+      "first_seen_at": "2026-12-25 08:00:10 UTC",
+      "updated_at": "2026-12-25 08:00:10 UTC"
+    },
+    {
+      "paper_id": "2612.29998v1",
+      "route": "20261216-20261225/2612.29998v1-spectral-perturbation-based-active-learning-for-tiny-object-detection",
+      "title": "Spectral Perturbation based Active Learning for Tiny Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "用频域特征扰动主动学习降低小目标检测标注成本",
+      "first_seen_at": "2026-12-25 08:00:10 UTC",
+      "updated_at": "2026-12-25 08:00:10 UTC"
+    },
+    {
+      "paper_id": "2612.32887v1",
+      "route": "20261216-20261225/2612.32887v1-appearance-and-structure-aligned-image-generation-for-domain-adaptive-object-detection",
+      "title": "Appearance and Structure-aligned Image Generation For Domain Adaptive Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向无标注目标域的检测，通过数据生成缓解标注稀缺",
+      "first_seen_at": "2026-12-25 08:00:10 UTC",
+      "updated_at": "2026-12-25 08:00:10 UTC"
+    },
+    {
+      "paper_id": "2612.36264v1",
+      "route": "20261216-20261225/2612.36264v1-manioov-dual-sided-manifold-learning-for-few-shot-out-of-vocabulary-object-detection",
+      "title": "ManiOOV: Dual-Sided Manifold Learning for Few-Shot Out-of-Vocabulary Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "有限标注下的少样本目标检测与词汇外拒绝",
+      "first_seen_at": "2026-12-25 08:00:10 UTC",
+      "updated_at": "2026-12-25 08:00:10 UTC"
+    }
+  ]
 }

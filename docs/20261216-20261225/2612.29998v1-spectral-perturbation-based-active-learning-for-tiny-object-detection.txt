@@ -1,0 +1,461 @@
+Title: Spectral Perturbation based Active Learning for Tiny Object Detection
+
+URL Source: https://arxiv.org/pdf/2612.29998v1
+
+Published Time: Mon, 21 Dec 2026 01:55:42 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Spectral Perturbation based Active Learning for Tiny Object Detection 
+
+## Shreyangshu Bera 1, Md Shazid Islam 1, Saketh Bachu 2∗, B.S. Manjunath 3, Amit Roy-Chowdhury 1
+
+> 1
+
+University of California, Riverside 
+
+> 2
+
+EvenUp Inc. 
+
+> 3
+
+University of California, Santa Barbara {sbera004, misla048, sbach008, amitrc}@ucr.edu, manj@ucsb.edu 
+
+Abstract 
+
+Tiny Object Detection (TOD) continues to struggle on stan-dard benchmarks and in practice, this issue is exacerbated by the high cost and labor of annotating tiny targets. Active Learn-ing (AL) can mitigate this labeling burden, but current meth-ods falter in TOD because standard uncertainty metrics inspect only detected predictions, ignoring pervasive false negatives. To surface these false negatives, we probe the model’s feature representations in the frequency domain. We observe that after deep convolutional encoding, the discriminative information of tiny objects is concentrated predominantly in the low-to-mid frequency band, while high-frequency components con-tain a greater proportion of aliased residuals. Based on this insight, we propose SALT ( Spectral perturbation based Active 
+
+Learning for Tiny Object Detection), which applies adaptive low-pass filtering to the feature map and compares predic-tions before and after filtering, revealing missed detections that emerge and fragile detections that collapse. These dis-crepancy signals reveal where the model’s tiny-object repre-sentations are underrepresented, prioritizing those samples for annotation to maximize detection performance. SALT outper-forms existing AL methods in nearly all settings across four TOD benchmarks and three detector architectures. Using 25% of the training images, SALT even performs better than mod-els trained on complete labeled data, specifically on RareSpot with YOLOv5, as well as on VisDrone with Faster R-CNN in terms of AP 50 and FCOS in terms of AP. 
+
+## 1 Introduction 
+
+TOD has critical applications in aerial surveillance, au-tonomous driving, maritime rescue and wildlife monitor-ing (Hua and Chen 2025; Zhu et al. 2021; Zhang et al. 2025; Cheng et al. 2023; Yu et al. 2020), yet it remains one of the most challenging problems in modern object detection. Tiny objects occupy fewer than 16 × 16 pixels (Wang et al. 2021), resulting in weak feature responses after convolutional en-coding and making their appearance nearly indistinguishable from background clutter (Bian et al. 2025; Sun et al. 2025b; Yu et al. 2020). Beyond the detection challenge itself, anno-tating objects at this scale is particularly tedious as it demands 
+
+> ∗
+
+The majority of this work was completed while the author was at the University of California, Riverside. Copyright © 2027, Association for the Advancement of Artificial Intelligence (www.aaai.org). All rights reserved. 
+
+Figure 1: Difference between existing AL methods and SALT. Prior acquisition functions estimate uncertainty based only on detected boxes, leaving missed objects (red dashed box, “FNs”) unselected. SALT instead applies low-pass fil-tering to the feature space and compares the detector’s pre-dictions before and after filtering. Suppressing unreliable high-frequency components pushes weak tiny-object activa-tions above threshold ( ∆ Objectness), so latent FNs emerge as new detections (green dashed box, “Recovered FNs”). In-corporating these recovered FNs alongside detected objects yields a better assessment of image-level model uncertainty. domain-specific expertise, imposes a high cognitive load on annotators, and remains prone to frequent labeling errors (Al-dubaikhi and Patel 2025), making fully supervised training with fully annotated large datasets prohibitively expensive. Although AL offers a principled solution by iteratively se-lecting the most informative samples from a large unlabeled pool for expert annotation, its effectiveness in TOD remains limited. A closer inspection reveals that this limitation arises from how existing AL acquisition functions are formulated for ob-ject detection. Most current methods operate exclusively on post-threshold predictions, quantifying informativeness only over detected bounding boxes. For tiny objects, the dominant source of error is not misclassification, but complete detec-tion failure. Acquisition functions that evaluate uncertainty arXiv:2612.29998v1 [cs.CV] 18 Dec 2026 0–10 10–20 20–30 30–40 40–50 50–60 60–70 70–80 80–90 ≥90 Removed frequency band (% of highest frequency) 020 40 60 80 100 120 
+
+> Proportion of TP (%) (after / before frequency band removal)  100%
+> Without frequency band removal
+
+Figure 2: Effect of removing one frequency band on TOD. 
+
+Each bar removes one frequency band from feature map P3
+
+of a YOLOv5 model trained on the full VisDrone train set. The bar shows the share of true positives on tiny objects (area 
+
+< 256 pixels) that the detector still finds on the VisDrone 
+
+test set, compared with no removal (dashed line, 100%). Each band covers a range of radial frequencies across all directions, expressed as a percentage of the highest frequency the feature map can represent. only among detected objects therefore operate on a minority of relevant signals, leaving the model’s true blind spots en-tirely unselected. Addressing this limitation requires probing the feature representations rather than their filtered outputs. In this paper, we identify the frequency structure of tiny-object features as the key to exposing these blind spots. In convolutional neural networks, deeper stages progressively attenuate spatial information (Li et al. 2020; Zhang 2019), and tiny objects, lacking sufficient spatial extent, concentrate most of their discriminative signal in low-to-mid frequency bands (Sun et al. 2025b). We verify this empirically in Fig. 2: removing the lowest (0–10)% of the frequency spectrum from the highest-resolution feature map of the feature pyramid net-work (FPN) reduces the number of true-positive tiny-object detections to 32.9% of that without filtering, whereas re-moving the highest band ( ≥90%) keeps it at 100%. This high-frequency band contains substantial aliasing noise in-troduced by downsampling (Fig. 8, Sec. 4.3). This spectral separation provides a principled perturbation strategy. By ap-plying low-pass filtering to the feature map and comparing predictions before and after filtering, we can reveal missed objects that emerge (Fig. 1) and fragile detections that col-lapse, exposing a subset of previously missed objects that existing AL acquisition functions cannot directly assess. We formalize these behavioral discrepancies into an image-level spectral instability score. By selecting images based on this metric, SALT targets the model’s most brittle predictions to maximize label efficiency. Our contributions are summarized as follows: (i) We iden-tify the annotation bottleneck as an overlooked barrier in TOD, and show that it can be considerably alleviated by selecting samples that target the dominant source of er-ror in tiny-object detectors, including complete detection failure. (ii) We propose a spectral perturbation-based sam-pling strategy that identifies the most informative images for annotation by probing detector weaknesses beyond post-threshold predictions. (iii) Extensive experiments on four TOD benchmarks across three detection architectures show that SALT outperforms existing active learning methods, with the largest gains at low annotation budgets, and in some settings exceeds fully supervised performance while labeling only a fraction of the training images. 
+
+## 2 Related Work 
+
+Tiny Object Detection. Existing approaches to TOD pri-marily improve detector architectures, training pipelines, or data augmentation (Nikouei et al. 2025; Hua and Chen 2025; Liu et al. 2021). Architecture-based methods enhance tiny-object representations through multi-scale feature fu-sion (Lin et al. 2017; Zhang et al. 2025) or super-resolution of low-resolution regions prior to detection (Cao et al. 2024; Zhang et al. 2023; Bashir and Wang 2021). Others modify the training pipeline through receptive-field-based label as-signment (Xu et al. 2022), classification-based localization for more stable gradients (Sun et al. 2025a), or frequency-signature amplification that suppresses high-frequency noise while sharpening tiny-object saliency (Sun et al. 2025b). Data augmentation such as copy-paste and context-aware augmentation (Bosquet et al. 2023; Kisantal et al. 2019; Zhang et al. 2025) synthetically increases the frequency of tiny objects during training. While these methods assume access to fully labeled datasets, SALT addresses a preceding challenge, the anno-tation bottleneck that arises from the difficulty and cost of labeling tiny objects. By selecting which samples are most worth annotating, SALT substantially reduces the labeling effort needed to achieve performance competitive with fully supervised methods. 
+
+Active Learning for Object Detection. Active learning strategies are generally classified as uncertainty-based (Yuan et al. 2021; Riis et al. 2022; Zong et al. 2024; Joshi, Porikli, and Papanikolopoulos 2009; Lewis and Catlett 1994), diversity-based (Sinha, Ebrahimi, and Darrell 2019; Wu et al. 2021; Sener and Savarese 2018), or hybrid (Set-tles 2010; Zhan et al. 2022; Kumar and Gupta 2020; Wu, Chen, and Huang 2022; Yang, Huang, and Crowley 2024; Agarwal et al. 2020). Uncertainty-based methods select sam-ples where the model is least confident, measured by en-tropy, margin (Scheffer, Decomain, and Wrobel 2001; Bal-can, Broder, and Zhang 2007; Roth and Small 2006), or gradient-based criteria (Gal, Islam, and Ghahramani 2017; Lewis and Gale 1994; Ash et al. 2019); in detection these are often extended with localization instability (Yuan et al. 2021; Yoo and Kweon 2019; Kao et al. 2018; Choi et al. 2021). Diversity-based methods such as CoreSet (Sener and Savarese 2018) instead select samples that cover the unla-beled distribution. Among hybrid methods, CDAL (Agar-wal et al. 2020) quantifies contextual diversity across spa-tial regions, PPAL (Yang, Huang, and Crowley 2024) bal-ances classification and localization hardness before diver-MODEL TRAINING PHASE AL SAMPLING PHASE Standard Inference Path Spectral Filtering Path Labeled Data Pool Model Training Unlabeled Data Pool 
+
+> Trained Model Backbone Oracle
+> Detection Head
+> FFT IFFT Reconstruction Detection Head
+> Discrepancy Calculation and Sample Selection Suppressed Boxes Recovered Boxes Shifted Boxes Masking
+
+Figure 3: Overview of the SALT framework. A trained detector processes each unlabeled image through two paral-lel paths: a standard inference path using unmodified FPN features, and a spectral filtering path that applies adaptive low-pass filtering to the P3 feature map via FFT, frequency masking, and IFFT reconstruction (Sec. 3.2). Comparing pre-dictions from both paths reveals three discrepancy signals: detections that collapse after filtering (in red), recovered de-tections (in green), and matched detections whose confidence or location shifts (in blue). These signals are aggregated into a spectral instability score to rank samples for oracle anno-tation (Sec. 3.3). sifying queries through category-conditioned matching, and DUA (Yamani et al. 2024) aggregates box uncertainty per class to favor images with diverse uncertain classes in UAV imagery. These methods have proven effective for general object detection, but face a fundamental limitation in the TOD set-ting as they quantify informativeness only over detected pre-dictions, offering no mechanism to identify samples where objects are missed entirely. SALT addresses this gap by prob-ing the detector’s internal feature representations through spectral perturbation, capturing both fragile detections and missed objects without any modification to the detector ar-chitecture, training procedure, or loss function. 
+
+## 3 Method 
+
+3.1 Problem Definition 
+
+Let D = {xi}Ni=1 denote a large-scale TOD dataset. Our objective is to maximize detection performance while label-ing only a small fraction of D, minimizing the performance gap between a model trained on this limited subset and one trained under full supervision. We formalize this through pool-based batch AL (Sener and Savarese 2018; Choi et al. 2021; Wu, Chen, and Huang 2022; Yang, Huang, and Crow-ley 2024). At round t ≥ 0, D is partitioned into a labeled set 
+
+Lt and an unlabeled pool Ut:
+
+D = Lt ∪ U t, Lt ∩ U t = ∅, |L 0| ≪ |U 0| (1) where Lt = {(xi, y i)}|L t| 
+
+> i=1
+
+contains images with bounding box coordinates and class labels, and Ut = {xj }|U t| 
+
+> j=1
+
+is the unlabeled pool. The initial labeled set L0 is obtained by randomly sampling and annotating a small seed set from D.Algorithm 1: SALT sampling and retraining 
+
+Require: Unlabeled pool U0, seed labeled set L0, detector 
+
+fθ , acquisition rounds K, per-round budget k, weights 
+
+α, β , thresholds τmatch , τ lr , grid R
+
+Ensure: Labeled set LK and trained detector fθK
+
+1: for t = 0 to K − 1 do 
+
+2: Train fθt on Lt
+
+3: ρ⋆ ← arg max ρ∈R F1(︁ P (ρ), R (ρ))︁ on Lt ▷
+
+calibrate preservation ratio (Sec. 3.2) 
+
+4: for all x ∈ U t do 
+
+5: Borig ← Head( {P3, P 4, P 5}) ▷ standard inference 
+
+6: ˜P3 ← IFFT (︁ FFT( P3) ⊙ MLP (ρ⋆))︁ ▷
+
+low-pass filter, Eq. (4) 
+
+7: Bfilt ← Head( { ˜P3, P 4, P 5}) ▷ filtered inference 
+
+8: Match Borig , Bfilt by IoU at τmatch 
+
+9: Bval ← { b ∈ Bfilt − Borig : ˆ p ≥ τlr } ▷
+
+LR-validated recovered boxes, Eq. (7) 
+
+10: D ←∑︁ (bo,b f )∈Borig ∩Bfilt δ ▷ matched-pair discrepancy, Eq. (8) 
+
+11: ϕ(x) ← | Bval | + α |Borig − Bfilt | + β D 
+
+12: end for 
+
+13: St ← arg max S⊆U t, |S| =k∑︁ x∈S ϕ(x) ▷ top-k
+
+selection 
+
+14: Lt+1 ← L t ∪ S t, Ut+1 ← U t \ S t ▷ oracle annotates St
+
+15: end for 
+
+16: Train fθK on LK ▷ final model An object detector fθt : RH×W ×3 → RM ×(C+5) is trained on Lt, mapping an input image of spatial dimensions 
+
+H × W to M detections, where each prediction contains 4 bounding box coordinates, 1 confidence score, and C class probabilities. The goal is to design an acquisition function 
+
+ϕ : Ut → R that assigns an informativeness score to each unlabeled sample. The active learning process runs for K
+
+acquisition rounds with a total annotation budget b beyond the seed set. At each round t, the acquisition function se-lects a query set St ⊂ U t with |S t| = k = b/K comprising the highest-scoring samples. The selected samples are anno-tated by an oracle and added to the labeled pool, yielding 
+
+Lt+1 = Lt ∪ S t and Ut+1 = Ut \ S t. The model is then retrained on Lt+1 to obtain fθt+1 . This process repeats un-til the total budget is exhausted, so the detector is trained 
+
+K + 1 times in total: once on the seed set and once after each acquisition round. Our approach, illustrated in Fig. 3 and summarized in Al-gorithm 1, computes ϕ(xi) by applying adaptive low-pass filtering to the highest-resolution FPN feature map and com-paring the detector’s predictions with and without filtering. The resulting prediction discrepancies are aggregated into a spectral instability score (Sec. 3.3) that serves as the acqui-sition function. 
+
+3.2 Adaptive Spectral Filtering in Feature Space 
+
+We ground our spectral perturbation strategy in an analysis of how successive downsampling stages in the convolutional backbone reshape the frequency content of feature maps. The argument applies to any strided encoder. We instantiate it using the cumulative stride structure common to recent detection backbones (He et al. 2016; Wang et al. 2020). 
+
+Spectral concentration of tiny-object representation. 
+
+Modern detection backbones progressively reduce spatial resolution by a factor of 2 across stages ℓ = 0 , 1, . . . , L ,yielding dimensions Hℓ = H0/2ℓ. By the Nyquist sampling theorem, the maximum representable frequency along the spatial dimension at stage ℓ is f max  
+
+> ℓ
+
+= Hℓ/2 = H0/2ℓ+1 .For an object with a spatial extent of d × d pixels, we asso-ciate a characteristic spatial frequency fobj = H0/d based on its spatial extent. We define its normalized bandwidth consumption at level ℓ as: 
+
+¯f (ℓ)obj = fobj 
+
+f max 
+
+> ℓ
+
+= 2
+
+d/ 2ℓ . (2) As d shrinks, ¯f (ℓ)obj approaches and eventually exceeds 1.0, limiting the representation of fine spatial details. For in-stance, at level P3 (ℓ = 3 ), a tiny object ( d ≤ 16 ) yields 
+
+¯f (3) obj ≥ 1.0, whereas a 64 × 64 object consumes only 
+
+¯f (3) obj = 0 .25 . Since conventional strided convolutions do not explicitly incorporate anti-aliasing filters prior to downsam-pling, frequency components beyond the Nyquist limit can fold back into the representable frequency spectrum (Zhang 2019). Our empirical analysis (Figs. 2 and 8) indicates that tiny-object detection relies predominantly on low-to-mid fre-quency components, while higher frequency bands contain a greater proportion of aliased energy. 
+
+Radial low-pass filtering. The preceding analysis suggests that suppressing high-frequency components at P3 can re-duce aliased energy while retaining frequency components important for tiny-object detection. Motivated by this obser-vation, we apply a controlled low-pass filter. Given a feature map P ∈ RC×H3×W3 , each channel Pc is transformed via a 2D DFT: 
+
+ˆPc(u, v ) = ∑︂ 
+
+> h,w
+
+Pc(h, w ) e−2πi (︂ uh H3 + vw W3)︂ (3) where (u, v ) denote the spatial frequency indices. We con-struct a binary low-pass mask based on the normalized fre-quency distance from the DC component: 
+
+MLP (u, v ) = 1
+
+⎡⎣√︄(︃ uH3/2)︃ 
+
+> 2
+
++(︃ vW3/2)︃ 
+
+> 2
+
+≤ ρ
+
+⎤⎦ (4) where ρ is the spectral preservation ratio. The filtered feature map is obtained by element-wise masking in the frequency domain followed by the inverse DFT: 
+
+˜Pc = Re (︂ F−1(︂ ˆPc ⊙ MLP )︂)︂ . (5) The ratio ρ trades off two failure modes – too small a value may discard mid-frequency object signal, while too large a value may retain aliased high-frequency clutter that inter-feres with tiny-object detection. We calibrate ρ on the labeled (a)   
+
+> RareS pot TinyPerson  VisDrone
+> (b) (c) (d)
+
+Figure 4: Detection head activations before and after spec-tral filtering for True Positive (TP) recovered boxes across three datasets. (a) Input image overlaid with ground-truth boxes ( yellow dashed ) and newly emerged TP detections af-ter spectral filtering ( red ), with the predicted class and con-fidence score annotated. (b) Objectness map produced by the detection head on the original P3 feature map. (c) Ob-jectness map after adaptive low-pass filtering. (d) Change in Objectness score (filtered − original), where red indicates an increase and blue indicates a decrease in objectness score. 
+
+Cyan boxes in (b) , (c) and (d) indicate the spatial location of the TP recovered box. pool Lt, whose ground truth lets us measure how well each candidate value converts the detector’s own missed objects into recovered detections. For each candidate ρ over a small grid, we run the dual forward pass on every labeled image and, treating the detector’s false negatives as the target set, measure the precision of the recovered detections (the frac-tion of recovered boxes that are genuine misses) against their 
+
+recall (the fraction of misses recovered). We select the ρ
+
+maximizing the F1 balance of the two, breaking ties toward the mildest perturbation so that as much object-relevant spec-trum as possible is retained. Since Lt grows across acquisi-tion rounds, ρ can be recalibrated at each round as the labeled statistics shift. We apply this filtering exclusively to P3, the highest-resolution FPN feature map, since it is assigned the smallest object-detection scale across both anchor-based and anchor-free detectors (Redmon and Farhadi 2018; Lin et al. 2017). 
+
+3.3 Spectral Instability Score 
+
+The dual forward pass yields two prediction sets from the same image, one from the original P3 features and one from the spectrally filtered ˜P3.
+
+Borig = Head( {P3, P 4, P 5}), Bfilt = Head( { ˜P3, P 4, P 5}).
+
+(6) We quantify the discrepancy between these two sets by identifying suppressed detections, newly emerged objects, and spatially shifted predictions, and aggregate them into a single acquisition score for an image. Box-Level Correspondence. Given Borig = {boi }Ni=1 
+
+and Bfilt = {bfj }Mj=1 , where each detection b =(x1, y 1, x 2, y 2, c conf , c class ), we match by overlap: boi pairs with bfj∗ , j∗(i) = arg max j IoU (boi , b fj ), and the match is valid when IoU ≥ τmatch = 0 .5. We write Borig ∩ Bfilt for the valid matched pairs and, overloading the difference operator, 
+
+A − B = { a ∈ A : max b∈B IoU (a, b ) < τ match } for the boxes in A with no valid counterpart in B. Comparing the two prediction sets reveals three distinct discrepancy types. 1. Recovered boxes are filtered detections with no counter-part in Borig , i.e. the residual Bfilt − Borig . These detec-tions may be absent before filtering due to aliased high-frequency clutter interfering with the weak activations of tiny objects at P3. Low-pass filtering can suppress this interference and allow them to emerge (Fig. 4). Since some emergent boxes correspond to false positives rather than genuine objects, we retain only those verified by a lightweight per-class logistic regression (LR) classifier on RoI-Align embeddings from ˜P3, fit on the labeled pool 
+
+Lt using same-class ground-truth overlap ( IoU > 0.5) as supervision. This gives the validated set 
+
+Bval = { bfj ∈ Bfilt − Borig : ˆ pj ≥ τlr } ⊆ Bfilt − Borig .
+
+(7) 2. Suppressed boxes are predicted bounding boxes detected under standard inference that have no valid match in Bfilt ,i.e. the residual Borig − Bfilt . These indicate fragile detec-tions which were critically dependent on high-frequency cues. 3. Shifted boxes are valid correspondences in Borig ∩ Bfilt 
+
+whose predictions shift under filtering, either in class confidence or in localization. For a matched pair (boi , b fj∗ )
+
+with class-probability vectors poi , pfj∗ , we quantify the confidence shift with the Jensen–Shannon (JS) divergence 
+
+JS( poi , pfj∗ ), which is bounded and responds smoothly to confidence changes. The per-pair instability combines this confidence shift with the spatial drift 1 − IoU( boi , b fj∗ ):
+
+δi = JS( poi , pfj∗ )
+
+⏞ ⏟⏟ ⏞
+
+> confidence shift
+
++(︁ 1 − IoU( boi , b fj∗ ))︁ ⏞ ⏟⏟ ⏞
+
+> spatial drift
+
+. (8) Since a matched pair satisfies IoU ≥ τmatch , the spatial term is bounded in [0 , 1 − τmatch ], keeping both contribu-tions on a comparable scale. The aggregate matched-pair discrepancy is D =∑︁ (boi ,b fj∗ ) ∈ Borig ∩Bfilt δi.
+
+Acquisition Function. The spectral instability score ag-gregates all three instability types: 
+
+ϕ(x; fθ ) = |Bval | + α |Borig − Bfilt | + β D, (9) Recovered boxes receive the highest weight, reflecting their importance as potential detections suppressed by the base model. Suppressed boxes carry an intermediate weight, as failing to annotate them perpetuates the model’s reliance on fragile high-frequency cues. Matched-pair discrepancy contributes a fractional penalty proportional to the degree of prediction shift. We set α = 0 .67 and β = 0 .17 (sensitivity Table 1: Comparison of FCOS-based methods on the Vis-Drone val split. The % Labeled column indicates the frac-tion of the full training set used for supervision. SALT uses only 25% of training images with no architectural modifica-tions.                     
+
+> Method % Labeled AP AP 50 AP s
+> FCOS (Tian et al. 2019) 100% 19.9 37.7 11.4 FCOS w/ SET (Sun et al. 2025b) 100% 21.9 –17.9 FCOS w/ UGS (Sun et al. 2025a) 100% 22.4 39.7 13.0 SALT (FCOS) 25% 20.3 36.4 12.2
+
+Table 2: Comparison of Faster R-CNN-based methods on the VisDrone val split. The % Labeled column indicates the fraction of the full training set used for supervision. SALT uses only 25% of training images with no architectural mod-ifications.                     
+
+> Method % Labeled AP AP 50 AP s
+> Faster R-CNN (Ren et al. 2015) 100% 21.3 36.4 12.8 Faster R-CNN w/ RFLA (Xu et al. 2022) 100% 23.4 41.4 –Faster R-CNN w/ UGS (Sun et al. 2025a) 100% 24.2 41.3 15.8 SALT (Faster R-CNN) 25% 19.9 37.8 13.4
+
+analysis in Sec. 4.3). At each round t, we select the top-k
+
+unlabeled samples by instability score: 
+
+St = arg max  
+
+> S⊆U t,|S| =k
+
+∑︂ xi∈S 
+
+ϕ(xi; fθt ) (10) and update Lt+1 = Lt ∪ S t for the next training round. 
+
+## 4 Empirical Evaluation 
+
+4.1 Experimental Setup 
+
+We evaluate our proposed method on four TOD benchmarks: VisDrone (Zhu et al. 2021), TinyPerson (Yu et al. 2020), RareSpot (Zhang et al. 2025), and SODA-A (Cheng et al. 2023). To demonstrate the generalizability of our spectral instability framework, we conduct experiments across three representative object detection paradigms: YOLOv5 (anchor-based, single-stage), Faster R-CNN (Ren et al. 2015) (anchor-based, two-stage), and FCOS (Tian et al. 2019) (anchor-free, single-stage). 
+
+Active Learning Setup. Following the AL framework in Sec. 3.1, we evaluate SALT over five budget levels: 5%, 10%, 15%, 20%, and 25% of the full training set. Starting from an initial 5% seed set selected at random, we perform K = 4 
+
+acquisition rounds. In each round, we fine-tune the detector for 150 epochs. To ensure robustness and minimize the im-pact of random variance, all experiments are conducted with three different random seeds, and we report the mean AP 50 .We compare SALT against Random sampling, Entropy ,which ranks samples by mean classification entropy, the diversity-based method Coreset (Sener and Savarese 2018), and the hybrid approaches CDAL (Agarwal et al. 2020) and 
+
+PPAL (Yang, Huang, and Crowley 2024). 5 10 15 20 25 30 33 36 39 
+
+> Faster R-CNN AP 50  (%)
+> (a)
+
+VisDrone 
+
+> 34.94 (+0.79) 36.75 (+0.81) 37.72 (+0.85) 37.79 (+0.76)
+
+5 10 15 20 25 28 32 36 40 44 
+
+> (b)
+
+TinyPerson  
+
+> 39.47 (+0.50) 41.67 (+1.25) 41.73 (+0.91) 42.13 (+0.91)
+
+5 10 15 20 25 36 42 48 54 60 
+
+> (c)
+
+RareSpot 
+
+> 52.75 (+0.33) 54.35 (+0.44) 55.95 (+1.28) 56.84 (+0.98)
+
+5 10 15 20 25 30 33 36 39 
+
+> FCOS AP 50  (%)
+> (d)
+> 34.37 (+0.22) 35.17 (+0.29) 35.88 (+0.40) 36.39 (+0.50)
+
+5 10 15 20 25 33 36 39 42 
+
+> (e)
+> 40.29 (+1.25) 40.60 (+1.28) 41.08 (+0.73) 41.27 (+0.92)
+
+5 10 15 20 25 45 50 55 60 65 70 (f) 
+
+> 61.31 (+2.33) 61.63 (+1.31) 63.52 (+1.84) 64.52 (+2.39)
+
+5 10 15 20 25 
+
+Labeled pool (%) 
+
+42 45 48 51 54 57 
+
+> YOLOv5 AP 50  (%)
+> (g)
+> 47.34 (+1.97) 50.07 (+3.35) 52.01 (+3.72) 53.57 (+4.01)
+
+5 10 15 20 25 
+
+Labeled pool (%) 
+
+36 40 44 48 52 56 (h) 
+
+> 48.07 (+3.33) 49.12 (+2.98) 49.84 (+2.34) 50.33 (+2.24)
+
+5 10 15 20 25 
+
+Labeled pool (%) 
+
+45 50 55 60 65 70 (i)  
+
+> 54.65 (+2.40) 62.93 (+4.77) 62.97 (+3.43) 64.04 (+3.48)
+
+Random Entropy Coreset (ICLR 18) CDAL (ECCV 20) PPAL (CVPR 24) SALT Figure 5: Comparison of SALT with established AL methods in AP 50 across annotation budgets (5%–25%) for Faster R-CNN (a–c), FCOS (d–f) and YOLOv5 (g–i) on the VisDrone val split (a, d, g), the TinyPerson test split (b, e, h) and the RareSpot 
+
+test split (c, f, i). Results are averaged over three random seeds. The label above each SALT point gives its AP 50 and, in parentheses, its gain over the strongest baseline. 
+
+4.2 Experimental Results 
+
+Figs. 5 and 6 show the performance curves across annotation budgets for Faster R-CNN, FCOS and YOLOv5. We report AP 50 as the primary metric. SALT achieves the highest AP 50 
+
+in every setting except SODA-A with Faster R-CNN at the 25% budget, where it trails PPAL by 0.33. 
+
+Reducing annotation burden. Tab. 1 and 2 demonstrate that SALT effectively reduces the annotation requirements for competitive TOD performance, with all comparisons conducted at the 25% budget. On VisDrone, FCOS trained with SALT reaches 20.3 AP, outperforming the fully super-vised FCOS baseline (19.9 AP). Faster R-CNN trained with SALT reaches 37.8 AP 50 , higher than fully supervised Faster R-CNN (36.4 AP 50 ). On RareSpot, YOLOv5 trained with SALT (Fig. 5) achieves 64.04 AP 50 , exceeding the fully su-pervised baseline of 62.5. 
+
+Outperforming existing AL methods. As shown in Fig-ures 5 and 6, SALT outperforms all baselines at nearly every budget, with the most pronounced gains at 10%. On TinyPer-son with YOLOv5 at 10%, SALT achieves 48.07 AP 50 , out-performing the strongest baseline by 3.33 points, a 7.44% relative improvement. On VisDrone with YOLOv5 at 10%, SALT leads by 1.97 points over PPAL. Furthermore, SALT 5 10 15 20 25 
+
+> Labeled pool (%)
+> 51 54 57 60 63
+> AP 50  (%)
+> (a)
+
+SODA-A on Faster R-CNN      
+
+> 56.02 (+2.25) 58.13 (+1.22) 58.50 (+1.00) 58.55 (−0.33)
+> 12345
+> Labeled pool (%)
+> 40 45 50 55 60
+> AP 50  (%)
+> (b)
+
+SODA-A on FCOS 
+
+> 48.56 (+2.13) 52.87 (+5.03) 54.00 (+5.24) 55.57 (+4.88)
+> Random Entropy Coreset (ICLR 18) CDAL (ECCV 20) PPAL (CVPR 24) SALT
+
+Figure 6: Comparison of SALT with established AL baselines in AP 50 on the SODA-A test split for (a) Faster R-CNN at 5%–25% and (b) FCOS at 1%–5% labeled data. The label above each SALT point gives its AP 50 and, in parentheses, its gain over the strongest baseline. at a given budget frequently matches or exceeds competing methods at the next higher budget level. For instance, on SODA-A with FCOS, SALT at 3% (52.87) outperforms all baselines at 5%, corresponding to a 40% reduction in the number of images requiring annotation. We additionally compare SALT with a recent method, Figure 7: Images SALT selects but PPAL does not. Each image contains confident detections ( in blue , with con-fidence scores) that leave uncertainty-based methods like PPAL nothing to sample. SALT instead recovers false nega-tives ( green dashed ) and selects these images for annotation. PAL (Sharma, Bersamin, and Subramanian 2026), using Faster R-CNN and FCOS on TinyPerson and RareSpot at four annotation budgets from 10% to 25%. SALT outperforms PAL in all 16 settings. On RareSpot, the largest improve-ment is 6.4 AP 50 , with Faster R-CNN at the 10% budget. On TinyPerson, it is 3.5 AP 50 , with Faster R-CNN at the 15% budget. 
+
+Qualitative comparison. Fig. 7 illustrates why SALT se-lects samples that uncertainty-based methods overlook. Each image contains only confident detections, so PPAL and other acquisition methods find no informative signal and leave it unselected. SALT, by perturbing the feature map and com-paring the detections, recovers the false negatives in these images and selects them for annotation, targeting the missed detection that dominates the error source in TOD. 
+
+4.3 Ablation studies 
+
+Aliasing across frequency bands. Sec. 3.2 explains how downsampling introduces aliasing into feature representa-tions. Following prior work (Ribeiro and Schön 2021), we quantify aliasing at the downsampling layers of YOLOv5 across all four datasets. A stride-2 convolution can be decom-posed into a stride-1 convolution followed by subsampling. Before subsampling, we separate the frequency components of the convolutional output into those within and beyond the Nyquist limit of the downsampled feature map. Subsampling both components separately allows us to distinguish the orig-inal frequency content from the aliased content that folds into the representable frequency bands. We denote their respec-tive energies by Etrue and Ealias . Frequencies are grouped into radial bands based on r = |f |/f max  
+
+> ℓ
+
+, where f max  
+
+> ℓ
+
+is the Nyquist frequency of the downsampled feature map. For each band, we compute the ratio of aliased energy to the combined energy of both components, aggregated across all channels and images. Fig. 8 presents the results averaged over three random seeds, showing a general increase in the proportion of aliased energy towards higher-frequency bands across all examined layers and datasets. 020 40 60                
+
+> Layer 1
+> 020 40
+> Layer 3
+> 020 40 60 80 100 010 20 30 40 50 Layer 5
+> 020 40 60 80 100 010 20 30 40 Layer 7 Aliased energy (%) Frequency band (% of the output Nyquist frequency)
+> VisDrone TinyPerson RareSpot SODA
+
+Figure 8: Share of signal energy that is aliasing, per fre-quency band, at four downsampling layers of YOLOv5 (5% of labeled images, three seeds). Table 3: Precision and recall of recovered candidate boxes on the unlabeled pool at 5 % labeling budget with YOLOv5, be-fore and after per-class LR validation. Total FN : ground-truth objects missed by the baseline YOLOv5 detector. Spectral Candidates : recovered boxes after spectral filtering. After LR Validation : subset retained by the LR classifier.                                   
+
+> Spectral candidates After LR Validation Dataset Total FN Precision Recall Precision Recall VisDrone ∼210K 16.2% 3.8% 28.9% (+12.7 ↑)1.8% (–2.0 ↓)
+> TinyPerson ∼10.9K 18.2% 5.4% 28.4% (+10.2 ↑)2.1% (–3.3 ↓)
+> RareSpot ∼2.7K 19.9% 5.0% 62.2% (+42.3 ↑)2.3% (–2.7 ↓)
+> SODA-A ∼89.2K 16.7% 11.3% 34.3% (+17.6 ↑)6.1% (–5.2 ↓)
+
+Precision and Recall of recovered candidate boxes. To understand the quality of recovered boxes that emerge after spectral filtering, we examine how many correspond to actual missed objects (false negatives) and how many are artifacts (false positives) introduced by the filtering process. Tab. 3 reports the precision and recall of recovered candidate boxes before and after per-class LR validation at the initial 5% labeling budget. On VisDrone, the baseline detector leaves approximately 210K false negatives in the unlabeled pool. Spectral filtering alone surfaces candidates at 16.2% preci-sion, recovering 3.8% of baseline false negatives. After LR validation, precision nearly doubles to 28.9% at the cost of a modest reduction in recall, as the classifier removes the ma-jority of false positives while retaining a substantial share of genuine recoveries. A consistent trend holds across all four datasets, where precision before LR validation ranges from 16–20% and improves to 28–62% after validation. 
+
+Comparison of missed objects in the selected batch. We take the detector trained on the initial 5% of labeled images and mark every object in the unlabeled pool that it fails to VisDrone 
+
+Method FCOS Faster R-CNN Coreset 6.7 ± 0.4 6.6 ± 0.4 CDAL 8.9 ± 0.4 7.0 ± 4.3 PPAL 14.0 ± 0.3 17.6 ± 2.3 SALT (ours) 15.7 ± 0.5 23.2 ± 0.5 
+
+TinyPerson 
+
+Method FCOS Faster R-CNN Coreset 14.3 ± 1.5 21.0 ± 1.9 CDAL 5.9 ± 4.7 25.5 ± 4.9 PPAL 17.4 ± 0.8 29.9 ± 0.9 SALT (ours) 30.0 ± 1.1 41.7 ± 1.1 
+
+SODA-A 
+
+Method FCOS Faster R-CNN Coreset 15.3 ± 0.3 28.1 ± 1.7 CDAL 6.8 ± 2.3 8.5 ± 8.4 PPAL 19.7 ± 1.0 33.1 ± 2.2 SALT (ours) 26.0 ± 0.9 45.0 ± 3.3 
+
+Table 4: Percentage of all missed objects in the unlabeled pool captured by each method’s first selected batch. The initial detector is trained on 5% of the dataset. An object is considered missed if no same-class prediction satisfies both confidence ≥ 0.25 and IoU ≥ 0.5. All methods select an additional 5% of the dataset using the same detector. Results are reported as mean ± standard deviation over three runs. 5 10 15 20 25 Labeled pool (%) 36 40 44 48 52 AP 50  (%)          
+
+> (a) Sensitivity to α(β=0.17 )
+> α
+> 0.17 0.33 0.50 0.83 0.67 (default)
+> 510 15 20 25 Labeled pool (%) 36 40 44 48 52 (b) Sensitivity to β(α=0.67 )
+> β
+> 0.10 0.13 0.20 0.23 0.27 0.30 0.17 (default)
+
+Figure 9: Single-seed ablation on TinyPerson with YOLOv5 under the two-parameter acquisition score . (a) Sensitivity to α with β fixed; (b) sensitivity to β with α
+
+fixed. Performance is stable across both, with the default 
+
+(α, β ) = (0 .67 , 0.17) highlighted. find (no predicted box of the same class with confidence at least 0.25 and IoU at least 0.5). For each AL method, we measure what percentage of them ends up in its first selected batch. Every method selects the same number of images, so a higher percentage means more of the labeling budget goes to the detector’s current False Negative errors. As Tab. 4 shows, SALT captures the largest share with both detectors and on all three datasets, and the margin is widest on TinyPerson and SODA, where most objects are tiny. A single round of SALT selection therefore puts much more of what the detector cannot yet see in front of the annotator. This helps explain its stronger gains in the early active-learning cycles. 
+
+Effect of Acquisition Weights. Fig. 9 reports ablation re-sults on TinyPerson with YOLOv5. We vary α and β in-dependently while keeping the other fixed. The results are consistent with the intended hierarchy 1 > α > β , recovered boxes carry the strongest acquisition signal as they expose the model’s complete detection failures, followed by suppressed boxes that represent fragile detections reliant on unreliable high-frequency cues, while matched-pair discrepancy serves as a fine-grained refinement term. Table 5: Comparison of sampling times. Sampling times are measured in seconds on a single NVIDIA RTX 6000 Ada. N denotes the unlabeled pool size and ¯M denotes the average number of detections per image. 
+
+Method TinyPerson VisDrone        
+
+> (N=4412 ,¯M=3 .63 )(N=36219 ,¯M=13 .05 )
+
+Coreset 63.92 708.69 CDAL 105.95 1201.24 PPAL 169.65 9704.38 SALT (Ours) 89.03 967.09 
+
+Computational cost analysis. The added overhead of SALT is small. The dual pass requires only FFT, IFFT, and a repeated detection-head forward, while the computationally dominant backbone is run only once per sample. The com-parison between the original and spectrally filtered predic-tions in Sec. 3.3 has a computational complexity of O( ¯M 2)
+
+per image and O(N ¯M 2) across the unlabeled pool, where 
+
+N is the pool size and ¯M is the average number of detec-tions per image. SALT is cost-effective because it estimates the informativeness of each image independently and avoids pairwise comparisons across the unlabeled pool. Tab. 5 com-pares the sampling time of different active learning methods using FCOS on the VisDrone and TinyPerson datasets. Al-though Coreset requires less sampling time, SALT achieves better detection performance on both datasets. These results demonstrate that SALT is able to balance between computa-tional cost and detection performance. 
+
+## 5 Conclusion 
+
+In this work, we address the annotation bottleneck in tiny ob-ject detection, where labeling objects at this scale is expen-sive, cognitively demanding, and error-prone, making fully supervised training impractical. We leverage AL as a tool to reduce the annotation burden while retaining competitive de-tection performance. The fundamental problem we address is that missed detections are the dominant source of error in TOD. By introducing a spectral domain analysis, SALT effectively uncovers these model blind spots. With only 25% of annotated images, our method reduces the gap to fully supervised performance while outperforming the compared AL methods in nearly every case across four benchmarks on three detectors at four acquisition budgets. 
+
+Acknowledgement. The work was partially supported by NSF grants 2411453 and 2326309. References 
+
+Agarwal, S.; Arora, H.; Anand, S.; and Arora, C. 2020. Contextual Diversity for Active Learning. In Vedaldi, A.; Bischof, H.; Brox, T.; and Frahm, J.-M., eds., Computer Vi-sion – ECCV 2020 , 137–153. Cham: Springer International Publishing. ISBN 978-3-030-58517-4. Aldubaikhi, A.; and Patel, S. 2025. Advancements in Small-Object Detection (2023–2025): Approaches, Datasets, Benchmarks, Applications, and Practical Guidance. Applied Sciences , 15(22). Ash, J. T.; Zhang, C.; Krishnamurthy, A.; Langford, J.; and Agarwal, A. 2019. Deep batch active learning by diverse, uncertain gradient lower bounds. arXiv preprint arXiv:1906.03671 .Balcan, M.-F.; Broder, A.; and Zhang, T. 2007. Margin based active learning. In International Conference on Com-putational Learning Theory , 35–50. Springer. Bashir, S. M. A.; and Wang, Y. 2021. Small object detection in remote sensing images with residual feature aggregation-based super-resolution and object detector network. Remote Sensing , 13(9): 1854. Bian, J.; Feng, M.; Dong, W.; Wu, F.; Luo, J.; Wang, Y.; and Shi, G. 2025. Feature information driven position gaus-sian distribution estimation for tiny object detection. In 
+
+2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 30376–30386. IEEE. Bosquet, B.; Cores, D.; Seidenari, L.; Brea, V. M.; Mucientes, M.; and Del Bimbo, A. 2023. A full data augmentation pipeline for small object detection based on generative ad-versarial networks. Pattern Recognition , 133: 108998. Cao, B.; Yao, H.; Zhu, P.; and Hu, Q. 2024. Visible and clear: Finding tiny objects in difference map. In European Conference on Computer Vision , 1–18. Springer. Cheng, G.; Yuan, X.; Yao, X.; Yan, K.; Zeng, Q.; Xie, X.; and Han, J. 2023. Towards large-scale small object detec-tion: Survey and benchmarks. IEEE transactions on pattern analysis and machine intelligence , 45(11): 13467–13488. Choi, J.; Elezi, I.; Lee, H.-J.; Farabet, C.; and Alvarez, J. M. 2021. Active Learning for Deep Object Detection via Prob-abilistic Modeling. In Proceedings of the IEEE/CVF Inter-national Conference on Computer Vision (ICCV) , 10264– 10273. Gal, Y.; Islam, R.; and Ghahramani, Z. 2017. Deep bayesian active learning with image data. In International conference on machine learning , 1183–1192. PMLR. He, K.; Zhang, X.; Ren, S.; and Sun, J. 2016. Deep Residual Learning for Image Recognition. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR) .Hua, W.; and Chen, Q. 2025. A survey of small object detection based on deep learning in aerial images. Artificial Intelligence Review , 58(6): 1–67. Joshi, A. J.; Porikli, F.; and Papanikolopoulos, N. 2009. Multi-class active learning for image classification. In 2009 ieee conference on computer vision and pattern recognition ,2372–2379. IEEE. Kao, C.-C.; Lee, T.-Y.; Sen, P.; and Liu, M.-Y. 2018. Localization-aware active learning for object detection. In 
+
+Asian Conference on Computer Vision , 506–522. Springer. Kisantal, M.; Wojna, Z.; Murawski, J.; Naruniec, J.; and Cho, K. 2019. Augmentation for small object detection. arXiv preprint arXiv:1902.07296 .Kumar, P.; and Gupta, A. 2020. Active learning query strate-gies for classification, regression, and clustering: A survey. 
+
+Journal of Computer Science and Technology , 35(4): 913– 945. Lewis, D. D.; and Catlett, J. 1994. Heterogeneous uncertainty sampling for supervised learning. In Machine learning pro-ceedings 1994 , 148–156. Elsevier. Lewis, D. D.; and Gale, W. A. 1994. A Sequential Algo-rithm for Training Text Classifiers. In Croft, B. W.; and van Rijsbergen, C. J., eds., SIGIR ’94 , 3–12. London: Springer London. ISBN 978-1-4471-2099-5. Li, Q.; Shen, L.; Guo, S.; and Lai, Z. 2020. Wavelet Integrated CNNs for Noise-Robust Image Classification. In Proceed-ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) .Lin, T.-Y.; Dollár, P.; Girshick, R.; He, K.; Hariharan, B.; and Belongie, S. 2017. Feature pyramid networks for object detection. In 2017 IEEE conference on computer vision and pattern recognition (CVPR) , 936–944. Ieee. Liu, Y.; Sun, P.; Wergeles, N.; and Shang, Y. 2021. A survey and performance evaluation of deep learning methods for small object detection. Expert Systems with Applications ,172: 114602. Nikouei, M.; Baroutian, B.; Nabavi, S.; Taraghi, F.; Aghaei, A.; Sajedi, A.; and Moghaddam, M. E. 2025. Small object detection: A comprehensive survey on challenges, techniques and real-world applications. Intelligent Systems with Appli-cations , 200561. Redmon, J.; and Farhadi, A. 2018. Yolov3: An incremental improvement. arXiv preprint arXiv:1804.02767 .Ren, S.; He, K.; Girshick, R.; and Sun, J. 2015. Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks. In Cortes, C.; Lawrence, N.; Lee, D.; Sugiyama, M.; and Garnett, R., eds., Advances in Neural Information Processing Systems , volume 28. Curran Asso-ciates, Inc. Ribeiro, A. H.; and Schön, T. B. 2021. How convolutional neural networks deal with aliasing. In ICASSP 2021-2021 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP) , 2755–2759. IEEE. Riis, C.; Antunes, F.; Hüttel, F.; Lima Azevedo, C.; and Pereira, F. 2022. Bayesian active learning with fully Bayesian Gaussian processes. Advances in Neural Information Pro-cessing Systems , 35: 12141–12153. Roth, D.; and Small, K. 2006. Margin-based active learning for structured output spaces. In European conference on machine learning , 413–424. Springer. Scheffer, T.; Decomain, C.; and Wrobel, S. 2001. Active hidden markov models for information extraction. In Inter-national symposium on intelligent data analysis , 309–318. Springer. Sener, O.; and Savarese, S. 2018. Active Learning for Con-volutional Neural Networks: A Core-Set Approach. In Inter-national Conference on Learning Representations .Settles, B. 2010. Active Learning Literature Survey. Univer-sity of Wisconsin, Madison , 52. Sharma, R.; Bersamin, J. T. C.; and Subramanian, K. 2026. Portable Active Learning for Object Detection. In Proceed-ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 25514–25523. Sinha, S.; Ebrahimi, S.; and Darrell, T. 2019. Variational Ad-versarial Active Learning. In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) .Sun, H.; Li, Y.; Yang, L.; Cao, X.; and Zhang, B. 2025a. Uncertainty-Aware Gradient Stabilization for Small Object Detection. In Proceedings of the IEEE/CVF International Conference on Computer Vision , 8407–8417. Sun, H.; Wang, R.; Li, Y.; Yang, L.; Lin, S.; Cao, X.; and Zhang, B. 2025b. SET: Spectral Enhancement for Tiny Ob-ject Detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 4713– 4723. Tian, Z.; Shen, C.; Chen, H.; and He, T. 2019. FCOS: Fully Convolutional One-Stage Object Detection. In Proc. Int. Conf. Computer Vision (ICCV) .Wang, C.-Y.; Liao, H.-Y. M.; Wu, Y.-H.; Chen, P.-Y.; Hsieh, J.-W.; and Yeh, I.-H. 2020. CSPNet: A New Backbone That Can Enhance Learning Capability of CNN. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) Workshops .Wang, J.; Yang, W.; Guo, H.; Zhang, R.; and Xia, G.-S. 2021. Tiny object detection in aerial images. In 2020 25th interna-tional conference on pattern recognition (ICPR) , 3791–3798. IEEE. Wu, J.; Chen, J.; and Huang, D. 2022. Entropy-based Active Learning for Object Detection with Progressive Diversity Constraint . In 2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 9387–9396. Los Alamitos, CA, USA: IEEE Computer Society. Wu, T.-H.; Liu, Y.-C.; Huang, Y.-K.; Lee, H.-Y.; Su, H.-T.; Huang, P.-C.; and Hsu, W. H. 2021. ReDAL: Region-Based and Diversity-Aware Active Learning for Point Cloud Se-mantic Segmentation. In Proceedings of the IEEE/CVF In-ternational Conference on Computer Vision (ICCV) , 15510– 15519. Xu, C.; Wang, J.; Yang, W.; Yu, H.; Yu, L.; and Xia, G.-S. 2022. RFLA: Gaussian receptive field based label assign-ment for tiny object detection. In European conference on computer vision , 526–543. Springer. Yamani, A.; Alyami, A.; Luqman, H.; Ghanem, B.; and Gian-cola, S. 2024. Active learning for single-stage object detec-tion in uav images. In Proceedings of the IEEE/CVF winter conference on applications of computer vision , 1860–1869. Yang, C.; Huang, L.; and Crowley, E. J. 2024. Plug and play active learning for object detection. In 2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 17784–17793. IEEE. Yoo, D.; and Kweon, I. S. 2019. Learning loss for active learning. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , 93–102. Yu, X.; Gong, Y.; Jiang, N.; Ye, Q.; and Han, Z. 2020. Scale match for tiny person detection. In Proceedings of the IEEE/CVF winter conference on applications of computer vision , 1257–1265. Yuan, T.; Wan, F.; Fu, M.; Liu, J.; Xu, S.; Ji, X.; and Ye, Q. 2021. Multiple instance active learning for object detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 5330–5339. Zhan, X.; Wang, Q.; Huang, K.-h.; Xiong, H.; Dou, D.; and Chan, A. B. 2022. A comparative survey of deep active learning. arXiv preprint arXiv:2203.13450 .Zhang, B.; Boulerice, J. T.; Kuniyil, N.; Mendiratta, C.; Ku-mar, S.; Shamon, H.; and Manjunath, B. 2025. RareSpot: Spotting Small and Rare Wildlife in Aerial Imagery with Multi-Scale Consistency and Context-Aware Augmentation. 
+
+arXiv preprint arXiv:2506.19087 .Zhang, J.; Lei, J.; Xie, W.; Fang, Z.; Li, Y.; and Du, Q. 2023. SuperYOLO: Super resolution assisted object detection in multimodal remote sensing imagery. IEEE Transactions on Geoscience and Remote Sensing , 61: 1–15. Zhang, R. 2019. Making convolutional networks shift-invariant again. In International conference on machine learning , 7324–7334. PMLR. Zhu, P.; Wen, L.; Du, D.; Bian, X.; Fan, H.; Hu, Q.; and Ling, H. 2021. Detection and tracking meet drones challenge. IEEE Transactions on Pattern Analysis and Machine Intelligence ,44(11): 7380–7399. Zong, C.-C.; Wang, Y.-W.; Ning, K.-P.; Ye, H.-B.; and Huang, S.-J. 2024. Bidirectional uncertainty-based active learning for open-set annotation. In European Conference on Computer Vision , 127–143. Springer.

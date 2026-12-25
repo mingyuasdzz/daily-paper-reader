@@ -1,0 +1,395 @@
+Title: Appearance and Structure-aligned Image Generation For Domain Adaptive Object Detection
+
+URL Source: https://arxiv.org/pdf/2612.32887v1
+
+Published Time: Tue, 22 Dec 2026 03:33:38 GMT
+
+Number of Pages: 9
+
+Markdown Content:
+# Appearance and Structure-aligned Image Generation For Domain Adaptive Object Detection 
+
+Zhu Xu 1, Zijing Zhao 2, Qingchao Chen 3, Yang Liu 1∗
+
+> 1
+
+Wangxuan Institute of Computer Technology, Peking University 
+
+> 2
+
+Lenovo Research, Beijing, China 
+
+> 3
+
+National Institute of Health Data Science, Peking University xuzhu@stu.pku.edu.cn, zhaozj23@lenovo.com, qingchao.chen@pku.edu.cn, yangliu@pku.edu.cn 
+
+Abstract 
+
+Domain Adaptive Object Detection (DAOD) aims to transfer a detector from a labeled source domain to an unlabeled tar-get domain. While existing approaches predominantly tackle this problem from algorithmic perspectives, the potential of data generation remains largely unexplored. In this paper, we identify two critical requirements for effective data genera-tion in DAOD: (1) closing the appearance gap with the tar-get domain while preserving detection label accuracy, and (2) aligning the scene structure, i.e., object scales and spa-tial distributions, with the target domain. To address these challenges, we propose Appearance and Structure-Aligned Image Generation(ASA), a flexible data generation pipeline that seamlessly integrates with DAOD methods. Our ap-proach comprises two complementary modules: an appear-ance alignment module that accurately transfers each fore-ground instance into target-domain style while preserving the precise location control, and a structure alignment module that learns to adapt source layouts to target-like distributions, resembling target domain features from layout structure per-spective. ASA supports two flexible configurations: a fully training-free mode using original source layouts for appear-ance alignment, and an adapted-layout mode equipped with the lightweight structure alignment module for further struc-ture alignment. Extensive experiments on four DAOD bench-marks upon three baseline DAOD methods demonstrate that integrating ASA achieves consistent improvements and estab-lishes state-of-the-art performance. Our code is available at https://github.com/oceanflowlab/ASA. 
+
+Introduction 
+
+Object detection has achieved remarkable progress in recent years, yet its deployment in real-world scenarios is frequently hindered by domain shift, i.e., the distribution discrepancy between labeled training data (source) and unlabeled test data (target). Domain Adaptive Object Detection (DAOD) has emerged as a promising direction, where a detector is trained on a labeled source domain and an unlabeled target domain, with the goal of generalizing well to the target. While existing DAOD methods (Chen et al. 2018; Li et al. 2022; Zhao et al. 2023) have extensively explored solutions, 
+
+> ∗
+
+Corresponding author. Copyright © 2027, Association for the Advancement of Artificial Intelligence (www.aaai.org). All rights reserved. 
+
+(a) Object Area Ratio Distribution Comparison. 
+
+(b) Object Center Position Distribution Comparison. 
+
+Figure 1: Layout Distribution Discrepancy between source(VOC) and target(Clipart) domain datasets. ranging from adversarial feature alignment to self-training, they predominantly operate within the algorithmic space, leaving the data generation perspective largely unexplored. Recent breakthroughs in generative models (Labs 2024; Esser et al. 2024; Rombach et al. 2022; Li et al. 2023) have opened up a new possibility to synthesize labeled target-domain-like images to enrich training data. However, gener-ating sufficiently high-quality data for domain-adaptive de-tection is non-trivial. Through systematic analysis, we iden-tify two fundamental requirements that any effective data generation approach must satisfy: (1) the generated data should close the appearance gap with the target domain while preserving object label (category and bounding box) accuracy . Directly applying image generation techniques of-ten fails to meet this dual demand: adopting style transfer (Gao et al. 2026; Labs 2024) frequently distorts original layouts or alters object categories, compromising label cor-rectness, while layout-to-image generation (Li et al. 2023; Zhu et al. 2024) struggles to introduce instances whose ap-pearance sufficiently matches the target domain(see Fig.3 for arXiv:2612.32887v1 [cs.CV] 20 Dec 2026 details), limiting its effectiveness in appearance alignment. (2) the scene structure, i.e., object scales and position dis-tributions must be aligned with the target domain. Beyond appearance discrepancies, we observe that in many DAOD scenarios, the source and target domains also exhibit non-negligible gaps in layout statistics. To quantify this, we con-duct a statistical analysis on the widely used VOC → Clipart benchmark, where VOC(Everingham and Winn 2011) serves as source and Clipart(Inoue et al. 2018) serves as target do-main. We report the per-category average object area ratio and center-position distribution in Fig. 1. As shown, the two domains exhibit notable discrepancies in both. It reveal a clear domain shift in scene structure, suggesting that even if appearance is successfully transferred, the generated images may still possess unrepresentative object layouts that could ultimately hurt detection performance on the target domain. To enable efficient data generation that meets above re-quirements, we propose Appearance and Structure-Aligned Image Generation(ASA), which can be seamlessly integrated with any existing DAOD method. Our approach consists of two modules: (1) For appearance alignment , we aim to achieve effective adaptation without per-style generation model fine-tuning. Given a source image and a desired lay-out that specifies where each instance should be placed, we design a foreground inpainting module to accurately places instances into their corresponding positions while faithfully transferring their appearance to the target domain. Specif-ically, for each instance, we perform either textual style-guided inpainting or visual feature-based pasting with a matched target-domain object, ensuring that the generated foreground reflects the appearance and style of target-domain instances while preserving the location accuracy. The back-ground is subsequently inpainted to complete the full image, followed by a latent normalization that refines overall vi-sual coherence to eliminate potential artifacts. This staged design ensures the generated images retain accurate anno-tations while achieving high fidelity to the target domain in both global style and instance-level appearance. (2) For struc-ture alignment , we introduce a lightweight layout adaptation module to map source-domain layouts to target-domain ones. Specifically, it employs a classifier trained to judge whether a layout belongs to the target or source domain, and a shifter learns to adjust source layouts to deceive the classifier. Such distribution-level adaptation is deliberately chosen over di-rectly using target pseudo-labels for image generation since the target domain typically show limited samples, and di-rectly copying these limited layouts restricts the diversity of synthesized data. Instead, learning the underlying layout distribution allows us to generate more varied set of target-aligned scene structures for better adaptation. By combining the two modules, ASA offers flexible and practical generation strategies: it can either preserve the source layout, which is totally training-free, or adopt adapted target-like layout, to guide appearance alignment. Notably, even with the training-free source-layout-only configuration, our method already achieves effective and consistent perfor-mance gain. When layout adaptation is further employed, more performance gain is acquired, showcasing the comple-mentary of the two modules. We integrate our method with three advanced DAOD models and evaluate on four bench-marks across three cross-domain scenarios. Experimental results witness stable improvements, and our method yields state-of-the-art performance, validating efficacy. We summarize the contributions as follows: (1) We pro-pose ASA, a novel data generation pipeline specifically de-signed for DAOD, which addresses domain adaptation from a data-centric perspective and can be seamlessly integrated with different existing DAOD algorithms. (2) We systemati-cally identify and tackle two core challenges in DAOD data generation: (i) appearance alignment with label preservation, addressed by a progressive foreground-focused inpainting module that accurately places and transfers instances into target-domain style; and (ii) scene structure alignment, ad-dressed by a lightweight layout adaptation module that learns target-like layout distributions from limited target data. (3) Extensive experiments on 4 benchmarks over 3 DAOD base-line models show that integrating our pipeline with existing methods achieves substantial gains and establishes state-of-the-art performance. 
+
+Related work 
+
+Domain adaptive object detection(DAOD) 
+
+DAOD aims to train a model with labeled source domain data and unlabeled target domain data. As the pioneer work of DAOD, (Chen et al. 2018) investigates adversarial fea-ture alignment for Faster R-CNN. Following works(Huang et al. 2022; Gong et al. 2022; Zhao et al. 2023; Wen et al. 2025; Su, Mao, and Zhuang 2025; Wen and Wang 2025; Kay et al. 2025; Su, Wang, and Zhuang 2025) apply differ-ent feature alignment strategies. Among existing methods, (Li et al. 2022; Deng et al. 2023; Zhao et al. 2023) utilize teacher-student framework to achieve leading performances. While promising progress, they primarily focus on algorith-mic solutions for DAOD. In contrast, our work targets in data-centric perspective and introduce a data generation pipeline for target-domain-like labeled data, thereby addressing the DAOD challenge from a data perspective. 
+
+Object Detection Data Generation 
+
+Pre-trained models have been used to construct pseudo su-pervision for diverse visual understanding tasks, including scene graph generation (Chen, Xiao, and Chen 2023; Xu et al. 2025), visual grounding (Jiang et al. 2022a; Liu et al. 2026), and object detection (Zhang et al. 2023; Zhu et al. 2026). Specifically, for object detection, several studies fur-ther leverage pseudo-labels to guide image generation, con-structing large-scale image-annotation pairs with controlled object layouts to facilitate detector training (Pan et al. 2025; Liu, Pan, and Zhang 2025). However, DAOD data gener-ation presents additional challenges. It not only demands precise layout control but also requires the integration of target-domain style and instance-level details. While exist-ing methods excel at maintaining bounding box-constrained layouts, they fall short in aligning the generated images with the target-domain appearance and structure. To address these challenges, our image generation pipeline exploits the spa-tial information encoded in target-domain pseudo-labels to guide instance retrieval and layout adaptation, enabling the Source Images 
+
+> Target Images
+> Ground truth labels
+> DA
+> detector
+> Pseudo Labels
+> Layout
+> Encoder
+> Layout
+> Embedding
+> Source or Target
+> Step 1: Encoded Layout
+> Classification
+> Source Layout
+> Classifier
+> Classifier
+> Layout offset
+> Pseudo
+> Target Layout
+> Domain Shifter
+> Domain Confusion
+> (Adversarial Loss)
+> Offset Regularization (L2 Loss)
+> Step 2: Layout Adaptation Learning
+> Source Image
+> Source Layout
+> Adapted Target Layout
+> Domain Shifter
+> Pasted Instances
+> Target Dataset
+> DA
+> detector
+> Category-wise
+> Target Instances
+> Feature-based
+> matching
+
+Appearance and Structure-Aligned Image Generation       
+
+> Layout
+> Encoder
+> Adapted layout generation
+> (Training-free,
+> Prior-preserved) Structure Alignment Module Paired
+> Adapted layout generated Image
+> Paired
+> Source layout Generated Image
+> Layout
+> Encoder
+> Inpainting
+> &
+> Pasting
+> Appearance Alignment Module
+> Foreground
+> Inpainting Target-domain foreground
+> Background Inpainting with Latent refinement
+> (Lightweight-training,
+> Target-resembled)
+> Source layout generation
+> person bird …
+> Source Instances
+> Desired layout Target-styled
+> Instances
+> Text -conditioned Target Instance Inpainting
+> Img Encoder
+> Visual-conditioned
+> Target Instance Pasting
+> Target-domain Instances
+> Latent
+> Blend
+> Inpainting
+> Network
+> Inpainting
+> Network
+> Source layout gen
+> Adapted layout gen
+> After training
+
+Figure 2: Overview of our Appearance and Structure-Aligned Image Generation(ASA), which comprises Appearance Alignment and Structure Alignment Module. Structure Alignment comprises a layout encoder and classifier to judge whether a layout follows target domain distribution, and a domain shifter to adapt source layout towards target domain. Appearance Alignment applies foreground inpainting, altering between text-conditioned inpainting and visual-conditioned pasting to acquire target-domain foreground on desired layout, followed by background inpainting with latent refinement to acquire final image. ASA offers two configurations, either using source layout(training-free), or adapted target layout(lightweight training), both of which yields images not only visually close to target domain, but also paired with accurate object detection labels suits DAOD task learning. generation of training images with aligned appearance and structure for DAOD. 
+
+Method 
+
+Problem formulation 
+
+Domain Adaptive Object Detection(DAOD) : Given a la-beled source dataset Ds = {(xis, y is)}Ns
+
+i=1 of size Ns and an unlabeled target dataset Dt = {xit}Nt
+
+i=1 of size Nt, where x
+
+denotes image and y = {(bj , c j )}No
+
+j=1 denotes object detec-tion annotations, including bounding boxes bj and their cor-responding categories cj , with No being the instance count in the image. DAOD aims to train a detector leveraging both Ds
+
+and Dt, and evaluate its performance on the target domain. 
+
+Data Generation for DAOD: It aims to generate target-domain-like data ˆD = {(ˆ xi, ˆyi)}Mi=1 conditioned on a de-sired layout ˆy. The generated images ˆxi are expected to satisfy two criteria: (1) layout faithfulness: the spatial ar-rangement of objects strictly follows ˆyi, ensuring accurate object detection supervision; and (2) appearance alignment: 
+
+both the global image style and instance-level appearance are faithfully transferred to match the target domain. 
+
+Method overview 
+
+To generate target-domain-like images that satisfy the above two criteria, we propose Appearance and Structure-Aligned Image Generation (ASA) pipeline, which consists of two modules, as illustrated in Fig. 2. Appearance Alignment 
+
+takes a source image and a desired layout as input, pro-gressively transforms the appearance of both foreground in-stances and background to match the target domain. With the efficiency consideration, it employs a pre-trained image generation model in a training-free manner with following key designs: (1) foreground inpainting, which transfers each source instance into target-domain style through either text-conditioned inpainting or visual-conditioned instance past-ing; (2) background inpainting with latent-based refinement, which complements the background content with a latent normalization to eliminate disharmonious boundaries and produces the final high-quality image. Structure Alignment 
+
+learns to adapt source-domain layouts to target-like distribu-tions. It employs a lightweight domain encoder-classifier-shifter triple, where classifier is trained to distinguish en-coded source layouts from target ones, and the shifter learns to modify source layouts to deceive the discriminator. This yields adapted layouts that statistically resemble the target domain while maintaining sufficient diversity. By combin-ing these two modules, ASA offers flexible generation strate-gies: it can either preserve the original source layout (fully training-free) or adopt the adapted target-like layout (with lightweight training) to guide the appearance alignment. 
+
+Appearance Alignment Module 
+
+To seamlessly integrate target domain appearances while ac-curately maintaining the desired bounding box layout, this module comprises two following steps: 
+
+Foreground Inpainting. We progressively process each source instance to a new canvas with two complementary strategies for instance-level transformation: text-conditioned inpainting and visual-conditioned instance pasting. 
+
+(1) Text-conditioned Target Instance Inpainting. We lever-age the inpainting pipeline of an image generation model to transform source domain instances. Upon an empty canvas 
+
+h0, we progressively add instances onto it. For the i-th in-stance with its desired bounding box bid with label cid, we paste the original source instance on canvas as hi, generate a mask based on the bounding box area Mask( bi), and per-form inpainting within the mask area using a text prompt template: ti = A {target style prompt } { cid}, where    
+
+> target style prompt
+
+is a dataset-level description of the target domain. The output of this iteration is: 
+
+h∗ 
+
+> i
+
+= Inpaint( hi; Mask( bid); ti) (1) where Inpaint( x; m; t) denotes performing inpainting on the mask area m of the image x with text prompt t. With ad-vanced inpainting models, each instance is transformed into the target domain style while remaining in desired area. As it iterates, the inpainting of later instances takes into account the style of earlier ones to yield seamless style integration. 
+
+(2) Visual-conditioned Target Instance Pasting. While in-painting effectively transfers style based on target domain prompts, it falls short in integrating specific target domain instances. We then propose to paste matched target domain instances onto the canvas. Since we can not access to target domain labels, we employ a domain adaptive object detector to predict pseudo labels of target images: ˆyt = ( ˆbt, ˆct) = DAOD( xt). To filter out potential incorrectly predicted tar-get instances in these pseudo labels, we propose a feature-based matching strategy. We first crop and resize the patches of the predicted bounding boxes to the same size Np × Np,and extract features using the image encoder EImg of the in-painting model: f jt = EImg (Resize(Crop( xt, ˆbtj
+
+))) , where 
+
+j denotes the j-th predicted bounding box of xt. We extract the feature fs of ground truth bounding boxes of source sam-ples using the same operation. Among all patch features in the target domain dataset, we retrieve the top K patches based on feature cosine similarity s = cos( fs, f t) and randomly se-lect one as target instance that is content-similar . This sim-ple yet effective feature-based instance matching approach leverages the capabilities of a pretrained image encoder to effectively filter out incorrectly predicted target instances. For each source domain instance with desired bounding box 
+
+bid, the matched target domain object oi is resized to the size of bid and pasted at the position of bid on the canvas: 
+
+h∗ 
+
+> i
+
+= Paste( hi; Resize( oi); bid) (2) where Paste( x, o, b ) denotes pasting the image o on the im-age x at position b. We alter between inpainting as in (1) or pasting as in (2) for each instance to effectively incorporates target domain instances while maintaining diversity. 
+
+Background Inpainting with Latent Refinement. Af-ter processing all foreground instances on the canvas, we inpaint the background of the source image. We paste the original background on the canvas, mask out all fore-ground areas, and perform inpainting using text prompt 
+
+tbg = {target style prompt } background . However, since inpainting and pasting often leave disharmonious edges along foreground boundaries, we further introduce a latent refinement process, applying latent normalization to bal-ance the foreground and background in the latent space. Specifically, for the latent feature map l ∈ Rc×H×W , we split it into foreground features lf g ∈ Rc×Nf g and back-ground features lbg ∈ Rc×Nbg based on the foreground/back-ground mask. We calculate the mean and standard deviation 
+
+μf g , σ f g , μ bg , σ bg ∈ Rc, determine the final statistics by: 
+
+μ = α · μf g + (1 − α) · μbg , σ = β · σf g + (1 − β) · σbg (3) 
+
+l∗ 
+
+> k
+
+= ( lk − μk) · σσk
+
++ μ, l ∗ = Concat( l∗ 
+
+> f g
+
+, l ∗ 
+
+> bg
+
+) (4) where α, β are hyper-parameters, k denotes f g or bg . The normalized feature l∗ exhibits consistent statistics across foreground and background and reduces the disparity be-tween regions, which are then passed to an Image-to-Image model, guided by the text prompts that describe the spatial positions of bounding boxes, to produce the final image. 
+
+Structure Alignment Module 
+
+Beyond appearance discrepancies, we observe that some source and target domains often exhibit non-negligible gaps in scene structure, i.e., object scales and spatial distributions. To align the layout statistics with the target domain, we in-troduce a lightweight layout adaptation module that learns to map source-domain layouts to target-domain ones. 
+
+Layout Encoding. We represent image layout in a compact yet informative form by denoting each object with following elements: the normalized bounding box center coordinates 
+
+(cx, c y ), box width w and height h, area ratio a over the whole canvas representing the object’s relative size, and the object category label ec. Then j-th instance layout is denoted as: zj = Concat( cjx, c jy , w j , h j , a j , e jc) ∈ R6. Then we con-catenate all instances’ layout features and pad it to produce a fixed-length layout representation Z ∈ RNl∗6, where Nl is the fixed object length. Then a layout encoder E is adopted to encode Z into layout embedding F = E(Z) ∈ RNl∗D ,where D denotes feature dimension. 
+
+Adversarial Layout Adaptation. We formulate layout adap-tation as a two-stage training procedure. In the first stage, we train a layout classifier D to distinguish between source and target layouts, since target labels are not accessible, we use DAOD generated pseudo-target layouts for training. Specif-ically, we encode source layouts into layout embedding Fs,and target pseudo-layouts into embedding Ft to train D with a BCE Loss. Then in the second stage, we freeze encoder E
+
+and classifier D, then train a domain shifter S to adapt source layouts toward the target domain. The domain shifter takes the encoded source layout Fs as input and predicts a layout offset ∆Z = S(Fs). The adapted layout is then obtained by 
+
+˜Z = Zs + ∆ Z. The training objective of the domain shifter comprises an adversarial loss that encourages the adapted layout to be classified as target-like by the classifier: 
+
+Ladv = −EZs∼Ds [log D(Zs + S(Fs))] (5) and a regularization loss penalizes the magnitude of the predicted offset to prevent overly drastic modifications that would break the semantic coherence of the layout Lreg =
+
+∥S (Fs)∥2. The total training objective for domain shifter is: 
+
+LS = Ladv + Lreg (6) Through this, domain shifter learns to predict minimal yet ef-fective offsets that transform source layouts towards the target distribution. We deliberately choose this distribution-level learning strategy over directly using target pseudo-labels for layout generation because target-domain images are limited in number, directly copying these limited layouts restricts the diversity of synthesized data and hinders generalization. In-stead, learning the underlying layout distribution from them allows us to generate a broader and more varied set of target-aligned scene structures, ultimately benefiting detector train-ing on the target domain. 
+
+Flexible Generation Strategies 
+
+Our pipeline offers two flexible configurations for layout in-put, catering to different application scenarios: 
+
+Source Layout Generation (Training-Free). we directly use the original source layout ys as desired layout ˆy for appear-ance alignment, which is training-free. The appearance align-ment accurately places and transforms each source instance according to ys, preserving the rich object placement priors inherent in the high-quality source object detection labels. 
+
+Adapted Layout Generation (Lightweight Training). For scenarios where the source and target domains exhibit sub-stantial structure gaps, we first apply structure alignment to adapt ys to a target-like adapted layout ˜y = G(ys), which is then used to guide appearance alignment. This configuration requires lightweight adversarial training on layouts but yields layouts that statistically resemble the target domain. Notably, our structure alignment module is extremely lightweight with only approximately 1.3M parameters, which is negligible compared to image generation pipeline( ∼ 2.5B params), in-troducing minimal additional computational overhead. 
+
+Experiments 
+
+Experimental Setting 
+
+Datasets. Following existing DAOD approaches (Inoue et al. 2018; Zhao et al. 2023), we evaluate our method on 4 bench-marks across 3 cross-domain scenarios: Real-to-artist : VOC (Everingham and Winn 2011) →clipart(Inoue et al. 2018) and VOC (Everingham and Winn 2011) →Watercolor(Inoue et al. 2018). Weather adaptation : Cityscapes(Cordts et al. 2016) →Foggy Cityscapes(Sakaridis, Dai, and Van Gool 2018). Sim-to-real : Sim10k(Johnson-Roberson et al. 2017) →Cityscapes(Cordts et al. 2016). 
+
+Implementation Details. We employ Stable Diffusion-3.5 medium (Esser et al. 2024) for image generation with Inpaint-ingPipeline and Img2ImgPipeline provided by diffusers (von Platen et al. 2022). In latent normalization, we use α = 0 .8
+
+and β = 0 .8. For all DAOD baselines, we use ResNet-50 with FPN as the backbone for fair comparison. We employ our generated target-domain-like images in combination with labeled source-domain images. During foreground inpaint-ing, we filter the predictions of DAOD methods based on classification confidence score thresholds. We employ three advanced DAOD methods MRT (Zhao et al. 2023), DDT(He et al. 2024), and FGT(He et al. 2025a) as baselines, and ex-ert our method on it to report two numbers, separately use original source layout (src. ) and use adapted layout (adpt. ). 
+
+Comparing with other approaches 
+
+As demonstrated in Table.1, in real-to-artistic and sim-to-real scenarios where the target domain exhibits a substantial domain gap on both appearance and structure, our gener-ated images on source image layout ( Ours(src.) ), which is totally training-free, consistently improves all three base-line models’ performance, such as +8.0 mAP on MRT for VOC →Clipart. Further adopting our structure alignment to modify the desired layouts, our method( Ours(adpt.) ) yields further performance gain, indicating that with a layout more close to target domain, the data can better help model to understand the underlining target distribution for improve-ment, achieving state-of-the-art results on three benchmarks. Note that our structure alignment is lightweight with neg-ligible additional parameters( ∼1.3M) within image gener-ation pipeline( ∼2.5B), showing high efficiency. Further in 
+
+weather adaptation scenarios where the domain discrepancy for layout structure is not that obvious, we only adopt source layout to generate images( Ours(src.) ), and also observe con-sistent performance gain on all baseline models, indicating that even in a training-free manner, our method can produce high-quality images suitable for DAOD tasks with accurate object labels and aligned appearance with target domain. 
+
+Ablation studies and analysis 
+
+Component-wise ablation study. To rigorously evaluate the contribution of each module, we present an ablation study in Table 2 with MRT as baseline on VOC →Clipart. We sys-tematically decompose our pipeline to analyze the impact of foreground inpainting and pasting, latent normalization and structure alignment. We can observe that: (1) Using Fore-ground Inpainting or Foreground Pasting (Row 2-3) yields significant improvements over the baseline (Row 1), while introducing both witness further improvement(Line 6), con-firming that combining inpainting and pasting is crucial for the balance of style consistency and instance fidelity. (2) Re-moving Latent Normalization from the full pipeline (Row6-7) causes a performance drop, which highlights the vital role in harmonizing the feature distributions of pasted fore-grounds and inpainted backgrounds, mitigating boundary ar-tifacts. (3) By introducing structure alignment (Row 7-8), we observe further performance gain, as structure alignment pro-vides more layout priors to the generation process, ensuring better alignment with the target domain in layout perspective. 
+
+Comparison with other Generative Models. We compare model against other advanced generative models for data generation in Table 3. We include Layout-to-Image models (GLIGEN (Li et al. 2023), HiCO(Cheng et al. 2024)), Style Transfer methods (StyleShot(Gao et al. 2026)), and adopt Img2Img pipeline of Stable Diffusion 3.5(Esser et al. 2024) for style transfer as well. We also experiment with fine-tuning GLIGEN on our generated data (“GLIGEN(FT)”) and then using it to generate new training samples. Finally we in-clude recent commercial method Nano Banana Pro. For fair comparison, all methods are used to generate an equal num-ber of images (e.g., 1000) under the same computational budget, and the DAOD model training configuration are all identical. We can observer that: (1) Direct generation using layout-to-image or style transfer models underperforms our method, as they fail to balance the target style and required layout, yielding sub-optimal training samples for DAOD. (2) While fine-tuning GLIGEN on our data improves its per-Method mAP Source 23.9 UMT(Deng et al. 2021) 44.1 AT(Li et al. 2022) 45.7 CMT(Cao et al. 2023) 47.0 DA-Ada(Li et al. 2024) 48.0 CAT(Kennerley et al. 2024) 49.1 SEEN-DA(Li et al. 2025) 47.9 MRT(Zhao et al. 2023) 29.8         
+
+> +Ours(src.) 37.8(+8.0)
+> +Ours(adpt.) 40.1(+10.3) FGT(He et al. 2025a) 49.8
+> +Ours(src.) 51.6(+1.8)
+> +Ours(adpt.) 52.8(+3.0) DDT(He et al. 2024) 48.1
+> +Ours(src.) 51.7(+3.6)
+> +Ours(adpt.) 53.4 (+5.3)
+
+(a) VOC → Clipart.                 
+
+> Method mAP Source 21.6 SCL(Shen et al. 2019) 55.2 UMT(Deng et al. 2021) 58.1 D-Adapt(Jiang et al. 2022b) 57.5 AT(Li et al. 2022) 59.9 GDD(He et al. 2025b) 54.2 MRT(Zhao et al. 2023) 30.6
+> +Ours(src.) 42.8(+12.2)
+> +Ours(adpt.) 42.8(+12.2) DDT(He et al. 2024) 56.2
+> +Ours(src.) 61.0(+4.8)
+> +Ours(adpt.) 61.7(+5.5) FGT(He et al. 2025a) 58.7
+> +Ours(src.) 62.0(+3.3)
+> +Ours(adpt.) 62.8 (+4.1)
+
+(b) VOC → Watercolor.                  
+
+> Method mAP(car) Source 34.5 TDD (He et al. 2022) 53.4 MGA (Zhou et al. 2022) 54.1 OADA (Yoo, Chung, and Kwak 2022) 59.2 CIGAR (Liu et al. 2023) 58.5 NSA (Zhou et al. 2023) 56.3 SEEN-DA(Li et al. 2025) 67.1 MRT(Zhao et al. 2023) 60.2
+> +Ours(src.) 62.7 (+2.5)
+> +Ours(adpt.) 63.4 (+3.2) DDT(He et al. 2024) 62.5
+> +Ours(src.) 63.9(+1.4)
+> +Ours(adpt.) 64.1(+1.6) FGT(He et al. 2025a) 63.4
+> +Ours(src.) 65.4(+2.0)
+> +Ours(adpt.) 68.9 (+5.5)
+
+(c) Sim10K → Cityscapes.                 
+
+> Method mAP Source 26.9 AT(Li et al. 2022) 47.4 DSD-DA(Feng et al. 2023) 52.3 CMT(Cao et al. 2023) 50.3 CAT(Kennerley et al. 2024) 52.5 SOCCER(Cui et al. 2024) 51.1 VSPA(Krishna and Ohashi 2025) 42.7 DT(Lavoie, Mahmoud, and Waslander 2025) 55.4 SEEN-DA(Li et al. 2025) 57.5
+> DDT(He et al. 2024) 49.6
+> +Ours(src.) 53.1(+3.5) FGT(He et al. 2025a) 50.7
+> +Ours(src.) 54.0(+3.3) MRT(Zhao et al. 2023) 51.2
+> +Ours(src.) 55.8(+4.6)
+
+(d) Cityscapes →Foggy. Table 1: Comparison on four DAOD benchmarks. Bold represents the best performance, underline represents second-best. Row Fg-inp Fg-pst L-n SA mAP 1 - - - - 29.8 2 ✓ - - - 32.4 3 - ✓ - - 31.6 4 ✓ - ✓ - 33.7 5 - ✓ ✓ - 33.0 6 ✓ ✓ - - 37.2 7 ✓ ✓ ✓ - 37.8 8 ✓ ✓ ✓ ✓ 40.1 
+
+Table 2: Component ablation. “Fg-inpaint”/“Fg-paste”: foreground inpaint/paste. “L-n”: latent nor-malization. “SA": strucure alignment. Method Use Type Generation Time (s/image) API Cost( $) mAP MRT(baseline) - - - 29.8 +HiCO(Cheng et al. 2024) Layout2Img - - 30.6 +GLIGEN (Li et al. 2023) Layout2Img 4.5 - 30.1 +GLIGEN(FT) Layout2Img 4.5 - 33.5 +StyleShot(Gao et al. 2026) Style Transfer 9.7 - 34.7 +SD3.5 (Esser et al. 2024) Style Transfer 10.7 - 35.5 +Ours (SD3.5-medium) Both 13.2 - 38.2 +Ours (FLUX.1-dev) Both 18.9 - 38.4         
+
+> + GPT-4o Style Transfer 15.6 21.7 36.7 +Nano Banana Pro Style Transfer 25 45.2 38.0
+
+Table 3: Comparison with other image generation techniques. “GLIGEN(FT)" denotes GLIGEN fine-tuned by our gener-ated target-domain-like images. Tested on VOC →Clipart. formance, it still falls short of our direct generation pipeline, suggesting that the ASA pipeline inherently produces higher-quality, more domain-aligned training data. (3) our methods show consistent leading performance regardless generation model selection(SD3.5 or FLUX), and surpass commercial methods without any API fees cost, showing our method is cost-effective with efficiency to generate data suits DAOD. 
+
+Influence of data scale. In theory, our ASA can generate data at any scale for training. 1) As shown in Fig.4, in-creasing the volume of generated data for training on differ-ent baselines consistently enhances performance on VOC →
+
+Clipart, with 8000 images show best balance between perfor-mance and computation overhead. 2) We also compare with data augmentation strategy(“Data Aug"), which augments the original data with regular strategies(flip, rotate, color jitter, etc). Results show using our data consistently outper-forms data augmentation by a large margin, which highlights our gains indeed come from high-quality target-domain data rather than just using larger data scale. 
+
+Comparison on layout design choice. We analyze the effect of different layout configurations. In Tab.4, 1) training with random layout-generated images (“Random") yields lower performance compared to our source layout(“ src. "), which denotes source layout preserves essential detection priors that are difficult to replicate with random placement. 2) Di-rectly using pseudo target layout-generated images shows sub-optimal gain compared to us, since the target label num-ber is fixed with a limited number. Instead our adapted lay-out(“ adpt. ") learns the inherent target layout distribution to yield more diversed layout for generation, showing better generalization. 3) We also experiment to refine the pseudo tar-get layout labels and see how performance changes. Specifi-cally, we used our refined DAOD model to generate higher-quality target pseudo labels, then retrain our structure align-ment module with these refined labels and re-generate im-ages for training(“ adpt. *"), which witnesses further gains, indicating our method can iteratively self-improve. 
+
+Comparison of design choice for visual-conditioned Tar-get Instance Pasting. We also delve into different design choices within instance pasting stage with two variant at-tempts: 1) To maintain high visual quality of target instance, instead of resizing it, we paste it into the predefined region and modify the bounding box size according to the origi-nal target instance size. (“w/o resize"); 2) To introduce more global context for better feature matching, instead of crop-ping and resizing, we use entire image feature(“global fea-ture”). In Tab. 5, all of our designs show valid performance gain over the baseline(Line 1), validating that our pipeline has robust quality assurance for DAOD image generation by introducing target-domain instances. 
+
+Generated Data Quality Analysis. 1) Quantitative anal-ysis: In Tab.6, we report variance within generated data( Diversity ), Gram matrix similarity between generated/-target data( faithfulness ), precision of the pseudo label of our data( Label Clarity ), which show promising results and out-perform other methods, proving high-quality. 2) Qualititive analysis: User study over 300 generated images(rate 1-5, Col 8: ASA     
+
+> (ours, source layout)
+> Col 1:
+> Source image
+> Col 3: SD3.5
+> (Style Transfer)
+> Col 6:
+> w/o Tgt-match
+> Col 7:
+> w/o Latent Refine
+> Col 2:
+> GLIGEN (Layout2Img)
+> Col 4: GPT-4o
+> (Style Transfer)
+> Col 5: Nano Banana Pro
+> (Style Transfer) Target style references
+> Col 9: ASA
+> (ours, adapted layout)
+> person
+> dog
+> car
+> person
+> bicycle bicycle
+> person person
+> bicycle
+> person
+> person
+> car car
+> car
+
+Figure 3: Visualization of generated images by different methods. The three rows separately show VOC →watercolor, Sim10k →CityScapes and VOC →Clipart adaptation. The red boxes and green boxes denote the source and adapted layout. 
+
+Figure 4: Influence of generated data scale. Method mAP Baseline(MRT) 29.8 Random 31.9 Pseudo Target 35.4 
+
+Ours( src. ) 37.8 
+
+Ours( adpt. ) 40.1 
+
+Ours( adpt. )* 41.0 Table 4: Ablation on lay-out designs. “ adpt. *": it-erately refine pseudo tar-get label for training. Method mAP Baseline(MRT) 29.8 
+
+Ours(w/o resize) 37.3 
+
+Ours(global feature) 36.7 
+
+Ours 40.1 
+
+Table 5: Ablation on the target pasting design choice. “Re-size": resize instance into tar-get location. “Global feature": use global image feature for matching. 5 the best) on style alignment , layout accuracy and overall quality show our generated data show high quality opt for DAOD task that is close to commercial models. 
+
+Qualitative visualization analysis. Fig.3 shows images gen-erated by different methods. We compare Layout-to-image 
+
+model represented by GLIGEN(Li et al. 2023), advanced 
+
+Style Transfer model Stable-Diffusion 3.5, GPT-4o and Nano Banana Pro to transfer image into target styles. We also pro-vide images of our model that equipped with different mod-Var ↑ Gram Sim ↑ Precision ↑ Style ↑ Layout ↑ Quality ↑ mAP ↑                                          
+
+> GLIGEN 1.13 0.52 94.3 1.37 4.05 3.21 30.1 SD3.5 1.11 0.58 82.9 3.76 3.52 3.77 35.5 StyleShot 1.08 0.69 92.7 3.93 3.88 4.18 34.7 GPT-4o 1.18 0.83 93.2 3.88 4.05 4.51 36.7 Nano Banana Pro 1.28 0.87 94.4 3.87 4.22 4.74 38.0 Ours 1.17 0.89 95.8 4.20 4.18 4.24 38.2
+
+Table 6: Data quality analysis and user study. ules. We observe: 1) Layout-to-Image method(col 2) fails to incorporate target domain style and instances, leading the images being unsatisfactory for domain adaptation learning. 2) Style Transfer methods might fail to faithfully maintain the given position(red boxes constraint), leading to deviated location(( cars in row 2, col 4)), or even lead to wrong in-stance categories( dog is transformed as flower in row 1, col 3). 3)As for the designs within our method, without target domain instance matching(col 6), erroneous predictions ( cat 
+
+in row 1, col 6) are incorporated, leading to incorrect labels. Without latent refinement(col 7), the integrated target do-main instances exhibit disharmonious color styles and visible splicing artifacts. With full designs of appearance module, our ASA(col 8) integrated the target domain instance and style while accurately preserving source layout. Further inte-grating structure alignment(col 9) yields more diverse layout close to target domain distribution while preserving label accuracy as well as target appearance that are close to the target style references(col 10). Notably, our generation stays robust across different domains, from general daily content to autonomous driving scenarios, and can handle cases with different scene complexity (e.g., complex layouts in the third row and small objects in second row.). 
+
+Conclusion 
+
+In this paper, we proposed ASA, a data generation pipeline for domain adaptive object detection. We identified two key demands for effective DAOD data generation: appearance alignment with accurate object detection label preservation and scene structure alignment. To address these, we designed an appearance alignment module with progressive inpainting module for instance style and appearance transfer, along with a structure alignment module for layout adaptation to resem-ble the target domain layout distribution. ASA offers flexible configurations: a training-free source-layout mode, and an adapted-layout mode for different domain adaptation scenar-ios. Integrated with three DAOD baselines and evaluated on four benchmarks, ASA achieves state-of-the-art performance on both generation configurations, validating the effective-ness and practicality of our data-centric approach and the potential of generative augmentation for DAOD. Acknowledgments 
+
+This work was supported by the grants from the National Nat-ural Science Foundation of China (62372014, 62571009), Beijing Nova Program and Beijing Natural Science Founda-tion 4252040. 
+
+References 
+
+Cao, S.; Joshi, D.; Gui, L.-Y.; and Wang, Y.-X. 2023. Con-trastive Mean Teacher for Domain Adaptive Object Detec-tors. In Proceedings of the IEEE/CVF Conference on Com-puter Vision and Pattern Recognition , 23839–23848. Chen, S.; Xiao, J.; and Chen, L. 2023. Video Scene Graph Generation from Single-Frame Weak Supervision. In The Eleventh International Conference on Learning Representa-tions .Chen, Y.; Li, W.; Sakaridis, C.; Dai, D.; and Van Gool, L. 2018. Domain adaptive faster r-cnn for object detection in the wild. In Proceedings of the IEEE conference on computer vision and pattern recognition , 3339–3348. Cheng, B.; Ma, Y.; Wu, L.; Liu, S.; Ma, A.; Wu, X.; Leng, D.; and Yin, Y. 2024. HiCo: Hierarchical Controllable Diffusion Model for Layout-to-image Generation. In Globerson, A.; Mackey, L.; Belgrave, D.; Fan, A.; Paquet, U.; Tomczak, J.; and Zhang, C., eds., Advances in Neural Information Pro-cessing Systems , volume 37, 128886–128910. Curran Asso-ciates, Inc. Cordts, M.; Omran, M.; Ramos, S.; Rehfeld, T.; Enzweiler, M.; Benenson, R.; Franke, U.; Roth, S.; and Schiele, B. 2016. The cityscapes dataset for semantic urban scene understand-ing. In Proceedings of the IEEE conference on computer vision and pattern recognition , 3213–3223. Cui, Y.; Li, L.; Zhang, J.; Yan, C.; Wang, H.; Wang, S.; Jin, H.; and Wu, L. 2024. Stochastic context consistency reasoning for domain adaptive object detection. In Proceedings of the 32nd ACM International Conference on Multimedia , 1331– 1340. Deng, J.; Li, W.; Chen, Y.; and Duan, L. 2021. Unbiased mean teacher for cross-domain object detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 4091–4101. Deng, J.; Xu, D.; Li, W.; and Duan, L. 2023. Harmonious Teacher for Cross-Domain Object Detection. In Proceed-ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 23829–23838. Esser, P.; Kulal, S.; Blattmann, A.; et al. 2024. Scaling Rec-tified Flow Transformers for High-Resolution Image Synthe-sis. arXiv preprint arXiv:2403.03206 .Everingham, M.; and Winn, J. 2011. The pascal visual object classes challenge 2012 (voc2012) development kit. Pattern Analysis, Statistical Modelling and Computational Learning, Tech. Rep , 8(5): 2–5. Feng, Y.; Li, S.; Gao, Y.; Huang, Z.; Zhang, Y.; Liu, Q.; and Wang, Y. 2023. DSD-DA: Distillation-based source debi-asing for domain adaptive object detection. arXiv preprint arXiv:2311.10437 .Gao, J.; Sun, Y.; Liu, Y.; Tang, Y.; Zeng, Y.; Qi, D.; Chen, K.; and Zhao, C. 2026. StyleShot: A Snapshot on Any Style. 
+
+IEEE Transactions on Pattern Analysis and Machine Intelli-gence , 48(2): 1215–1228. Gong, K.; Li, S.; Li, S.; Zhang, R.; Liu, C. H.; and Chen, Q. 2022. Improving Transferability for Domain Adaptive Detection Transformers. arXiv preprint arXiv:2204.14195 .He, B.; Ji, Y.; Tan, Z.; and Wu, L. 2024. Diffusion Domain Teacher: Diffusion Guided Domain Adaptive Object Detec-tor. In ACM Multimedia 2024 .He, B.; Ji, Y.; Tan, Z.; and Wu, L. 2025a. Boosting Domain Generalized and Adaptive Detection with Diffu-sion Models: Fitness, Generalization, and Transferability. arXiv:2506.21042. He, B.; Ji, Y.; Ye, Q.; Tan, Z.; and Wu, L. 2025b. Generalized Diffusion Detector: Mining Robust Features from Diffusion Models for Domain-Generalized Detection. In Proceedings of the Computer Vision and Pattern Recognition Conference (CVPR) , 9921–9932. He, M.; Wang, Y.; Wu, J.; Wang, Y.; Li, H.; Li, B.; Gan, W.; Wu, W.; and Qiao, Y. 2022. Cross domain object detection by target-perceived dual branch distillation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 9570–9580. Huang, W.-J.; Lu, Y.-L.; Lin, S.-Y.; Xie, Y.; and Lin, Y.-Y. 2022. AQT: Adversarial Query Transformers for Domain Adaptive Object Detection. In 31st International Joint Con-ference on Artificial Intelligence, IJCAI 2022 , 972–979. In-ternational Joint Conferences on Artificial Intelligence. Inoue, N.; Furuta, R.; Yamasaki, T.; and Aizawa, K. 2018. Cross-domain weakly-supervised object detection through progressive domain adaptation. In Proceedings of the IEEE conference on computer vision and pattern recognition ,5001–5009. Jiang, H.; Lin, Y.; Han, D.; Song, S.; and Huang, G. 2022a. Pseudo-Q: Generating Pseudo Language Queries for Visual Grounding. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 15513– 15523. Jiang, J.; Chen, B.; Wang, J.; and Long, M. 2022b. De-coupled Adaptation for Cross-Domain Object Detection. In 
+
+International Conference on Learning Representations .Johnson-Roberson, M.; Barto, C.; Mehta, R.; Sridhar, S. N.; Rosaen, K.; and Vasudevan, R. 2017. Driving in the Matrix: Can virtual worlds replace human-generated annotations for real world tasks? In 2017 IEEE International Conference on Robotics and Automation (ICRA) . IEEE. Kay, J.; Haucke, T.; Stathatos, S.; Deng, S.; Young, E.; Per-ona, P.; Beery, S.; and Horn, G. V. 2025. Align and Distill: Unifying and Improving Domain Adaptive Object Detection. arXiv:2403.12029. Kennerley, M.; Wang, J.-G.; Veeravalli, B.; and Tan, R. T. 2024. Cat: Exploiting inter-class dynamics for domain adap-tive object detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,16541–16550. Krishna, O.; and Ohashi, H. 2025. Visually Similar Pair Alignment for Robust Cross-Domain Object Detection. arXiv:2504.06607. Labs, B. F. 2024. FLUX. https://github.com/black-forest-labs/flux. Lavoie, M.-A.; Mahmoud, A.; and Waslander, S. L. 2025. Large Self-Supervised Models Bridge the Gap in Domain Adaptive Object Detection. arXiv:2503.23220. Li, H.; Zhang, R.; Yao, H.; Zhang, X.; Hao, Y.; Song, X.; Li, X.; Zhao, Y.; Li, L.; and Chen, Y. 2024. DA-Ada: Learning Domain-Aware Adapter for Domain Adaptive Object Detec-tion. arXiv preprint arXiv:2410.09004 .Li, H.; Zhang, R.; Yao, H.; Zhang, X.; Hao, Y.; Song, X.; Peng, S.; Zhao, Y.; Zhao, C.; Wu, Y.; and Li, L. 2025. SEEN-DA: SEmantic ENtropy guided Domain-aware Attention for Domain Adaptive Object Detection. In 2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 25465–25475. Li, Y.; Liu, H.; Wu, Q.; Mu, F.; Yang, J.; Gao, J.; Li, C.; and Lee, Y. J. 2023. Gligen: Open-set grounded text-to-image generation. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , 22511–22521. Li, Y.-J.; Dai, X.; Ma, C.-Y.; Liu, Y.-C.; Chen, K.; Wu, B.; He, Z.; Kitani, K.; and Vajda, P. 2022. Cross-Domain Adaptive Teacher for Object Detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 7581–7590. Liu, Y.; Pan, J.; and Zhang, B. 2025. Control Copy-Paste: Controllable Diffusion-Based Augmentation Method for Remote Sensing Few-Shot Object Detection. arXiv:2507.21816. Liu, Y.; Wang, J.; Huang, C.; Wang, Y.; and Xu, Y. 2023. CIGAR: Cross-Modality Graph Reasoning for Domain Adaptive Object Detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,23776–23786. Liu, Y.; Zhang, J.; Wu, Y.; Zhao, Z.; Chen, Q.; and Peng, Y. 2026. Confidence-Aware Pseudo-Label Self-Correction for Weakly Supervised Visual Grounding. IEEE Transactions on Pattern Analysis and Machine Intelligence , 48(8): 8901– 8918. Pan, J.; Lei, S.; Fu, Y.; Li, J.; Liu, Y.; Sun, Y.; He, X.; Peng, L.; Huang, X.; and Zhao, B. 2025. EarthSynth: Generat-ing Informative Earth Observation with Diffusion Models. arXiv:2505.12108. Rombach, R.; Blattmann, A.; Lorenz, D.; Esser, P.; and Om-mer, B. 2022. High-Resolution Image Synthesis with Latent Diffusion Models. In Proceedings of the IEEE/CVF Confer-ence on Computer Vision and Pattern Recognition (CVPR) ,10684–10695. Sakaridis, C.; Dai, D.; and Van Gool, L. 2018. Semantic foggy scene understanding with synthetic data. International Journal of Computer Vision , 126(9): 973–992. Shen, Z.; Maheshwari, H.; Yao, W.; and Savvides, M. 2019. Scl: Towards accurate domain adaptive object detection via gradient detach based stacked complementary losses. arXiv preprint arXiv:1911.02559 .Su, J.; Mao, S.; and Zhuang, W. 2025. AOYOLO Algorithm Oriented Vehicle and Pedestrian Detection in Foggy Weather. 
+
+Chinese Journal of Electronics , 34(2): 661–672. Su, J.; Wang, F.; and Zhuang, W. 2025. An Improved YOLOv7 Tiny Algorithm for Vehicle and Pedestrian De-tection with Occlusion in Autonomous Driving. Chinese Journal of Electronics , 34(1): 282–294. von Platen, P.; Patil, S.; Lozhkov, A.; Cuenca, P.; Lambert, N.; Rasul, K.; Davaadorj, M.; Nair, D.; Paul, S.; Berman, W.; Xu, Y.; Liu, S.; and Wolf, T. 2022. Diffusers: State-of-the-art diffusion models. https://github.com/huggingface/diffusers. Wen, W.; and Wang, X. 2025. IP-YOLO: Progressive Fusion and Deep Vision Transformer for Accurate Insect Pest De-tection. Chinese Journal of Electronics , 34(6): 1807–1820. Wen, Z.; Liu, J.; Zhang, H.; and Zuo, F. 2025. Exploring Fine-Grained Visual-Text Feature Alignment With Prompt Tuning for Domain-Adaptive Object Detection. IEEE Transactions on Cybernetics , 55(7): 3220–3233. Xu, Z.; Lei, T.; Li, Z.; Wang, G.; Chen, Q.; Peng, Y.; and Liu, Y. 2025. TRKT: Weakly Supervised Dynamic Scene Graph Generation with Temporal-enhanced Relation-aware Knowl-edge Transferring. In Proceedings of the IEEE/CVF Inter-national Conference on Computer Vision (ICCV) , 15812– 15821. Yoo, J.; Chung, I.; and Kwak, N. 2022. Unsupervised do-main adaptation for one-stage object detector using offsets to bounding box. In European Conference on Computer Vision ,691–708. Springer. Zhang, M.; Wu, J.; Ren, Y.; Li, M.; Qin, J.; Xiao, X.; Liu, W.; Wang, R.; Zheng, M.; and Ma, A. J. 2023. DiffusionEngine: Diffusion Model is Scalable Data Engine for Object Detec-tion. arXiv:2309.03893. Zhao, Z.; Wei, S.; Chen, Q.; Li, D.; Yang, Y.; Peng, Y.; and Liu, Y. 2023. Masked Retraining Teacher-Student Frame-work for Domain Adaptive Object Detection. In Proceed-ings of the IEEE/CVF international conference on computer vision .Zhou, W.; Du, D.; Zhang, L.; Luo, T.; and Wu, Y. 2022. Multi-granularity alignment domain adaptation for object detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 9581–9590. Zhou, W.; Fan, H.; Luo, T.; and Zhang, L. 2023. Unsu-pervised Domain Adaptive Detection with Network Stability Analysis. In Proceedings of the IEEE/CVF International Conference on Computer Vision , 6986–6995. Zhu, J.; Li, S.; Liu, Y.; Huang, P.; Shan, J.; Ma, H.; and Yuan, J. 2024. ODGEN: Domain-specific Object Detection Data Generation with Diffusion Models. arXiv:2405.15199. Zhu, J.; Ma, H.; Chen, J.; and Yuan, J. 2026. Object Detec-tion Data Synthesis via Box-to-Image Generation Based on Diffusion Models. IEEE Transactions on Pattern Analysis and Machine Intelligence , 48(1): 557–571.

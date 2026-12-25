@@ -1,0 +1,651 @@
+Title: Towards a Universal Optical Foundation Model for Earth Observation
+
+URL Source: https://arxiv.org/pdf/2612.28858v1
+
+Published Time: Sun, 20 Dec 2026 16:40:34 GMT
+
+Number of Pages: 13
+
+Markdown Content:
+> IEEE TIP 2026 1
+
+# Towards a Universal Optical Foundation Model for Earth Observation 
+
+Xuyang Li , Danfeng Hong , Senior Member, IEEE, Chenyu Li , Member, IEEE, and Jocelyn Chanussot , Fellow, IEEE 
+
+Abstract —Optical remote sensing foundation models are ex-pected to serve as reusable backbones across diverse sensors and spatial resolutions, yet most remain tied to a fixed channel layout and tokenization scale. Transferring them to heteroge-neous optical imagery typically requires channel dropping, input-layer reinitialization, or separate model variants. To address this interface-level bottleneck, we propose Any-Optical-Model (AOM), a unified foundation model designed for joint spectral– scale compatibility. AOM introduces a spectrum-independent tokenizer that applies shared single-band patch projection with explicit band-identity encoding, enabling a single backbone to accept arbitrary band subsets without architectural modification. To support varying resolutions and compute budgets, AOM employs multi-scale adaptive patch embedding to adapt a bank of pretrained patch kernels to target patch sizes via pseudoinverse kernel resizing. During pretraining, AOM couples channel-wise masked reconstruction with in-batch cross-scale semantic align-ment to preserve band-sensitive local structure while stabilizing global semantics across token granularities. Extensive exper-iments across 13 multi-sensor segmentation and classification benchmarks under partial fine-tuning, linear probing, and full fine-tuning show that AOM ranks first on 11 tasks, including gains of +4.53 mIoU overall on Geo-Bench and +10.9 mIoU on cross-sensor SPARCS segmentation, while maintaining consistent robustness under missing bands and varying patch sizes. 
+
+Index Terms —Remote Sensing, foundation models, multi-modal, self-supervised learning, optical, spectral. 
+
+I. I NTRODUCTION 
+
+# FOUNDATION models reduce the cost of representation learning by shifting effort from repeated task-specific training to a single large-scale pretraining stage [1]. In natural-image vision, this paradigm benefits from a stable input format, where three-channel RGB effectively standardizes the interface between sensors and models. Optical remote sensing (RS) is fundamentally different. Earth observation imagery is produced by diverse platforms with different spectral band sets, band ordering conventions, radiometric responses, and 
+
+This work was supported by the National Natural Science Foundation of China under Grant 42271350 and by the International Partnership Program of the Chinese Academy of Sciences under Grant No.313GJHZ2023066FN. (Corresponding author: Danfeng Hong )X. Li is with the Aerospace Information Research Institute, Chinese Academy of Sciences, Beijing 100094, China, and also with the School of Electronic, Electrical and Communication Engineering, University of Chinese Academy of Sciences, Beijing 100049, China. D. Hong is with the School of Automation, Southeast University, Nanjing 210096, China, and also with Gnosisworld AI Technology Co., Ltd., Ningbo 315040, China. (e-mail: danfeng.hong@seu.edu.cn) C. Li is with Univ. Grenoble Alpes, INRAE, LESSEM, 38000 Grenoble, France. (e-mail: chenyuli.erh@gmail.com) J. Chanussot is with Univ. Grenoble Alpes, Inria, CNRS, Grenoble INP, LJK, Grenoble 38000, France. (e-mail: jocelyn.chanussot@grenoble-inp.fr) 
+
+spatial resolutions that vary by orders of magnitude [2]. These differences determine which physical cues are observable and how information is distributed across channels and space [3]. Consequently, building an optical RS foundation model that is reusable across sensors is substantially more challenging than pretraining a strong model for one fixed sensor format. Despite rapid progress in RS pretraining, current reuse pipelines are often less foundation-like than the term sug-gests [4], [5]. Many pretrained models are tied to the pre-training format in two ways: the first projection layer assumes a fixed channel layout, and patch embeddings assume a fixed tokenization scale. When downstream data deviates from these assumptions, deployment typically relies on a sequence of ad hoc interventions [6]. For spectral mismatch, practitioners may drop unavailable bands, duplicate channels, or learn a new input projection for each sensor [7], [8]. To address scale mismatch, they may reinitialize the patch embedding, retrain it for a new patch size, or enforce a patch size that matches the pretraining resolution, even when it is suboptimal for the downstream resolution or compute budget [9]. While reasonable in isolation, these interventions undermine the core promise of a foundation model. The pretrained backbone splits into sensor- and resolution-specific variants that require extra tuning and introduce new failure modes. As illustrated in Fig. 1, the same physical scene in optical RS may exhibit substantially different observable patterns under different spectral sensors and spatial samplings, while existing foundation models are typically tied to a fixed channel layout and a fixed tokenization scale. We therefore argue that the root cause is a compatibility problem with two coupled sources of heterogeneity. Spectral heterogeneity 
+
+arises because downstream inputs may contain different band subsets, including missing bands, extra bands, or different band definitions from pretraining. This is common even among widely used multispectral satellites, where band counts and the presence of specialized bands such as red-edge or cirrus can differ [10]. Scale heterogeneity arises because spatial resolution and image size vary widely, and practical deploy-ment often requires adjusting token granularity to balance accuracy and compute. A patch size that works well for one resolution may be inappropriate for another, because objects occupy different numbers of pixels and each token captures a different amount of context [11]. These two axes interact in ways that make isolated fixes fragile: spectral cues affect separability under mixed pixels, while scale changes alter the context and statistics captured by each token. Therefore, an optical foundation model should not treat spectral variability arXiv:2612.28858v1 [cs.CV] 17 Dec 2026 IEEE TIP 2026 2
+
+> Fig. 1. Motivation of AOM. (A): the same scene exhibits different observable patterns under different spectral sensors. (B): the same scene also changes under different spatial samplings, leading to different boundary sharpness, mixed pixels, and token granularities. (C): existing foundation models usually assume a fixed channel layout and a fixed tokenization scale, and therefore cannot support spectral and scale flexibility within one shared backbone.
+
+and scale variability as independent engineering concerns. Instead, it should expose a coherent interface that is compatible with both. To make this objective concrete, we formulate three testable propositions for an optical RS foundation model: 1) Spectral flexibility. A pretrained model should accept arbitrary band subsets, including missing or extra bands, without redesigning its input projection. 2) Scale flexibility. The same pretrained model should re-main reliable when token granularity changes, enabling deployment across resolutions and image sizes without reinitializing patch embedding. 3) Joint compatibility. Spectral and scale flexibility should be achieved by a unified design and training recipe with a shared band-wise kernel bank and encoder, avoiding separate models for each sensor or resolution. These propositions define the optical RS model interface and guide its architecture and pretraining. To address this compatibility problem, we propose Any-Optical-Model (AOM), a foundation model built to satisfy the above propositions through a sensor-agnostic optical interface. AOM introduces a spectrum-independent tokenization strategy that converts each band into identity-aware tokens using shared channel-wise tokenization, enabling variable channel counts while preserving band semantics through explicit identity encoding. It further introduces a multi-scale patch embedding mechanism that reuses pretrained patch kernels across patch sizes through a principled resize transform, making patch embedding transferable when the downstream resolution or compute budget calls for a different patch size than pretraining. Finally, AOM adopts a pretraining objective that couples channel-wise masked reconstruction with cross-scale semantic alignment. Reconstruction [12] effectively preserves spectral structure and encourages band-sensitive features, while align-ment promotes stable global semantics across tokenizations of the same scene. This manuscript is a substantially expanded version of our earlier conference paper [13]. In addition to consolidating the original method, it offers a more complete technical explana-tion and analysis, along with broader experiments, while re-taining the same central empirical findings. We evaluate AOM in transfer settings that directly exercise spectral and scale compatibility, covering both classification and segmentation. The benchmarks include cross-sensor segmentation scenarios where spectral and resolution shifts occur together, linear probing protocols that stress the quality of frozen represen-tations, and robustness studies that vary band combinations and patch sizes at deployment. Our systematic ablation exper-iments show that AOM improves transfer across heterogeneous sensors and remains robust under both spectral variation and scale variation, supporting its role as a practical optical RS foundation model. We claim architectural and interface-level generality across optical inputs, evaluated under representative downstream spectral and scale shifts. Our contributions are:  
+
+> •
+
+We propose AOM, a unified optical RS foundation model that supports arbitrary band subsets via identity-aware spectrum-independent tokenization and supports resolu-tion changes via multi-scale patch embedding with a principled kernel adaptation transform.  
+
+> •
+
+We combine channel-wise masked reconstruction and cross-scale semantic alignment to promote spectral fi-delity and scale-stable semantics.  
+
+> •
+
+Building on the empirical evidence in the conference version [13], we present a systematic evaluation of AOM under spectral and scale heterogeneity, covering Geo-Bench, cross-sensor transfer, and robustness to band and patch-size changes. II. R ELATED WORK 
+
+Remote sensing foundation models. Large-scale self-supervised pretraining has become a major route for learning transferable representations in RS. Early efforts such as Sat-MAE [7] introduced masked image modeling to multispectral Earth observation, while later models, including CROMA [14] and SpectralGPT [15], further demonstrated the effectiveness of foundation-style pretraining for spectral images. More IEEE TIP 2026 3
+
+recent works, such as SeaMo [16], TerraMind [17], and THOR [18], extend pretraining across geography, season, and modality. Despite their strong transferability, many of these models still inherit fixed assumptions about channel layout and patch embedding from pretraining, limiting flex-ible reuse across heterogeneous optical sensors [19]. Related spectral-spatial learning methods, including SpectralFormer for hyperspectral classification [20] and HyperTransformer for pansharpening [21], [22], emphasize spectral structure and spatial detail, complementing our focus on input compatibility. 
+
+Handling variable spectral channels. To improve robust-ness to changing band compositions, recent studies have ex-plored channel-flexible designs, including the shared channel-wise patch projection of ChannelViT [23], channel sampling during training [24], [25], and channel-aware attention [26]. Other methods incorporate spectral metadata, such as wave-length priors or band identifiers, to better preserve spectral semantics across sensors; HyperFree [10] is a representative example. These approaches improve adaptability to different band subsets, but they mainly address the spectral interface itself. In practice, however, optical sensor transfer often also changes token granularity and patch embedding behavior due to resolution differences, which remains insufficiently addressed in most prior spectral-flexible designs. 
+
+Scale robustness and flexible tokenization. Another line of work studies robustness to changes in resolution and token granularity. Representative strategies include multi-resolution training [27]–[30], pseudoinverse kernel resizing in FlexiViT [11], and multi-kernel selection and resizing in MSPE [31]. These methods reduce reliance on a single patch size and improve transfer when deployment-time tokenization differs from pretraining. However, they are mostly developed for scale adaptation alone and often assume a relatively stable input interface. In optical RS, scale shifts often coincide with sensor replacement and band-set variation, making scale robustness and spectral flexibility interdependent. III. M ETHOD 
+
+A. Overview of AOM 
+
+AOM is an optical remote sensing foundation model in-tended for reuse across sensors with heterogeneous spectral layouts and spatial resolutions. An overview of AOM is shown in Fig. 2. The central goal is spectral–scale compatibility: the same pretrained backbone should remain applicable when the downstream input contains a different band subset and when the preferred token granularity changes due to resolution or compute constraints. We achieve this by (i) defining a spectral-index token interface whose parameter shapes do not depend on the number of bands, (ii) making patch embedding portable across patch sizes through local kernel transfer, and (iii) pretraining with an objective that jointly preserves band-sensitive structure and encourages scale-consistent semantics. 
+
+B. Spectrum-independent Tokenizer (SiTok) 
+
+Let an optical image be I ∈ RC×H×W with C bands. We denote the c-th band as Sc ∈ R1×H×W on a common, co-registered spatial grid. Non-divisible dimensions are extended to multiples of P using boundary-overlap padding. Following the shared projection in ChannelViT [23], SiTok tokenizes each band with shared parameters and injects an explicit spectral index to preserve spectral semantics. 
+
+Single-band patch tokens. We use a shared single-band patch embedding kernel K ∈ RP ×P ×1×D with stride P . Each band is mapped to a grid of N = ⌈H/P ⌉⌈ W/P ⌉ tokens: 
+
+Xc = PatchEmbed( Sc; K) ∈ RN ×D . (1) A shared K decouples tokenization from C.
+
+Spectral index and spatial position. Each band is assigned a wavelength-based discrete ID bc under a unified cross-sensor mapping and mapped to an embedding ϕ(bc) ∈ RD
+
+using fixed sinusoidal encoding. Each physical band retains its assigned ID after band removal or reordering. We add this identity embedding to every token from the same band: ˜︁ 
+
+Xc[i, :] = Xc[i, :] + ϕ(bc), i = 1 , . . . , N, (2) where ϕ(bc) is shared by all N patch tokens of band c. We add a shared 2D embedding P ∈ RN ×D :ˆ︁ 
+
+Xc =˜︁ Xc + P. (3) The band token grids form the final input sequence: 
+
+X = Concat (︁ˆ︁ X1, . . . , ˆ︁ XC)︁ ∈ R(CN )×D . (4) 
+
+Scalability to variable C. SiTok defines a token interface whose parameter shapes are independent of C. Changing the available bands changes only the sequence length from CN 
+
+to C′N ; the same pretrained tokenizer and backbone remain valid. Missing bands correspond to omitted token blocks, and additional bands correspond to appended token blocks with their identities. Computation scales with the resulting token count, but no channel-specific reinitialization or sensor-specific architectural edits are required. This architectural compatibility does not guarantee reliable representations for spectral responses unseen in pretraining. 
+
+C. Multi-scale Adaptive Patch Embedding (MAPE) 
+
+Patch embedding introduces a second deployment bottle-neck because its kernel size is tied to the patch size. In RS, the appropriate patch size depends on task requirements and compute budget. Changing this granularity does not alter the sensor's ground sampling distance (GSD). MAPE makes patch embedding portable by combining a multi-kernel bank [31] with pseudoinverse kernel resizing [11]. 
+
+Kernel bank and nearest selection. We maintain a bank of 
+
+K single-band patch-embedding kernels 
+
+K = {Kk}Kk=1 , Kk ∈ RRk ×Rk ×1×D . (5) Given a target patch size Pt chosen to balance performance and efficiency, we select the nearest kernel 
+
+k⋆ = arg min  
+
+> k
+
+|Rk − Pt|. (6) Ties select the smaller reference size. If Rk⋆ = Pt, we use 
+
+K⋆ = Kk⋆ . Otherwise, we adapt Kk⋆ to a kernel of size Pt
+
+via the pseudo-inverse resize transform below, producing K⋆.IEEE TIP 2026 4  
+
+> Fig. 2. Overview of AOM. AOM uses one pretrained Transformer backbone for heterogeneous optical inputs across sensors and scales. SiTok maps arbitrary band subsets into identity-aware tokens, and MAPE adapts patch kernels to the specified granularity across different resolutions and compute budgets.
+
+Pseudo-inverse kernel resize. We describe the adaptation for a single output channel and apply it independently to each of the D output dimensions. Let p be the reference patch size and p∗ the target patch size. Bilinear resizing can be written as a linear operator on vectorized tensors: 
+
+vec(resize p∗←p(o)) = Bp∗←p vec( o), (7) where Bp∗←p ∈ Rp∗2×p2
+
+is the bilinear resize matrix. For a full-column-rank resampling operator, we seek a kernel ω∗ ∈
+
+Rp∗×p∗
+
+that preserves the response to any resized input patch: 
+
+⟨x, ω⟩ = ⟨resize p∗←p(x), ω∗⟩ for all x. (8) Using (7), (8) yields the closed-form transform 
+
+vec( ω∗) = (︁ B⊤
+
+> p∗←p
+
+)︁ +vec( ω). (9) Here (·)+ denotes the Moore–Penrose pseudoinverse. Full col-umn rank permits exact response preservation; otherwise, the transform gives a minimum-norm least-squares solution [11]. This does not imply scale invariance of the full encoder. 
+
+Integration with SiTok. MAPE replaces the kernel K in Eq. (1) by K⋆. The band-identity interface in Eqs. (2)–(4) is preserved while patch kernels transfer across sizes. 
+
+D. Joint Pretraining Objective 
+
+AOM is pretrained to support both band-sensitive model-ing and scale portability. To this end, we expose the same image through multiple token granularities and couple two complementary signals. Channel-wise masked reconstruction captures spectral-spatial structure, while cross-scale alignment promotes consistent scene-level representations. 
+
+Multi-scale token views and masked encoding. For each training image, we form n tokenizations using patch sizes 
+
+{Pi}ni=1 . Let Ti ∈ RNi×D denote the tokens at scale i, where 
+
+Ni = C⌈H/P i⌉⌈ W/P i⌉. We apply random masking with ratio 
+
+m independently across bands and scales to obtain visible tokens Tvis  
+
+> i
+
+, then apply the shared Transformer encoder fθ :
+
+Ei = fθ (Tvis  
+
+> i
+
+).
+
+Channel-wise masked reconstruction. For a single training image, a lightweight decoder di reconstructs the pixels of each masked patch at scale i. Let Mu,i index the masked single-band patches and y(u) 
+
+> i,j
+
+∈ RP 2 
+
+> i
+
+denote their pixel targets, distinct from the input embeddings. The per-image loss averages the mean squared errors across scales: 
+
+L(u)rec = 1
+
+n
+
+> n
+
+∑︂ 
+
+> i=1
+
+∑︁  
+
+> j∈M u,i
+
+∥ˆ︁ y(u) 
+
+> i,j
+
+− y(u) 
+
+> i,j
+
+∥22
+
+|M u,i |P 2
+
+> i
+
+. (10) IEEE TIP 2026 5
+
+During training, the reconstruction term used for optimization is obtained by averaging L(u)rec over the minibatch. 
+
+In-batch cross-scale alignment. We summarize each encoded sequence with global average pooling and a projection head: 
+
+h(u) 
+
+> i
+
+= gi(︂ GAP( E(u) 
+
+> i
+
+))︂ ∈ Rd, where u ∈ { 1, . . . , B } indexes images in a mini-batch and i ∈ { 1, . . . , n } indexes scales. For an anchor h(u) 
+
+> i
+
+, positives are descriptors from other scales of the same image, while descriptors from other images in the same mini-batch serve as negatives. Following a multi-positive InfoNCE formulation, the denominator includes all descriptors except the anchor itself. Using cosine similarity s(·, ·) and temperature τ , we define the local alignment loss as 
+
+ℓ(u) 
+
+> i
+
+= − log ∑︁ j̸ =i exp (︁ s(h(u) 
+
+> i
+
+, h(u) 
+
+> j
+
+)/τ )︁∑︁  
+
+> (v,k )̸=( u,i )
+
+exp (︁ s(h(u) 
+
+> i
+
+, h(v) 
+
+> k
+
+)/τ )︁ . (11) We average these losses over all mini-batch descriptors: 
+
+Lalign = 1
+
+Bn 
+
+> B
+
+∑︂ 
+
+> u=1
+> n
+
+∑︂ 
+
+> i=1
+
+ℓ(u) 
+
+> i
+
+. (12) The positive sum imposes set-level alignment, with similarity-dependent contributions rather than equal pairwise weights. Global pooling handles different token grids; agreement in pro-jection space does not imply identical local encoder features. 
+
+Overall objective. The final pretraining loss is 
+
+L = λrec Lrec + λalign Lalign . (13) The two terms play complementary roles: reconstruction pre-serves band-sensitive structure, and alignment stabilizes global semantics across scale changes. The complete pretraining procedure is summarized in Algorithm 1, including multi-scale tokenization, masking, reconstruction, and in-batch alignment. IV. E XPERIMENTS 
+
+We evaluate AOM under the two deployment shifts empha-sized in this paper: spectral heterogeneity, where downstream sensors provide different band subsets or compositions, and scale heterogeneity, where preferred token granularity changes with resolution or compute constraints. Following the three propositions in the Introduction, we assess transfer across diverse optical benchmarks without sensor-specific backbone redesign, test robustness to varying band configurations, and evaluate consistency across patch sizes and token granularities. We further provide ablations and qualitative results to analyze key design choices and transfer behavior in practice. 
+
+A. Experimental Setup 
+
+Pretraining corpus. AOM is pretrained on a mixed opti-cal corpus composed of multispectral satellite imagery and high-resolution RGB collections. The corpus is intentionally constructed to span broad variation in both spectral con-figurations and spatial resolutions, so that the model learns cross-sensor compatibility rather than overfitting to a single sensor format. Specifically, the multispectral component in-cludes SSL4EO-S12 [32] from Sentinel-2, which contributes 1,004,316 samples at ground sampling distances of 10 m, 20 m, 
+
+Algorithm 1 AOM pretraining with reference kernels 
+
+Input: Minibatch {I(u)}Bu=1 with band identities {B (u)}Bu=1 
+
+Input: Reference kernels K = {Kk }Kk=1 
+
+Input: Target views P = {Pi}ni=1 ; mask ratio m; temperature τ
+
+Input: SiTok–MAPE tokenizer ψΘ; encoder fθ
+
+Input: Scale-specific decoders {di}ni=1 ; projection heads {gi}ni=1 
+
+Input: Loss weights λrec and λalign  
+
+> 1:
+
+Initialize Lrec ← 0 and representation set H ← ∅ 
+
+Stage I: Construct spectral–scale compatible token views.  
+
+> 2:
+
+for u = 1 to B do  
+
+> 3:
+
+for i = 1 to n do  
+
+> 4:
+
+T(u) 
+
+> i
+
+← ψΘ(︁ I(u), B(u); Pi)︁ ▷ SiTok + MAPE  
+
+> 5:
+
+(T(u)
+
+> i, vis
+
+, Mu,i ) ← Mask( T(u) 
+
+> i
+
+, m ) ▷ visible tokens and mask indices  
+
+> 6:
+
+Y(u) 
+
+> i
+
+← Patchify( I(u), P i)
+
+Stage II: Perform masked reconstruction at each scale.  
+
+> 7:
+
+E(u) 
+
+> i
+
+← fθ (T(u)
+
+> i, vis
+
+) ▷ shared Transformer encoder 
+
+> 8:
+
+ˆ︁ Y(u) 
+
+> i, masked
+
+← di(E(u) 
+
+> i
+
+) ▷ reconstruction head  
+
+> 9:
+
+ℓ(u)rec ,i ← ∥ˆ︁ Y(u)  
+
+> i, masked −Y(u)
+> i, masked ∥2
+> F
+> |M u,i |P2
+> i
+> 10:
+
+h(u) 
+
+> i
+
+← gi(︁ GAP( E(u) 
+
+> i
+
+))︁ ▷ global descriptor  
+
+> 11:
+
+H ← H ∪ { h(u) 
+
+> i
+
+} 
+
+> 12:
+
+end for  
+
+> 13:
+
+Lrec ← L rec + 1
+
+> n
+
+∑︁ ni=1 ℓ(u)rec ,i  
+
+> 14:
+
+end for Stage III: Align cross-scale semantics and update AOM.  
+
+> 15:
+
+Lrec ← 1 
+
+> B
+
+Lrec  
+
+> 16:
+
+Lalign ← Eq . (12) (︁ H; τ)︁ ▷ same image as positives  
+
+> 17:
+
+L ← λrec Lrec + λalign Lalign  
+
+> 18:
+
+Update Θ, θ, {di}ni=1 , and {gi}ni=1 by minimizing L
+
+and 60 m, with a unified image size of 264 × 264 . To further increase spectral and resolution diversity, we incorporate the Landsat-8 ActiveFire dataset [33], which provides 146,214 samples at 30–100 m resolution, each resized or organized to 256 × 256 . In addition, to expose the model to fine-grained spatial structures absent from medium-resolution satel-lite data, we include a high-resolution RGB subset composed of GeoPile [34], fMoW [35], and OpenEarthMap [36]. This RGB portion contains 408,669 images with spatial resolutions ranging from 0.1 m to 30 m and image sizes of either 256 ×256 
+
+or 512 × 512 . Overall, the resulting pretraining corpus covers a wide spectrum of optical observations, from coarse multi-spectral measurements to very-high-resolution RGB imagery, providing the diversity needed to learn a unified representation that remains robust across heterogeneous optical inputs. 
+
+Pretraining configuration. We pretrain for 220 epochs with a batch size of 1024 and a base learning rate of 1 × 10 −4. The masking ratio is 75%. To support scale portability, AOM is trained with a multi-scale kernel bank initialized at patch sizes 
+
+{16 , 32 , 64 }, and each training image is tokenized at all patch sizes {16 , 24 , 32 , 48 , 64 } per iteration. A lightweight 4-layer decoder is used for masked reconstruction at each target scale. Input pixels use dataset-level normalization, and boundary-overlap padding remains included in the reconstruction loss. For the alignment objective, the temperature is set to 0.5. We weight the alignment and reconstruction terms as 0.8 and 0.2 to balance their magnitudes. We use lightweight augmentations (random horizontal flip and random crop), and resize cropped regions back to the dataset’s native input size IEEE TIP 2026 6 
+
+> Fig. 3. Representative image–label examples from the six Geo-Bench semantic segmentation tasks.
+
+so that training remains consistent across datasets. Unless otherwise stated, AOM refers to this configuration. Down-stream benchmarks. Our downstream evaluation covers both segmentation and classification, chosen to jointly stress spec-tral and scale shifts. Geo-Bench [37] provides a multi-sensor suite; we report results on its six semantic segmentation tasks. To isolate cross-sensor generalization beyond Geo-Bench, we evaluate SPARCS (Landsat-8 cloud and cloud shadow seg-mentation) [38], and HLS Burn Scars (burn scar mapping on harmonized Landsat/Sentinel data) [39]. To assess adaptation under a stronger protocol and additional sensor characteristics, we include SegMunich (Sentinel-2 segmentation) [15] and GF1-Cloud (GaoFen-1 segmentation) [40]. For representation quality, we report linear probing on UCM (RGB scene classi-fication) [41], BigEarthNet (Sentinel-2 multi-label classifica-tion) [42], and EuroSAT (Sentinel-2 classification) [43]. 
+
+Evaluation protocols. Partial fine-tuning freezes the backbone and trains only a UPerNet head [44], as used for Geo-Bench, SPARCS, HLS Burn Scars, and the segmentation patch-size study. Full fine-tuning fine-tunes the whole model end-to-end (used for SegMunich and GF1-Cloud, and for the SPARCS band-combination study). Linear probing freezes the backbone and trains only a linear classifier (used for UCM, BigEarthNet, EuroSAT, and for the EuroSAT band-combination study). For segmentation, band features from the final encoder block are averaged at each spatial position and reshaped to a fixed-width feature map; the UPerNet feature-pyramid construction follows SpectralGPT [15]. We report mIoU for segmentation, overall accuracy for single-label classification, and mAP for multi-label classification. For each method, we tune the learning rate over {10 −2, 10 −3, 5×
+
+10 −4, 10 −4, 5×10 −5, 10 −5, 10 −6}.
+
+Compared methods. We compare AOM with representative optical and remote sensing foundation models that differ in their handling of spectral variation, spatial scale, and sensor diversity. MAE [45] and Scale-MAE [30] serve as generic masked pretraining baselines, with the latter emphasizing scale-aware transfer. GFM [34] and SenPaMAE [46] represent recent remote-sensing-oriented masked pretraining methods. CROMA [14] and AnySat [9] are included as cross-modal or cross-sensor geospatial foundation models. DOFA [47], SpectralGPT [15], SeaMo [16], and FlexiMo [48] are strong optical-domain baselines that emphasize spectral modeling, multimodal learning [49], or flexible adaptation to heteroge-neous inputs. These methods provide diverse baselines for AOM. 
+
+B. Main Downstream Results 
+
+We test whether a single pretrained AOM improves transfer across heterogeneous optical benchmarks. This tests gains across sensors and tasks without backbone redesign. 
+
+Geo-Bench multi-sensor segmentation. Geo-Bench provides a controlled benchmark for comparing representation quality across sensors under a frozen-backbone protocol. Figure 3 provides a visual overview of the six Geo-Bench semantic segmentation tasks used in our evaluation. We train only a UPerNet head for 20 epochs, so performance mainly reflects pretrained transferability rather than task-specific adaptation. Table I shows that AOM achieves the best overall performance and the top result on five of six tasks. The improvement in cashew plantation is especially notable, given its challenging visual patterns and pronounced sensor-specific variation, con-sistent with AOM’s goal of spectral-scale compatibility. 
+
+Cross-sensor segmentation transfer. We next evaluate cross-sensor transfer under partial fine-tuning, a common deploy-ment setting for foundation models. With the backbone frozen and only the task head trained, improvements indicate that the pretrained representation already matches the downstream sensor well. Table II shows that AOM substantially im-proves performance on both SPARCS and HLS Burn Scars, IEEE TIP 2026 7
+
+TABLE I GEO -B ENCH MULTI -SENSOR SEMANTIC SEGMENTATION RESULTS (MIOU) UNDER PARTIAL FINE -TUNING . A UP ER NET HEAD IS TRAINED FOR 20 
+
+> EPOCHS WHILE THE PRETRAINED BACKBONE REMAINS FROZEN
+
+. B OLD DENOTES THE BEST RESULT IN EACH COLUMN , UNDERLINE DENOTES THE SECOND -BEST , AND THE BOTTOM ROW REPORTS AOM’ S SIGNED DIFFERENCE FROM THE STRONGEST NON -AOM BASELINE .
+
+Geo-Bench Segmentation Summary Model pv4ger-seg 
+
+RGB 320 ×320 
+
+nz-cattle 
+
+RGB 500 ×500 
+
+neonTree 
+
+RGB 400 ×400 
+
+cashew-plant. 
+
+Sentinel-2 256 ×256 
+
+SA-crop-type 
+
+Sentinel-2 256 ×256 
+
+chesapeake 
+
+RGBN 256 ×256 Overall Win/6 
+
+Random init. 76.6 67.5 46.9 37.1 26.7 38.9 48.95 0MAE (single) 85.4 70.1 53.0 45.7 27.5 42.1 53.96 0Scale-MAE 78.4 72.7 51.0 – – 48.9 – 0GFM 84.8 71.8 51.1 – – 54.1 – 0SenPaMAE 81.3 75.3 50.5 48.7 28.1 51.7 55.93 0CROMA – – – 55.6 31.4 – – 1AnySat 90.2 76.9 51.8 52.3 29.5 55.3 59.33 0DOFA 89.1 77.8 53.2 53.8 29.0 53.8 59.45 0
+
+AOM (ours) 91.5 80.2 53.7 68.3 31.0 59.2 63.98 5
+
+AOM − best baseline +1.3 +2.4 +0.5 +12.7 -0.4 +3.9 +4.53 5/6 
+
+Notes. Win/6 counts wins across the six tasks. The bottom row gives AOM’s signed margin relative to the best non-AOM result in each column. TABLE II UNIFIED TRANSFER RESULTS ACROSS HETEROGENEOUS DOWNSTREAM PROTOCOLS . B OLD DENOTES THE BEST RESULT IN EACH COLUMN , UNDERLINE DENOTES THE SECOND -BEST , AND THE BOTTOM ROW REPORTS AOM’ S SIGNED DIFFERENCE FROM THE STRONGEST NON -AOM BASELINE .
+
+Partial FT Seg. Linear Probe Full FT Seg. Model SPARCS 
+
+Landsat-8 mIoU 
+
+HLS Burn 
+
+HLS mIoU 
+
+UCM 
+
+RGB OA 
+
+EuroSAT 
+
+Sentinel-2 OA 
+
+BigEarthNet 
+
+Sentinel-2 mAP 
+
+SegMunich 
+
+Sentinel-2 mIoU 
+
+GF1-Cloud 
+
+GaoFen-1 mIoU 
+
+Win 
+
+SatMAE 49.9 81.1 85.17 96.65 79.36 48.7 92.0 0CROMA 52.3 82.4 – 97.29 83.41 51.1 90.5 0SpectralGPT 57.6 80.5 82.42 95.46 81.05 49.8 88.4 0DOFA 55.4 80.6 90.09 97.02 82.45 47.6 93.2 0SeaMo 51.7 81.8 – – – 51.3 89.2 0AnySat – – 88.92 97.18 82.79 – – 0FlexiMo – – – – – 50.7 93.8 1
+
+AOM (ours) 68.5 85.4 93.57 97.87 85.02 52.0 93.6 6
+
+AOM − best baseline +10.9 +3.0 +3.48 +0.58 +1.61 +0.7 -0.2 6/7 
+
+Notes. Partial FT Seg.: frozen backbone + UPerNet. Linear Probe: frozen backbone + linear classifier. Full FT Seg.: end-to-end fine-tuning. Win counts per-dataset wins across seven tasks. The bottom row gives AOM’s signed margin relative to the best non-AOM result in each column. 
+
+suggesting that band-identity tokenization and scale-portable embedding remain effective under simultaneous spectral and resolution shifts. Figure 4 shows burn scar predictions. 
+
+Representation quality via linear probing. We further test whether AOM learns general-purpose features that transfer without fine-tuning by linear probing. This protocol isolates the quality of the backbone representation since only a linear classifier is learned. Table II shows that AOM yields the strongest results on both UCM and BigEarthNet. These gains across RGB and multispectral classification indicate transfer-able semantics across optical inputs, rather than overfitting to a single spectral input configuration. 
+
+Full fine-tuning on additional sensors. While frozen and par-tial fine-tuning protocols best reflect lightweight deployment, it is also important to understand whether AOM remains strong under full adaptation to a target domain. We therefore report full fine-tuning results on SegMunich (Sentinel-2) and GF1-Cloud (GaoFen-1). Table II shows that AOM achieves the best performance on SegMunich and remains competitive on GF1-Cloud. This suggests that AOM provides a strong initialization not only for lightweight adaptation, but also for end-to-end fine-tuning when the application permits it. Figures 5 and 9 show spatially coherent predictions on both datasets. 
+
+C. Spectral Flexibility 
+
+We now directly test Proposition 1 (spectral flexibility) by varying the available band configurations at deployment time. These experiments test whether AOM remains effective when bands are missing, reduced, or reconfigured. 
+
+EuroSAT under arbitrary Sentinel-2 band subsets. We evaluate linear probing on EuroSAT with different Sentinel-2 band subsets. This setting isolates spectral variability while keeping other factors largely fixed, and it tests whether the learned representation remains usable when only a subset IEEE TIP 2026 8    
+
+> Fig. 4. Qualitative results on the HLS Burn Scars dataset. Each row shows the input image, ground-truth label, AOM prediction, the selected zoom region, and enlarged local views. In the error map, green, red, blue, and black denote true positives, false positives, false negatives, and true negatives, respectively. In the boundary, green, red, and yellow denote ground-truth boundaries, predicted boundaries, and their overlap, respectively.
+> Fig. 5. Qualitative results on the GF1-Cloud dataset. Each row shows the input image, ground-truth label, AOM prediction, the selected zoom region, and enlarged local views. In the error map, green, red, blue, and black denote true positives, false positives, false negatives, and true negatives, respectively. In the boundary, green, red, and yellow denote ground-truth boundaries, predicted boundaries, and their overlap, respectively.
+
+of bands is available. Figure 7 shows that AOM remains strong across a wide range of band counts and combinations, including constrained settings with only a few available bands. This behavior is consistent with the intended token interface: changing the band subset changes the token sequence, while the pretrained backbone remains unchanged. 
+
+SPARCS under missing-band configurations. EuroSAT uses Sentinel-2 and primarily stresses band subsets within a single sensor family. To test robustness under a stronger cross-sensor setting, we evaluate missing-band configurations on SPARCS (Landsat-8) under full fine-tuning. This experiment probes whether AOM can sustain performance when informative channels are systematically removed, which is a realistic sce-nario when sensors differ or when some bands are unavailable due to preprocessing constraints. Figure 7(b) shows that AOM consistently maintains higher performance under missing-band settings compared to the baseline, indicating that the learned IEEE TIP 2026 9   
+
+> Fig. 6. Visualization of channel feature maps through SiTok on Sentinel-2 data, highlighting distinct spatial activation patterns across spectral channels.
+> Fig. 7. Comparison of AOM, SpectralGPT, and DOFA under different total band settings. (a) Linear probing accuracy on EuroSAT. (b) Full fine-tuning mIoU on SPARCS. AOM outperforms both baselines across all tested band configurations, especially when few bands are available.
+
+representation remains effective even when the downstream spectral interface is substantially degraded. 
+
+Channel-wise feature diagnostics. Beyond performance, it is informative to examine whether the backbone preserves band-specific responses. Figures 6 and 8 visualize channel-wise feature maps on Sentinel-2 and Landsat-8 imagery. Distinct activation patterns across channels suggest that the model learns band-aware features rather than collapsing spectral information into an undifferentiated representation. These pat-terns complement the missing-band robustness results. 
+
+D. Scale Flexibility 
+
+We next test Proposition 2 (scale flexibility) by changing token granularity at deployment. These experiments assess whether AOM transfers across resolutions and compute bud-gets without reinitializing patch embedding while retaining consistent semantic representations. 
+
+Patch-size robustness on classification and segmentation. 
+
+We evaluate AOM across different patch sizes on EuroSAT and UCM for classification and SPARCS for segmentation. This tests whether a single pretrained backbone remains effective    
+
+> TABLE III EFFECT OF ADDING MULTI -SCALE ALIGNMENT (I NFO NCE) ON TOP OF MASKED RECONSTRUCTION (MSE). B OLD DENOTES THE BETTER RESULT IN EACH COLUMN .
+
+Downstream performance Objective Supervision scope EuroSAT 
+
+Acc. (%) UCM 
+
+Acc. (%) SPARCS 
+
+mIoU (%) MSE Local 96.45 91.28 66.7 
+
+MSE + InfoNCE Local + Global 97.87 93.57 68.5 
+
+when token granularity changes from coarse to fine. Figure 10 shows that performance remains stable across patch sizes on both tasks. This robustness allows patch size to reflect deploy-ment constraints without retraining the foundation model. 
+
+Semantic consistency across granularities. Patch-size ro-bustness in scalar metrics is necessary but does not fully characterize compatibility. We therefore visualize the regions emphasized by the final feature map under different patch sizes. Figure 11 qualitatively highlights similar regions of IEEE TIP 2026 10 
+
+Fig. 8. Visualization of channel feature maps through SiTok on Landsat-8 data, highlighting distinct spatial activation patterns across spectral channels. 
+
+Fig. 9. Visualizations of ground truth labels and AOM’s full fine-tuning results on the SegMunich dataset. TABLE IV EFFECT OF SPECTRAL IDENTITY ENCODING ON DOWNSTREAM PERFORMANCE . B OLD DENOTES THE BETTER RESULT IN EACH COLUMN .
+
+Downstream performance Spectral identity encoding EuroSAT 
+
+Acc. (%) UCM 
+
+Acc. (%) SPARCS 
+
+mIoU (%) Wavelength 97.72 92.81 67.7 
+
+Channel Index 97.87 93.57 68.5 
+
+interest across token granularities, even when the underlying token grid changes. This behavior aligns with the role of multi-scale alignment in pretraining, which explicitly encourages scene-level representations to remain stable across scales. 
+
+TABLE V EFFECT OF DECODER DEPTH ON LINEAR PROBING ACCURACY . B OLD DENOTES THE BEST RESULT IN EACH COLUMN .
+
+Decoder depth EuroSAT 
+
+Acc. (%) 
+
+UCM 
+
+Acc. (%) 
+
+Avg. Acc. 
+
+(%) ↑
+
+1 layer 96.13 92.16 94.15 2 layers 96.69 92.78 94.74 
+
+4 layers 97.87 93.57 95.72 
+
+E. Ablation Studies 
+
+We now isolate the contributions of the proposed compo-nents. The goal of these ablations is not to search for additional performance, but to verify that each design choice supports the intended foundation-model properties. IEEE TIP 2026 11     
+
+> Fig. 10. Performance across patch sizes. AOM maintains stable accuracy (EuroSAT, UCM) and mIoU (SPARCS) across different patch granularities.
+> Fig. 11. Qualitative semantic responses under varying patch sizes. Regions of interest are visualized in the final feature maps at different patch sizes.
+
+Objective design. We first ablate the pretraining objective by comparing masked reconstruction alone (MSE) with the com-bined objective (MSE plus multi-scale InfoNCE alignment). Table III shows consistent gains after adding alignment. This supports the claim that explicitly constraining the image-level representation across token granularities improves downstream robustness and transfer, complementing the local spectral-spatial supervision provided by reconstruction. 
+
+Spectral identity encoding. SiTok relies on band identity to preserve spectral semantics under variable band subsets. We compare two practical identity choices after patch embedding: wavelength metadata and persistent band IDs (“Channel In-dex” in Table IV), rather than the current input order. Table IV shows that both are effective, with a small advantage for channel index encoding in our setting. The results support the use of discrete IDs under a consistent cross-sensor mapping. 
+
+Decoder depth. We study the impact of decoder capacity during masked reconstruction. A deeper decoder can improve reconstruction quality, but excessive capacity may shift learn-ing away from the encoder. Table V shows that increasing the   
+
+> TABLE VI PERFORMANCE COMPARISON WITH AND WITHOUT CHANNEL SAMPLING UNDER DIFFERENT AVAILABLE BAND COUNTS . R ESULTS ARE REPORTED ON EURO SAT LINEAR PROBING .
+
+Accuracy (%) ↑
+
+Available bands with Channel Sampling without Channel Sampling 
+
+12 97.62 97.87 
+
+10 96.30 97.70 
+
+9 95.79 97.04 
+
+7 96.64 97.96 
+
+6 96.42 97.76 
+
+4 96.01 97.13 
+
+3 94.16 95.50 Average 96.13 97.28 
+
+decoder depth improves linear-probe accuracy, with 4 layers performing best in our configuration. IEEE TIP 2026 12 
+
+Channel sampling. Finally, we ablate whether to randomly subsample spectral channels during pretraining. While channel sampling can serve as a regularizer, it also reduces effective exposure to each band. Table VI shows that disabling channel sampling consistently improves performance under various missing-band settings. Independent masking and reduced per-band exposure under channel sampling are possible explana-tions; this ablation does not establish causality. V. C ONCLUSION 
+
+In this paper, we proposed AOM, a unified optical remote sensing foundation model engineered for joint spectral–scale compatibility across heterogeneous sensors and deployment scales. By combining SiTok for identity-aware single-band to-kenization, MAPE for pseudoinverse-based kernel adaptation across patch sizes, and a joint pretraining objective coupling channel-wise masked reconstruction with cross-scale semantic alignment, AOM handles arbitrary band subsets and flexible token granularities within a single shared encoder. Extensive evaluations across Geo-Bench and seven additional multi-sensor benchmarks demonstrate that AOM leads competing foundation models on 11 of 13 tasks across partial fine-tuning, linear probing, and full fine-tuning, while maintaining strong resilience under missing bands and varying patch sizes. These findings confirm that spectral flexibility and scale flexibility should be treated jointly as a unified interface problem. Future work will focus on improving token efficiency for many-band hyperspectral imagery and extending representation reliability to unseen spectral responses and non-optical modalities. REFERENCES [1] D. Hong, C. Li, X. Li, G. Camps-Valls, and J. Chanussot, “Foundation models in remote sensing: Evolving from unimodality to multimodality,” 
+
+IEEE Geoscience and Remote Sensing Magazine , 2026. [2] A. F. Goetz, G. Vane, J. E. Solomon, and B. N. Rock, “Imaging spectrometry for earth remote sensing,” science , vol. 228, no. 4704, pp. 1147–1153, 1985. [3] D. Hong, C. Li, N. Yokoya, B. Zhang, X. Jia, A. Plaza, P. Gamba, J. A. Benediktsson, and J. Chanussot, “Hyperspectral imaging,” Nature Reviews Methods Primers , vol. 6, no. 1, p. 19, 2026. [4] S. Lu, J. Guo, J. R. Zimmer-Dauphinee, J. M. Nieusma, X. Wang, P. VanValkenburgh, S. A. Wernke, and Y. Huo, “Vision foundation models in remote sensing: A survey,” IEEE Geoscience and Remote Sensing Magazine , vol. 13, no. 3, pp. 190–215, 2025. [5] W. Zhao, X. Zhang, H. Wang, and H. Lu, “Hybrid gaussian deformation for efficient remote sensing object detection,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 47, no. 10, pp. 8769– 8785, 2025. [6] V. Marsocci, Y. Jia, G. Le Bellier, D. Kerekes, L. Zeng, S. Hafner, S. Gerard, E. Brune, R. Yadav, A. Shibli et al. , “Pangaea: Assessing geospatial foundation models capabilities through a global and inclusive benchmark,” IEEE geoscience and remote sensing magazine , 2025. [7] Y. Cong, S. Khanna, C. Meng, P. Liu, E. Rozi, Y. He, M. Burke, D. Lo-bell, and S. Ermon, “SatMAE: Pre-training transformers for temporal and multi-spectral satellite imagery,” Advances in Neural Information Processing Systems , vol. 35, pp. 197–211, 2022. [8] X. Li, D. Hong, and J. Chanussot, “S2MAE: A spatial-spectral pretrain-ing foundation model for spectral remote sensing data,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recogni-tion , 2024, pp. 24 088–24 097. [9] G. Astruc, N. Gonthier, C. Mallet, and L. Landrieu, “AnySat: One earth observation model for many resolutions, scales, and modalities,” in Pro-ceedings of the Computer Vision and Pattern Recognition Conference ,2025, pp. 19 530–19 540. [10] J. Li, Y. Liu, X. Wang, Y. Peng, C. Sun, S. Wang, Z. Sun, T. Ke, X. Jiang, T. Lu et al. , “HyperFree: A channel-adaptive and tuning-free foundation model for hyperspectral remote sensing imagery,” in Proceedings of the Computer Vision and Pattern Recognition Conference , 2025, pp. 23 048– 23 058. [11] L. Beyer, P. Izmailov, A. Kolesnikov, M. Caron, S. Kornblith, X. Zhai, M. Minderer, M. Tschannen, I. Alabdulmohsin, and F. Pavetic, “Flex-iViT: One model for all patch sizes,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 2023, pp. 14 496–14 506. [12] W. Zhao, H. Cui, H. Wang, Y. He, and H. Lu, “Freefusion: Infrared and visible image fusion via cross reconstruction learning,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 47, no. 9, pp. 8040–8056, 2025. [13] X. Li, C. Li, and D. Hong, “Any-optical-model: A universal foundation model for optical remote sensing,” in Proceedings of the AAAI Confer-ence on Artificial Intelligence , vol. 40, no. 8, 2026, pp. 6539–6547. [14] A. Fuller, K. Millard, and J. R. Green, “CROMA: Remote sensing representations with contrastive radar-optical masked autoencoders,” in 
+
+Thirty-seventh Conference on Neural Information Processing Systems ,2023. [15] D. Hong, B. Zhang, X. Li, Y. Li, C. Li, J. Yao, N. Yokoya, H. Li, P. Ghamisi, X. Jia et al. , “SpectralGPT: Spectral remote sensing foun-dation model,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 46, no. 8, pp. 5227–5244, 2024. [16] X. Li, C. Li, G. Vivone, and D. Hong, “SeaMo: A season-aware multimodal foundation model for remote sensing,” Information Fusion ,p. 103334, 2025. [17] J. Jakubik, F. Yang, B. Blumenstiel, E. Scheurer, R. Sedona, S. Mauro-giovanni, J. Bosmans, N. Dionelis, V. Marsocci, N. Kopp et al. , “Ter-raMind: Large-scale generative multimodality for earth observation,” in 
+
+Proceedings of the IEEE/CVF International Conference on Computer Vision , 2025, pp. 7383–7394. [18] T. Forgaard, J. H. Reksten, A. U. Waldeland, V. Marsocci, N. Long´ ep´ e, M. Kampffmeyer, and A.-B. Salberg, “THOR: A versatile foundation model for earth observation climate and society applications,” arXiv preprint arXiv:2601.16011 , 2026. [19] N. Long´ ep´ e, H. Alemohammad, A. Anghelea, T. Brunschwiler, G. Camps-Valls, G. Cavallaro, J. Chanussot, J. M. Delgado, B. Demir, N. Dionelis et al. , “Earth action in transition: Highlights from the 2025 ESA–NASA international workshop on AI foundation models for EO [space-agencies],” IEEE Geoscience and Remote Sensing Magazine ,vol. 13, no. 4, pp. 457–462, 2025. [20] D. Hong, Z. Han, J. Yao, L. Gao, B. Zhang, A. Plaza, and J. Chanussot, “SpectralFormer: Rethinking hyperspectral image classification with transformers,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 60, pp. 1–15, 2022. [21] W. G. C. Bandara and V. M. Patel, “HyperTransformer: A textural and spectral feature fusion transformer for pansharpening,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,2022, pp. 1767–1777. [22] C. Li, D. Hong, B. Zhang, Z. Pan, N. Yokoya, and J. Chanussot, “Mambax: Image super-resolution with state predictive control,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 48, no. 11, pp. 15 039–15 053, 2026. [23] Y. Bao, S. Sivanandan, and T. Karaletsos, “Channel vision transformers: An image is worth 1 x 16 x 16 words,” in The Twelfth International Conference on Learning Representations , 2024. [24] N. Bourriez, I. Bendidi, E. Cohen, G. Watkinson, M. Sanchez, G. Bollot, and A. Genovesio, “CHaDA-ViT: Channel adaptive attention for joint representation learning of heterogeneous microscopy images,” in Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 2024, pp. 11 556–11 565. [25] C. Pham, J. C. Caicedo, and B. A. Plummer, “ChA-MAEViT: Uni-fying channel-aware masked autoencoders and multi-channel vision transformers for improved cross-channel learning,” arXiv preprint arXiv:2503.19331 , 2025. [26] C. Pham and B. Plummer, “Enhancing feature diversity boosts channel-adaptive vision transformers,” Advances in Neural Information Process-ing Systems , vol. 37, pp. 89 782–89 805, 2024. [27] M. Dehghani, B. Mustafa, J. Djolonga, J. Heek, M. Minderer, M. Caron, A. Steiner, J. Puigcerver, R. Geirhos, I. M. Alabdulmohsin et al. , “Patch n’pack: NaViT, a vision transformer for any aspect ratio and resolution,” 
+
+Advances in Neural Information Processing Systems , vol. 36, pp. 2252– 2274, 2023. [28] Y. Li, X. Li, Y. Dai, Q. Hou, L. Liu, Y. Liu, M.-M. Cheng, and J. Yang, “LSKNet: A foundation lightweight backbone for remote sensing,” IEEE TIP 2026 13 
+
+International Journal of Computer Vision , vol. 133, no. 3, pp. 1410– 1431, 2025. [29] H. Zhou, X. Zhu, J. Qin, Y. Xu, R. M. Cesar-Jr, and X.-C. Yin, “Multi-scale texture fusion for reference-based image super-resolution: New dataset and solution,” International Journal of Computer Vision , vol. 133, no. 10, pp. 6971–6992, 2025. [30] C. J. Reed, R. Gupta, S. Li, S. Brockman, C. Funk, B. Clipp, K. Keutzer, S. Candido, M. Uyttendaele, and T. Darrell, “Scale-MAE: A scale-aware masked autoencoder for multiscale geospatial representation learning,” in Proceedings of the IEEE/CVF International Conference on Computer Vision , 2023, pp. 4088–4099. [31] W. Liu, F. Zhu, S. Ma, and C.-L. Liu, “MSPE: multi-scale patch embedding prompts vision transformers to any resolution,” Advances in Neural Information Processing Systems , vol. 37, pp. 29 191–29 212, 2024. [32] Y. Wang, N. A. A. Braham, Z. Xiong, C. Liu, C. M. Albrecht, and X. X. Zhu, “SSL4EO-S12: A large-scale multimodal, multitemporal dataset for self-supervised learning in earth observation [software and data sets],” 
+
+IEEE Geoscience and Remote Sensing Magazine , vol. 11, no. 3, pp. 98–106, 2023. [33] G. H. de Almeida Pereira, A. M. Fusioka, B. T. Nassu, and R. Minetto, “Active fire detection in landsat-8 imagery: A large-scale dataset and a deep-learning study,” ISPRS Journal of Photogrammetry and Remote Sensing , vol. 178, pp. 171–186, 2021. [34] M. Mendieta, B. Han, X. Shi, Y. Zhu, and C. Chen, “Towards geospatial foundation models via continual pretraining,” in Proceedings of the IEEE/CVF International Conference on Computer Vision , 2023, pp. 16 806–16 816. [35] G. Christie, N. Fendley, J. Wilson, and R. Mukherjee, “Functional map of the world,” in Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition , 2018, pp. 6172–6180. [36] J. Xia, N. Yokoya, B. Adriano, and C. Broni-Bediako, “OpenEarthMap: A benchmark dataset for global high-resolution land cover mapping,” in Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision , 2023, pp. 6254–6264. [37] A. Lacoste, N. Lehmann, P. Rodriguez, E. Sherwin, H. Kerner, B. L¨ utjens, J. Irvin, D. Dao, H. Alemohammad, A. Drouin et al. , “Geo-Bench: Toward foundation models for earth monitoring,” Advances in Neural Information Processing Systems , vol. 36, pp. 51 080–51 093, 2023. [38] M. J. Hughes and R. Kennedy, “High-quality cloud masking of landsat 8 imagery using convolutional neural networks,” Remote Sensing , vol. 11, no. 21, p. 2591, 2019. [39] C. Phillips, S. Roy, K. Ankur, and R. Ramachandran, “HLS Foundation Burnscars Dataset,” Aug. 2023. [40] S. Zhu, Z. Li, and H. Shen, “Transferring deep models for cloud detection in multisensor images via weakly supervised learning,” IEEE Transactions on Geoscience and Remote Sensing , vol. 62, pp. 1–18, 2024. [41] Y. Yang and S. Newsam, “Bag-of-visual-words and spatial extensions for land-use classification,” in Proceedings of the 18th SIGSPATIAL in-ternational conference on advances in geographic information systems ,2010, pp. 270–279. [42] G. Sumbul, A. De Wall, T. Kreuziger, F. Marcelino, H. Costa, P. Bene-vides, M. Caetano, B. Demir, and V. Markl, “BigEarthNet-MM: A large-scale, multimodal, multilabel benchmark archive for remote sens-ing image classification and retrieval [software and data sets],” IEEE Geoscience and Remote Sensing Magazine , vol. 9, no. 3, pp. 174–180, 2021. [43] P. Helber, B. Bischke, A. Dengel, and D. Borth, “EuroSAT: A novel dataset and deep learning benchmark for land use and land cover classi-fication,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , vol. 12, no. 7, pp. 2217–2226, 2019. [44] T. Xiao, Y. Liu, B. Zhou, Y. Jiang, and J. Sun, “Unified perceptual parsing for scene understanding,” in Proceedings of the European conference on computer vision (ECCV) , 2018, pp. 418–434. [45] K. He, X. Chen, S. Xie, Y. Li, P. Doll´ ar, and R. Girshick, “Masked au-toencoders are scalable vision learners,” in Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , 2022, pp. 16 000–16 009. [46] J. Prexl and M. Schmitt, “SenPa-MAE: Sensor parameter aware masked autoencoder for multi-satellite self-supervised pretraining,” in DAGM German Conference on Pattern Recognition . Springer, 2024, pp. 317– 331. [47] Z. Xiong, Y. Wang, F. Zhang, A. J. Stewart, J. Hanna, D. Borth, I. Papoutsis, B. L. Saux, G. Camps-Valls, and X. X. Zhu, “Neural plasticity-inspired multimodal foundation model for earth observation,” 
+
+arXiv preprint arXiv:2403.15356 , 2024. [48] X. Li, C. Li, P. Ghamisi, D. Hong, J. A. Benediktsson, and J. Chanussot, “FlexiMo: A flexible remote sensing foundation model,” IEEE Transac-tions on Geoscience and Remote Sensing , vol. 64, pp. 1–16, 2026. [49] D. Hong, C. Li, and J. Chanussot, “Vesselbench-800k: A large-scale perception benchmark for multimodal vessel detection, counting, and density estimation,” IEEE Transactions on Geoscience and Remote Sensing , 2026. 
+
+Xuyang Li received the B.S. degree from the School of Optoelectronic Science and Engineering, Uni-versity of Electronic Science and Technology of China (UESTC), Chengdu, China, in 2023. He is currently pursuing his Ph.D. degree at the Aerospace Information Research Institute, Chinese Academy of Sciences, Beijing, China. His research interests include machine learning, remote sensing foundation models, and multimodal interpretation. 
+
+Danfeng Hong (IEEE Senior Member) received the Dr.-Ing. degree (summa cum laude) from the Signal Processing in Earth Observation (SiPEO), Technical University of Munich (TUM), Munich, Germany, in 2019. He is currently a Full Professor at Southeast University, Nanjing, China, and previously served as a Full Professor at the Aerospace Information Research Institute, Chinese Academy of Sciences, Beijing, China. His research interests include artifi-cial intelligence, multimodal perception, foundation models, world models, agents, and hyperspectral remote sensing. Dr. Hong serves as an Associate Editor for the IEEE Transactions on Pattern Analysis and Machine Intelligence (TPAMI), IEEE Transactions on Image Processing (TIP), IEEE Geoscience and Remote Sensing Magazine (GRSM), and IEEE Transactions on Geoscience and Remote Sensing (TGRS). 
+
+Chenyu Li received the B.S., M.S., and Ph.D. degrees from Southeast University, Nanjing, China, in 2018, 2021, and 2025, respectively. Her research interests include interpretable artificial intelligence, big Earth data forecasting, foundation models, and hyperspectral imaging. Dr. Li received the outstanding Student Paper (Paul Gader) award at WHISPERS2025 and the Best Reviewer Award from IEEE Transactions on Geoscience and Remote Sensing. Dr. Li serves as an Associate Editor for the IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing (JSTARS). 
+
+Jocelyn Chanussot (IEEE Fellow) received the M.Sc. degree in electrical engineering from the Grenoble Institute of Technology (Grenoble INP), Grenoble, France, in 1995, and the Ph.D. degree from the Universit´ e de Savoie, Annecy, France, in 1998. From 1999 to 2023, he was with Grenoble INP, where he was a Professor of signal and image processing. He is currently a Research Director with INRIA, Grenoble. His research interests include image analysis, hyperspectral remote sensing, data fusion, machine learning, and artificial intelligence. Dr. Chanussot is the founding President of the IEEE Geoscience and Remote Sensing French chapter. He was the vice president of the IEEE Geo-science and Remote Sensing Society, in charge of meetings and symposia. He is an Associate Editor for the IEEE Transactions on Geoscience and Remote Sensing, the IEEE Transactions on Image Processing, and the Proceedings of the IEEE. He was the Editor-in-Chief of the IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing (2011-2015). He is a Fellow of the IEEE, an ELLIS Fellow, a Fellow of AAIA, a member of the Institut Universitaire de France (2012-2017), and a Highly Cited Researcher (Clarivate Analytics/Thomson Reuters, since 2018).

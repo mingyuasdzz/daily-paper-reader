@@ -1,8 +1,69 @@
 {
   "label": "2026-12-16 ~ 2026-12-25",
   "date": "2026-12-16 ~ 2026-12-25",
-  "generated_at": "2026-12-25T07:08:26",
-  "count": 0,
-  "papers": [],
+  "generated_at": "2026-12-25T08:00:12",
+  "count": 4,
+  "papers": [
+    {
+      "paper_id": "20261216-20261225/2612.28858v1-towards-a-universal-optical-foundation-model-for-earth-observation",
+      "section": "quick",
+      "title_en": "Towards a Universal Optical Foundation Model for Earth Observation",
+      "authors": "Xuyang Li, Danfeng Hong, Chenyu Li, Jocelyn Chanussot",
+      "date": "2026-12-17",
+      "pdf": "https://arxiv.org/pdf/2612.28858v1",
+      "score": "6.0",
+      "evidence": "频谱无关分词器配合波段身份编码，支持遥感影像任意波段子集",
+      "tldr": "现有光学遥感基础模型多绑定固定通道布局与词元化尺度，迁移到异构影像时需丢弃通道或重置输入层。本文提出Any-Optical-Model统一基础模型，设计频谱无关词元化器，以共享单波段图像块投影加显式波段身份编码，使单一骨干可直接接收任意波段子集并适配不同空间分辨率。实验显示该模型在多传感器、多分辨率影像上具备良好兼容性与迁移能力。该工作为高光谱等异构遥感影像的谱-空统一表征与少样本迁移提供了接口级解决方案。",
+      "tags": "query:hsi-fsod",
+      "abstract_en": "Optical remote sensing foundation models are expected to serve as reusable backbones across diverse sensors and spatial resolutions, yet most remain tied to a fixed channel layout and tokenization scale. Transferring them to heterogeneous optical imagery typically requires channel dropping, input-layer reinitialization, or separate model variants. To address this interface-level bottleneck, we propose Any-Optical-Model (AOM), a unified foundation model designed for joint spectral--scale compatibility. \\rev{AOM introduces a spectrum-independent tokenizer that applies shared single-band patch projection with explicit band-identity encoding, enabling a single backbone to accept arbitrary band subsets without architectural modification. To support varying resolutions and compute budgets, AOM employs multi-scale adaptive patch embedding to adapt a bank of pretrained patch kernels to target patch sizes via pseudoinverse kernel resizing.} During pretraining, AOM couples channel-wise masked reconstruction with in-batch cross-scale semantic alignment to preserve band-sensitive local structure while stabilizing global semantics across token granularities. Extensive experiments across 13 multi-sensor segmentation and classification benchmarks under partial fine-tuning, linear probing, and full fine-tuning show that AOM ranks first on 11 tasks, including gains of +4.53 mIoU overall on Geo-Bench and +10.9 mIoU on cross-sensor SPARCS segmentation, while maintaining consistent robustness under missing bands and varying patch sizes.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "paper_id": "20261216-20261225/2612.29998v1-spectral-perturbation-based-active-learning-for-tiny-object-detection",
+      "section": "quick",
+      "title_en": "Spectral Perturbation based Active Learning for Tiny Object Detection",
+      "authors": "Shreyangshu Bera, Md Shazid Islam, Saketh Bachu, B. S. Manjunath, Amit Roy-Chowdhury",
+      "date": "2026-12-18",
+      "pdf": "https://arxiv.org/pdf/2612.29998v1",
+      "score": "6.0",
+      "evidence": "用频域特征扰动主动学习降低小目标检测标注成本",
+      "tldr": "针对小目标检测标注成本高、而现有主动学习不确定性指标只看已检出预测、忽略大量漏检的问题，本文提出SALT。该方法在频域探测特征表示，发现小目标判别信息集中在低中频段，据此设计谱扰动策略以暴露假负例并筛选样本。实验表明其能在更少标注下提升小目标检测性能。其贡献在于为标注稀缺的检测任务提供了新的样本选择视角。",
+      "tags": "query:hsi-fsod",
+      "abstract_en": "Tiny Object Detection (TOD) continues to struggle on standard benchmarks and in practice, this issue is exacerbated by the high cost and labor of annotating tiny targets. Active Learning (AL) can mitigate this labeling burden, but current methods falter in TOD because standard uncertainty metrics inspect only detected predictions, ignoring pervasive false negatives. To surface these false negatives, we probe the model's feature representations in the frequency domain. We observe that after deep convolutional encoding, the discriminative information of tiny objects is concentrated predominantly in the low-to-mid frequency band, while high-frequency components contain a greater proportion of aliased residuals. Based on this insight, we propose SALT (Spectral perturbation based Active Learning for Tiny Object Detection), which applies adaptive low-pass filtering to the feature map and compares predictions before and after filtering, revealing missed detections that emerge and fragile detections that collapse. These discrepancy signals reveal where the model's tiny-object representations are underrepresented, prioritizing those samples for annotation to maximize detection performance. SALT outperforms existing AL methods in nearly all settings across four TOD benchmarks and three detector architectures. Using 25% of the training images, SALT even performs better than models trained on complete labeled data, specifically on RareSpot with YOLOv5, as well as on VisDrone with Faster R-CNN in terms of AP50 and FCOS in terms of AP.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "paper_id": "20261216-20261225/2612.32887v1-appearance-and-structure-aligned-image-generation-for-domain-adaptive-object-detection",
+      "section": "quick",
+      "title_en": "Appearance and Structure-aligned Image Generation For Domain Adaptive Object Detection",
+      "authors": "Zhu Xu, Zijing Zhao, Qingchao Chen, Yang Liu",
+      "date": "2026-12-20",
+      "pdf": "https://arxiv.org/pdf/2612.32887v1",
+      "score": "6.0",
+      "evidence": "面向无标注目标域的检测，通过数据生成缓解标注稀缺",
+      "tldr": "针对域自适应目标检测中目标域缺乏标注、而数据生成的潜力尚未被充分挖掘的问题，本文提出外观与结构对齐的图像生成流程ASA。该方法在缩小与目标域外观差距的同时保持检测标签准确，并让物体尺度与空间分布等场景结构与目标域对齐。实验表明生成数据可灵活接入现有域自适应检测框架并提升迁移性能。其意义在于为标注稀缺场景下的检测器提供了新的数据侧解决思路。",
+      "tags": "query:hsi-fsod",
+      "abstract_en": "Domain Adaptive Object Detection (DAOD) aims to transfer a detector from a labeled source domain to an unlabeled target domain. While existing approaches predominantly tackle this problem from algorithmic perspectives, the potential of data generation remains largely unexplored. In this paper, we identify two critical requirements for effective data generation in DAOD: (1) closing the appearance gap with the target domain while preserving detection label accuracy, and (2) aligning the scene structure, i.e., object scales and spatial distributions, with the target domain. To address these challenges, we propose Appearance and Structure-Aligned Image Generation(ASA), a flexible data generation pipeline that seamlessly integrates with DAOD methods. Our approach comprises two complementary modules: an appearance alignment module that accurately transfers each foreground instance into target-domain style while preserving the precise location control, and a structure alignment module that learns to adapt source layouts to target-like distributions, resembling target domain features from layout structure perspective. ASA supports two flexible configurations: a fully training-free mode using original source layouts for appearance alignment, and an adapted-layout mode equipped with the lightweight structure alignment module for further structure alignment. Extensive experiments on four DAOD benchmarks upon three baseline DAOD methods demonstrate that integrating ASA achieves consistent improvements and establishes state-of-the-art performance. Our code is available at https://github.com/oceanflowlab/ASA.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "paper_id": "20261216-20261225/2612.36264v1-manioov-dual-sided-manifold-learning-for-few-shot-out-of-vocabulary-object-detection",
+      "section": "quick",
+      "title_en": "ManiOOV: Dual-Sided Manifold Learning for Few-Shot Out-of-Vocabulary Object Detection",
+      "authors": "Chenghao Huang, Binyi Su, Shuai Hao, Haiyong Chen",
+      "date": "2026-12-22",
+      "pdf": "https://arxiv.org/pdf/2612.36264v1",
+      "score": "6.0",
+      "evidence": "有限标注下的少样本目标检测与词汇外拒绝",
+      "tldr": "少样本词汇外目标检测需在有限标注下识别词汇内目标并拒绝词汇外概念，但后者缺乏文本与视觉先验导致边界模糊。ManiOOV提出双侧流形学习框架，文本侧通过Hairy-Ball语义挖掘合成伪OOV提示，视觉侧利用有限时间拉伸建模OOV区域。方法从语义不稳定性和视觉边界两方面强化IV-OOV判别，从而提升可靠拒绝。该工作为少样本目标检测提供新思路，但未在高光谱影像上验证。",
+      "tags": "query:hsi-fsod",
+      "abstract_en": "Few-shot out-of-vocabulary object detection (FOOV) aims to recognize in-vocabulary (IV) objects with limited annotations while rejecting objects beyond a predefined vocabulary. However, the lack of textual and visual priors for OOV concepts leads to ambiguous IV-OOV boundaries, hindering reliable OOV rejection. To address this challenge, we propose ManiOOV, a dual-sided manifold learning framework, leveraging textual semantic instability and visual finite-time stretching for OOV modeling. Specifically, on the textual side, we develop Hairy-Ball Semantic Mining (HSM), which explores unstable regions of the semantic manifold formed by IV prompt embeddings, synthesizing pseudo-OOV prompts to provide textual representations for concepts beyond the predefined vocabulary. On the visual side, we propose the Finite-Time Stretching (FTS) for OOV Proposal Mining, which constructs attribution-induced gradient-flow fields, quantifies local stretching using the finite-time Lyapunov exponent (FTLE), and selects high-scoring proposals as pseudo-OOV samples. Furthermore, the IV-OOV decision boundary is constructed by the proposed Language-Inspired Manifold Loss (LIM), characterizing a manifold-aware separation within the text prompt distribution. Experiments on the new FOOV benchmark show improved OOV rejection and strong IV recognition across different few-shot settings. Code will be available.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    }
+  ],
   "errors": []
 }
