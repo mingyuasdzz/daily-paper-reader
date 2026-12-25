@@ -1,0 +1,1736 @@
+Title: Struct2Det: Grounding Category Structure in Visual Evidence for Few-Shot Object Detection
+
+URL Source: https://arxiv.org/pdf/2611.30469v1
+
+Published Time: Fri, 11 Dec 2026 18:36:50 GMT
+
+Number of Pages: 20
+
+Markdown Content:
+# Struct2Det: Grounding Category Structure in Visual Evidence for Few-Shot Object Detection 
+
+## Kaixuan Chang 1 Huabing Zhou 1 Yanduo Zhang 1 Tao Lu 1
+
+## Liwei Wang 1 Zhongyuan Wang 2 Jiayi Ma 2
+
+> 1
+
+Hubei Key Laboratory of Intelligent Robot, Wuhan Institute of Technology 2Wuhan University 
+
+## Abstract 
+
+Few-shot detectors struggle to distinguish categories that look alike but differ in local components, because a few ex-amples rarely reveal which differences determine category identity. Category descriptions specify components and re-lations but do not establish their presence in an image. We propose Struct2Det , which uses category structure to guide detection and verify candidates in three stages. Relational Structure Encoding maps category graphs to component em-beddings and a global condition. Component-Grounded De-tection uses component queries to retrieve multi-scale image evidence that, with the global condition, modulates category text embeddings for initial detection. Verification-Guided Refinement matches candidate regions with components ex-pected by their top-scoring categories; when class scores are close and matches are reliable, matched pairs correct region features before the shared detector predicts again. Category structure informs both classification inputs: text embeddings integrate image-wide component evidence, while region fea-tures incorporate candidate-specific matches. We also con-struct InduSym , with 88,912 symbol instances across 275 categories from 674 engineering drawings and a structural graph per category. Struct2Det improves few-shot-category AP over the strongest baseline by 6.02 points on InduSym and 9.68 on Digitize-PID, with the highest base-category AP on both. InduSym ablations show few-shot gains from correct category structure, image-level retrieval, and candidate veri-fication. Further tests show gains in few-shot natural-object detection and zero-shot Chinese character recognition. 
+
+## 1. Introduction 
+
+Few-shot object detection aims to detect objects of novel categories given only a few annotated instances [22, 44]. A particular challenge arises when categories look alike overall but differ in local components. In industrial symbols, for example, a short line, a port, or an additional enclosure can change a symbol’s meaning while leaving most of its appear-ance unchanged (Figure 1a) [20, 34]. A few instances rarely reveal which of these local differences determine category identity and which are incidental appearance variation. (b) Instance-driven representation (c) Vision-language representation (d) Structure-guided representation (Ours) (a) Visually similar symbols  
+
+> Instance visual cue
+> Support Query
+> ...
+> Appearance-based representation
+> Category text Visual–textual alignment semantics-aligned representation
+> ...
+> Query
+> Structure-visual correspondence Structure-grounded representation
+> ...
+> tip state body
+> Query Structure graph
+
+Figure 1. From appearance to structure. (a) Similar symbols with local differences highlighted in red; (b) instance-driven appearance representation; (c) vision-language semantic representation; and (d) our structure-guided representation with component matching and verification ( ✓). 
+
+Category descriptions often supply the knowledge that a few instances fail to reveal. Engineering legends [20], ideographic description sequences [51], and category defi-nitions specify components and relations independently of instance annotations, identifying which local differences de-fine a category. For industrial symbols, the legend defines how standardized graphical primitives [18, 19] are arranged and connected; this structure remains stable across drawings despite appearance variation. Figure 1 contrasts two common sources of category in-formation. Few-shot methods learn appearance cues from support examples [22, 44, 46, 49], whose coverage is limited by the available instances. Vision-language detectors align image regions with category text embeddings [6, 30, 45], but this region-level compatibility leaves component correspon-dence implicit. Neither representation provides an explicit check of expected components within a predicted candidate. Knowing which components a category should contain does not establish their presence in an image. Evidence of these components can first be gathered across the image to guide detection. Yet a candidate’s class score reflects overall region–category compatibility and can remain high 1arXiv:2611.30469v1 [cs.CV] 23 Nov 2026 even when a distinguishing component is absent. Candidates must therefore also be checked for expected components within their regions. To this end, we introduce Struct2Det, which uses category structure to guide detection and verify candidates (Figure 1d). Its three stages operate at the category, image, and candidate levels. Each description becomes a category structural graph (CSG) with component nodes carrying geometric attributes and edges encoding typed relations. At the category level, Relational Structure Encoding maps the CSG to component embeddings and a global condition summarizing its struc-ture, which together specify what components are expected. At the image level, Component-Grounded Detection uses the component embeddings to query multi-scale image fea-tures for evidence of where these components appear. This evidence and the global condition jointly modulate the cate-gory text embeddings used by the detector to predict initial boxes and class scores. At the candidate level, Verification-Guided Refinement applies node–region matching to check whether each candi-date region contains components expected by its top-scoring categories. When the top two class scores are close and the structural matches are reliable, a correction derived from the matched pairs updates the candidate’s region features, and the same detector predicts again. Category structure is thus grounded in two ways: image-wide component evidence modulates the category text embeddings, while candidate-specific matches correct the region features. These represen-tations form the two inputs to the classification head. Industrial symbols provide a natural test bed for this prob-lem because categories differ in local structure and their frequencies follow a long-tailed distribution [3, 20, 31]. We construct InduSym, a benchmark of 88,912 symbol instances across 275 categories (204 base, 45 few-shot, and 26 zero-shot) from 674 engineering drawings, with a structural graph for every category. A script parses each SVG legend symbol into a graph, which domain experts verify and correct. The main contributions are: • We propose Struct2Det, which combines image-wide com-ponent retrieval for category conditioning with candidate-level verification, in which reliable node–region matches correct the region features of ambiguous candidates. • We construct InduSym, an industrial-symbol detection benchmark that pairs instance annotations with a structural graph for every category. The benchmark and our code will be released. • On InduSym and Digitize-PID, Struct2Det raises few-shot AP by 6.02 and 9.68 points over the strongest baseline while also achieving the highest base AP. Ablations assess correct component relations, image-level retrieval, and candidate matching with local feedback. Further evalua-tions show gains in few-shot natural-object detection and zero-shot Chinese character recognition. 
+
+## 2. Related Work 
+
+Category Information in Few-Shot and Open-Vocabulary Detection. Few-shot object detection adapts a detector to novel categories from a small support set. Representative methods model category cues through feature reweighting and meta-learning [22, 46], fine-tuning [44, 49], contrastive proposal encoding [39], decoupled classification and local-ization [35], and support-query feature interaction [14, 15]. Their category cues come from support features, so cover-age is limited by the available instances and the defining components remain implicit. Language offers a second source of category information. Open-vocabulary detec-tors align visual regions with textual concepts [33, 36, 50], and refine this alignment through region-level pretrain-ing [24, 45, 53], distillation [9, 12, 32], concept expan-sion [8, 47, 54], and grounded pretraining [30, 52]. YOLO-World [6] and YOLOE [42] make this alignment efficient. LLMDet [10] uses generated image-level and region-level captions as supervision. Such alignment does not explicitly test component correspondence within a candidate. Building on YOLO-World, we use category graphs for component queries and candidate-level matching. 
+
+Parts and Structure in Visual Recognition. Structured representations have been used across visual recognition. Part-based models decompose an object into parts and model their spatial configuration [7]. Scene graph meth-ods represent entities and relations [27, 43]. Document un-derstanding methods model text, visual content, and two-dimensional layout [1, 17, 41]. Character recognition meth-ods exploit components, spatial composition, and structural constraints [5, 26, 56]. Industrial symbol recognition sim-ilarly relies on the composition of standardized parts and their geometric arrangements to distinguish visually similar symbols [13, 23]. Recent graph-structured models recover connectivity between drawing elements for diagram digitiza-tion [16, 38], a different structural level from the composition within an individual symbol. These methods typically learn parts from instances or recover connectivity from drawings, whereas our parts come from category descriptions and our graph grounds detection in image evidence. 
+
+Iterative Refinement and Verification. A third line of work concerns how predictions are refined and verified. Query-based detectors use learned queries or proposals for multi-stage refinement [4, 40, 55]. Template matching and re-gression [21] retains exemplar spatial layout to match and refine candidates. Neither verifies whether a candidate ac-tually contains the structure that its top-scoring category requires. Our structural prior instead comes from category descriptions, and local component matches compare com-peting category hypotheses before feature correction. We adopt deformable sampling [55] for image-level retrieval; candidate-level matching supplies the separate local check. 2PAFPN 
+
+> SGE Backbone  Text Encoder
+> MSQ
+> Text-Structure
+> Fusion Text Descriptions of Category Category Structural Graph
+> cG
+
+... ...   
+
+> 1r
+> F
+> ...
+> SCM
+
+· Y 
+
+> k
+> kg
+
+Σ  
+
+> r←r
+> Structure-Conditioned Head Box Head
+> MSQ Details
+> ...
+
+C     
+
+> cs
+> SGE Details
+> cH
+> gL
+> ,n c t
+> r
+> F
+> cH
+> 1r
+> F
+> NRM
+
+·
+
+> : Weighted Aggregation : Outer Product : Element-wise Multiplication : Element-wise Addition
+> 
+
+C : Concatenation : Iteration : Shared Flow : Refined Flow          
+
+> (a) Relational Structure Encoding (b) Component-Grounded Detection Detector (c) Verification-Guided Refinement
+> 1r
+> B
+> 1r
+> Q
+> Category level · What should exist? Image level · Where is it evidenced?
+> Candidate level · Does it match?
+> Expanded view of SGE in (a)
+> both inputs carry structure
+> Scores close? (r)
+> F
+> Expanded view of MSQ in (b)
+> Matches reliable?
+> AND
+> ,n c z
+> 
+> ,n c z
+> LSF
+> + 1
+
+Figure 2. Overall architecture of Struct2Det. (a) Relational Structure Encoding specifies what components to expect (category level). (b) Component-Grounded Detection retrieves evidence of where they appear to modulate text embeddings (image level). (c) Verification-Guided Refinement checks whether candidates contain expected components and corrects their region features (candidate level). Both classification inputs, category embeddings and region features, carry structural evidence. The detector is shared across rounds. 
+
+## 3. Method 
+
+3.1. Overall Framework 
+
+Given an image In and a category structural graph (CSG) Gc
+
+for each category c, Struct2Det detects objects in three stages, each addressing one question (Figure 2). Relational Struc-ture Encoding maps Gc to component embeddings H+ 
+
+> c
+
+and a global condition sc, specifying what components category 
+
+c should contain. Component-Grounded Detection uses H+
+
+> c
+
+to query multi-scale image features for evidence of where 
+
+these components appear. This evidence and sc modulate the category text embeddings into etn,c , with which the de-tector produces initial features F(0)  
+
+> n
+
+, boxes B(0) , and scores 
+
+Q(0) . Verification-Guided Refinement checks whether each candidate region contains components expected by its top-scoring categories. In round r, reliable matches correct ambiguous candidates’ features to yield F(r) 
+
+> n
+
+, from which shared heads predict B(r) and Q(r). At initial detection and each refinement round, the structure-conditioned clas-sification head compares region features from F(r) 
+
+> n
+
+with category embeddings etn,c . Both inputs thus carry category structure: text embeddings integrate image-wide compo-nent evidence, while updated region features incorporate candidate-specific matches. 
+
+3.2. Category Structural Graph 
+
+We represent each category c as an attributed graph Gc =(Vc, Ec, Xc, Rc), where Vc and Ec are the node and edge sets, and Xc and Rc contain their attributes. In every domain, the same parser constructs Gc from a structured SVG. Nested groups specify the hierarchy, primitives describe component geometry, and anchors mark connection locations; coordi-nates are normalized using the root viewBox .InduSym provides an SVG for every category. For the other datasets, Qwen3-VL-Plus [2] generates the SVG from the category’s legend description (Digitize-PID), ideographic description sequence (Chinese characters), or public defi-nition (natural objects). A representative prompt, parsing details, and graph examples are given in the Supplemen-tary Material. 
+
+3.3. Relational Structure Encoding 
+
+The Structure Graph Encoder (SGE) maps Gc to component embeddings H+ 
+
+> c
+
+and a global condition sc. The attributes of node i are first embedded into Rd, and Lg relation-aware message-passing layers [11] then update this embedding, giv-ing h(τ ) 
+
+> i
+
+after layer τ . Each message combines a neighboring node’s embedding with the relation embedding of the con-necting edge, and a residual update integrates the aggregated 3messages with the node’s previous state h(τ −1)  
+
+> i
+
+. Relations of different types, such as containment and connection, thus contribute differently to each component’s representation. 
+
+H+ 
+
+> c
+
+stacks the final embeddings h+ 
+
+> c,i
+
+= h(Lg ) 
+
+> i
+
+of the nodes that represent visual components, such as primitives, parts, or radicals; only roots and groups are excluded. For categories with different component counts, three readouts produce a fixed-dimensional condition: 
+
+sc = ϕo([ gc; pc; rc]) , (1) where [·; ·] concatenates and ϕo is a two-layer MLP with out-put in Rd. The readouts combine salience-weighted pooling (gc), attention to P learned probes [25] ( pc), and element-wise maxima ( rc). Thus sc summarizes category structure, while H+ 
+
+> c
+
+retains individual components for retrieval and verification. Neither indicates where components appear in an image. 
+
+3.4. Component-Grounded Detection 
+
+To find image evidence for the expected components, the Multi-Scale Structural Query (MSQ) uses each component embedding h+
+
+> c,i
+
+, a row of H+ 
+
+> c
+
+, as a query over multi-scale features. Each query predicts a reference point in normal-ized image coordinates, K sampling offsets per attention head and feature level, and normalized reading weights. Multi-scale deformable sampling [55] then reads the de-tector [6] backbone features Yn,ℓ of image In, ℓ ∈ { 3, 4, 5},at these locations. Components are queried separately; their responses are then smoothed over the graph adjacency and mean-pooled into the image evidence zn,c ∈ Rd. Because sampling locations are predicted from the component em-bedding alone, this evidence is image-level and shared by all instances of category c; the detector localizes instances, and Sec. 3.5 checks components inside candidates. Within MSQ, this evidence is combined with the global condition, and the result modulates the category text em-bedding: 
+
+ˆzn,c = LN( sc + α proj( zn,c )) ,
+
+etn,c = LN( tn,c + λ ψ (ϕfuse (tn,c , ˆzn,c ))) . (2) Here tn,c comes from the detector’s CLIP text encoder, proj 
+
+is a linear projection, and LN denotes LayerNorm. The nonnegative learnable weight α starts at zero, so ˆzn,c ini-tially retains only the global condition. The element-wise gated residual fusion ϕfuse and the two-layer adapter ψ com-bine text and structural evidence, with λ scaling the adapter output. Their definitions are in the Supplementary Material. The modulated embeddings etn,c condition the PAFPN and replace the class embeddings that the classification head scores against. The detector produces initial features F(0)  
+
+> n
+
+,boxes B(0) , and scores Q(0) ; the image index of B and Q is omitted. For initial detection, structure enters through these embeddings; the head architecture is unchanged. 
+
+3.5. Verification-Guided Refinement 
+
+Image-wide component evidence does not directly establish component presence inside each candidate. A class score measures how well a region fits a category as a whole; it cannot tell whether the one component that separates two look-alike categories is present. We therefore compare each candidate’s top-scoring categories, treated as hypotheses, through local component matches. Better-matched hypothe-ses guide a region-feature correction, after which the shared detector predicts again. At inference, only ambiguous candi-dates with reliable visual–structural matches are corrected, for up to Rmax rounds. Below, we fix image In and omit the index n from candidate quantities. 
+
+Node–region matching (NRM). NRM establishes online visual–structural correspondence for each candidate. At round r, it samples features F(r−1)  
+
+> n,ℓ
+
+on a grid inside the previous box B(r−1)  
+
+> k
+
+, using the level ℓ that produced can-didate k. The resulting visual tokens f (r) 
+
+> k,q
+
+and component embeddings h+ 
+
+> c,i
+
+of hypotheses c ∈ C (r) 
+
+> k
+
+are projected to a common embedding space. Their pairwise match score is 
+
+s(r) 
+
+> k,c,q,i
+
+= 12 [1 + tanh(cos( f (r) 
+
+> k,q
+
+, h+
+
+> c,i
+
+))] .For each of the top five category hypotheses c ∈ C (r) 
+
+> k
+
+,NRM first selects the four highest-scoring pairs (q, i ). Pairs whose grid cell and component are not each other’s best match are down-weighted, giving the adjusted score ¯s(r)
+
+> k,c,q,i
+
+.Thresholding this score and filtering spatial and graph-based redundancy leave the retained correspondence set 
+
+I(r) 
+
+> k,c
+
+. Matching seeks supporting component evidence; it does not check every component or explicitly verify all spa-tial relations. Relations inform both node embeddings and redundancy filtering. 
+
+Structural correction. Inspired by expert mixtures [37], a shared low-rank module Eθ uses each retained pair’s vi-sual token, component embedding, and adjusted score. We first average its corrections within each hypothesis, then aggregate across hypotheses: 
+
+∆u(r) 
+
+> k,c
+
+=
+
+P
+
+> (q,i )∈I (r)
+> k,c
+
+¯s(r)
+
+> k,c,q,i
+
+Eθ (f (r) 
+
+> k,q
+
+, h+
+
+> c,i
+
+, ¯s(r)
+
+> k,c,q,i
+
+)
+
+P
+
+> (q,i )∈I (r)
+> k,c
+
+¯s(r) 
+
+> k,c,q,i
+
++ ϵ ,
+
+∆u(r) 
+
+> k
+
+= X
+
+> c∈C (r)
+> k
+
+a(r)
+
+> k,c
+
+∆u(r)
+
+> k,c
+
+.
+
+(3) Here ϵ > 0 stabilizes normalization. The weights a(r) 
+
+> k,c
+
+are a softmax over the log detector score plus a weighted strongest-match score. Stronger matches thus increase a hypothesis’s weight at a given detector score. Categories without retained pairs receive zero weight; if none remain, correction and reliability are zero. 4Reliability gate. A correction is applied only if it is both needed and supported. Need is measured by ambiguity: m(r)
+
+> k
+
+is the gap between candidate k’s highest and second-highest class scores in Q(r−1) . Support is measured by reliability, the strongest retained match of each category hypothesis averaged with the category weights: 
+
+ρ(r) 
+
+> k
+
+= X
+
+> c∈C (r)
+> k
+
+a(r) 
+
+> k,c
+
+max 
+
+> (q,i )∈I (r)
+> k,c
+
+¯s(r)
+
+> k,c,q,i
+
+, (4) where the maximum over an empty set is zero. At inference, the correction is accepted when 
+
+Γ(r) 
+
+> k
+
+= 1
+
+h
+
+m(r) 
+
+> k
+
+< δ (r) 
+
+> m
+
+, ρ(r) 
+
+> k
+
+≥ δ(r)
+
+> ρ
+
+i
+
+, (5) with round-specific thresholds δ(r) 
+
+> m
+
+and δ(r) 
+
+> ρ
+
+. All sizes, thresh-olds, and training settings are given in the Supplementary Material. 
+
+Local structural feedback (LSF). LSF writes each accepted correction back to the feature map that produced its candi-date. At location p on level ℓ, overlapping corrections are combined by weighted averaging: 
+
+∆F(r)
+
+> n,ℓ
+
+(p) = Wℓ
+
+P
+
+> k∈K (r)
+> ℓ
+
+w(r) 
+
+> kℓ
+
+(p) ∆ u(r)
+
+> k
+
+P
+
+> k∈K (r)
+> ℓ
+
+w(r) 
+
+> kℓ
+
+(p) + ϵ , (6) where K(r) 
+
+> ℓ
+
+contains candidates that pass the reliability gate (Γ(r) 
+
+> k
+
+= 1 ) and originate from pyramid level ℓ. The learned 
+
+1 × 1 projection Wℓ maps corrections to that level’s chan-nels, and w(r) 
+
+> kℓ
+
+(p) = ρ(r) 
+
+> k
+
+gkℓ (p) combines reliability with local support. Here gkℓ (p) is the scalar Gaussian weight at location p, supported on a fixed 3 × 3 neighborhood around the candidate’s previous-round box center on level ℓ.NRM determines the correction; LSF controls its local support and write strength, largely preserving features else-where. Within LSF, Spatial–Channel Modulation (SCM) helps suppress unintended updates to neighboring objects and unrelated channels through two learned convolutional networks. A spatial network computes one sigmoid weight per location from current features, residual, and locally scat-tered reliability ρ(r) 
+
+> k
+
+and ambiguity 1 − m(r) 
+
+> k
+
+maps. A chan-nel network computes one sigmoid weight per channel from globally averaged features and residual. Their broadcast product forms M(r)
+
+> n,ℓ
+
+. Unlike the dimension-changing Wℓ,the 1 × 1 projection Pℓ mixes residual channels; its zero initialization preserves the initial detector features: 
+
+F(r) 
+
+> n,ℓ
+
+= F(r−1)  
+
+> n,ℓ
+
++ clip β
+
+
+
+ηℓM(r) 
+
+> n,ℓ
+
+⊙ Pℓ(∆ F(r)
+
+> n,ℓ
+
+)
+
+
+
+, (7) where ηℓ is a learned per-level scale, ⊙ denotes element-wise multiplication, and clip β rescales an update if its root-mean-square (RMS) value exceeds β times that of the pre-update features. After LSF updates the features, the shared detection heads re-predict boxes B(r) and class scores Q(r), replacing only accepted candidates’ predictions. Matching then repeats with the updated category hypotheses and boxes. Refine-ment stops when no candidate passes the gate or after Rmax 
+
+rounds, returning the last predictions. 
+
+3.6. Training Objective 
+
+The main objective combines detection supervision with three structural terms: 
+
+L = Ldet + Lcond + 1max(1 , R )
+
+> R
+
+X
+
+> r=1
+
+ L(r)loc + λfb L(r)fb 
+
+, (8) where R ≤ Rmax counts executed matching rounds, and the weights of Lcond and Lloc are included in these terms. Each term constrains a different quantity. 
+
+Detection. Ldet combines classification and box-regression losses for the initial prediction ( r = 0 ) and each refinement round that applies a correction, using scheduled weights for the refinement rounds. 
+
+Conditioning consistency. Lcond anchors the global con-dition sc to a cached per-category reference ¯sc and keeps the modulated embedding etn,c close to tn,c , limiting drift in category conditioning. 
+
+Local correspondence. L(r)loc acts on the adjusted match scores ¯s(r)
+
+> k,c,q,i
+
+. For candidates whose category hypotheses in-clude the ground-truth category, it raises the strongest match to that category and enforces a margin over the strongest match to any other hypothesis. 
+
+Feedback magnitude. L(r)fb penalizes the RMS ratio of the feature update to the pre-update features F(r−1)  
+
+> n,ℓ
+
+where it exceeds β, measured before clipping, complementing SCM’s spatial and channel gating. 
+
+Few-shot adaptation. Both phases enable refinement and freeze only the text encoder. Phase I uses base categories; Phase II adds few-shot support instances. GT-class injection, which adds a missing ground-truth class to a candidate’s hypotheses, is training-only and decays to zero. CSG con-struction does not use support instances. Auxiliary regularizers and backbone-specific training terms supplement this objective. Implementation details, weights, and the two-phase training procedure appear in the Supplementary Material. 
+
+## 4. Experiments 
+
+4.1. Benchmark and Setup 
+
+InduSym is an industrial-symbol detection benchmark in which every category has a CSG specifying its components, attributes, relations, and any connection anchors. Its 674 drawings are split 539/67/68 into training, validation, and test sets before cropping, so no drawing spans two splits. Cropping with 1024 × 1024 windows at stride 768 yields 28,322 crops and 88,912 instances across 275 categories. 5Table 1. Industrial-symbol detection on InduSym and Digitize-PID. Metrics follow Sec. 4.1; SSDPID’s overall AP excludes zero-shot categories. Best in bold , second best underlined; –: unavailable; ∆: Struct2Det minus the best baseline. 
+
+Detection metrics Category-wise Method AP AP 50 AP 75 AP s AP m AP l AP base AP few AP zero Hb,f Hb,z 
+
+InduSym 
+
+RegionCLIP 23.05 32.67 26.25 6.87 18.28 30.53 27.20 20.15 0.00 23.15 0.01 CORA 3.69 9.20 2.36 0.18 1.53 8.88 4.50 2.65 0.00 3.34 0.00 YOLO-World 19.38 25.70 22.10 8.80 15.50 30.00 19.07 31.70 0.11 23.81 0.22 Grounding DINO 11.33 16.49 12.22 8.36 9.77 21.29 15.03 3.36 0.08 5.49 0.15 SSDPID 11.53 15.86 13.40 7.92 11.45 11.43 10.76 14.55 – 12.37 –YOLOE 3.98 6.96 4.08 1.48 3.11 6.11 5.55 0.13 0.00 0.26 0.00 HD-OVD 26.92 36.90 31.00 12.10 24.20 32.00 32.57 20.35 0.02 25.05 0.03 FT-FSOD 16.88 22.80 19.50 12.80 15.90 25.20 21.04 10.31 0.12 13.84 0.23 
+
+Struct2Det (ours) 33.01 44.17 37.65 17.63 29.69 41.78 36.60 37.72 0.56 37.15 1.10             
+
+> ∆vs. best baseline +6.09 +7.27 +6.65 +4.83 +5.49 +9.78 +4.03 +6.02 +0.44 +12.10 +0.87
+
+Digitize-PID 
+
+RegionCLIP 10.59 21.03 9.13 0.43 10.19 33.04 11.69 17.51 0.00 14.02 0.00 CORA 7.97 25.22 2.92 0.19 5.65 21.73 11.54 3.97 0.07 5.90 0.13 YOLO-World 68.82 71.00 70.90 50.50 68.20 70.50 93.66 54.80 0.03 69.14 0.07 Grounding DINO 65.50 71.70 71.30 73.87 66.43 65.75 88.78 52.69 0.69 66.14 1.38 SSDPID 53.44 60.60 60.60 83.50 54.90 47.10 55.56 46.37 – 50.55 –YOLOE 18.14 44.61 27.36 25.81 24.59 37.19 25.15 11.41 1.51 15.70 2.86 
+
+HD-OVD 53.92 64.59 64.47 34.83 52.68 66.01 78.54 25.77 0.00 38.81 0.00 FT-FSOD 66.91 71.80 71.60 50.10 66.50 72.30 92.98 45.82 1.08 61.39 2.14 
+
+Struct2Det (ours) 71.08 73.80 73.40 58.00 71.40 73.70 94.37 64.48 0.03 76.61 0.07             
+
+> ∆vs. best baseline +2.26 +2.00 +1.80 −25.50 +3.20 +1.40 +0.71 +9.68 −1.48 +7.47 −2.79
+
+Categories are grouped by training-instance count into 204 base, 45 few-shot, and 26 zero-shot categories; 176 base categories have annotated test instances. Only five support instances per few-shot category are used (225 in total). Zero-shot validation annotations are not used for training, checkpoint selection, or hyperparameter tuning. Benchmark statistics, cropping, and graph construction are detailed in the Supplementary Material. 
+
+Digitize-PID and Baselines. We also evaluate on Digitize-PID [34], whose 500 drawings (360/40/100 train/validation/ test) yield 23,185 crops and 59,498 instances with the same cropping; its 32 categories comprise 20 base, 6 few-shot, and 6 zero-shot. We compare Struct2Det with FT-FSOD [49] and seven open-vocabulary or industrial-symbol detectors [6, 9, 13, 30, 42, 45, 53] on both benchmarks. Methods share splits, support instances, and categories within each evaluated group; baselines use their official training and inference settings. 
+
+Evaluation Metrics. Both test sets use COCO AP, AP 50 ,AP 75 , AP s, AP m, AP l, and group-wise AP. Overall AP weights group AP by the number of annotated test categories: 176/45/26 (base/few-shot/zero-shot) on InduSym and 20/6/6 on Digitize-PID. SSDPID’s overall AP excludes zero-shot categories. Hb,f and Hb,z are harmonic means, H(x, y ) = 2xy/ (x + y), of AP base with AP few and AP zero .
+
+Training Details. Struct2Det uses YOLO-World and two-phase AdamW training (weight decay 0.05 ); both phases enable refinement and freeze only the text encoder. Phase I trains on base categories for 12 epochs with an initial learn-ing rate of 3.0 × 10 −5 (linear warm-up and decay). Phase II adds five support instances per few-shot category and trains for 3,000 iterations with a learning rate of 2.0 × 10 −5 (lin-ear warm-up, cosine decay). GT-class injection (Sec. 3.6) decays to zero per phase and is disabled at inference; see the Supplementary Material for training details. All experiments use one NVIDIA A800 GPU. 
+
+4.2. Main Results 
+
+Table 1 compares Struct2Det with eight baselines on In-duSym and Digitize-PID. Struct2Det achieves 37.72% and 64.48% AP few , exceeding the strongest few-shot baseline, YOLO-World, by 6.02 and 9.68 points, respectively. It also achieves the highest AP base and Hb,f on both benchmarks. Beyond category-wise AP, Struct2Det leads on all six detection metrics on InduSym and all except AP s on Digitize-PID, where it reaches 71.08% overall AP. Its AP s improves by 7.50 points over YOLO-World to 58.00%, but ranks third behind SSDPID and Grounding DINO. Limited component detail may hinder matching at small scales, although this explanation requires further analysis. Figure 3 shows misses and class confusions by YOLO-World and FT-FSOD. Both Struct2Det and HD-OVD cor-rectly detect all seven highlighted targets, but Struct2Det assigns higher confidence to each: 0.90 vs. 0.13 for the up-per Symbol 0088 and 0.57 vs. 0.12 for Symbol 0131. The Supplementary Material provides more examples, support-size comparisons, and computational costs. 60231 | 0.11  
+
+> Missed Missed
+> 0042 0.06 0042 0.08 Missed
+> Missed
+
+YOLO-World 
+
+> 0106 | 0.28
+> 0088 | 0.13
+> 0078 | 0.27
+> 0042 0.83 0042 0.82 0088 0.13
+> 0131 | 0.12
+
+HD-OVD  
+
+> Missed
+> Missed Missed
+> 0207 0.14 0078 0.14 Missed
+> 0131 | 0.15
+
+FT-FSOD 
+
+> 0106 | 0.47
+> 0088 | 0.90
+> 0078 | 0.52
+> 0042 0.85 0042 0.89 0088 0.84
+> 0131 | 0.57
+
+Struct2Det (ours)     
+
+> GT 0106 0078 0042 0088 0131
+> Labels: class ID | confidence (stacked: ID above score). Correct class Wrong class Missed target GT = ground-truth class
+
+Figure 3. Qualitative comparison on InduSym. Two regions randomly cropped from a large engineering drawing are enlarged, highlighting seven targets. Label colors match prediction boxes. 
+
+4.3. Is the Gain from Structure? 
+
+Table 2 examines structural content, image-level retrieval, and candidate-level verification, following the three stages in Sec. 3. 
+
+Table 2. Structure and grounding ablations on InduSym. ✓:present; –: absent; △: modified CSG (text-only, wrong edges, or no edges). Refine: up to two rounds. ∆AP few : variant minus full model (points); bars show the drop magnitude. 
+
+Variant CSG SGE MSQ Refine AP base AP few Hb,f ∆AP few 
+
+YOLO-World – – – – 19.07 31.70 23.81 −6.02 
+
+Empty input – ✓ ✓ ✓ 30.85 31.90 31.37 −5.82 
+
+CSG as text △ – – – 20.18 32.61 24.94 −5.11 
+
+w/o relations △ ✓ ✓ ✓ 32.75 34.35 33.53 −3.37 
+
+Wrong relations △ ✓ ✓ ✓ 32.30 33.16 32.72 −4.56 
+
+Global sc ✓ ✓ – ✓ 22.36 32.75 26.58 −4.97 
+
+w/o refine ✓ ✓ ✓ – 31.42 32.68 32.04 −5.04 
+
+Full model ✓ ✓ ✓ ✓ 36.60 37.72 37.15 0.00 
+
+Category level. Empty input contains no CSG nodes or edges; checkmarks denote retained modules. It gains 11.78 base AP points but only 0.20 few-shot AP points over YOLO-World. Relative to Empty input, correct CSGs add 5.75 and 5.82 points, respectively, supporting their value for few-shot detection. CSG as text yields 32.61% few-shot AP, below the full model’s 37.72%. w/o relations retains correct nodes and attributes but removes all edges; restoring correct edges adds 3.37 few-shot AP points. Wrong relations permutes edge endpoints while retaining node content and scores 1.19 few-shot AP points below w/o relations. Incorrect relations can thus be less useful than omitting them. 
+
+Image level. The Global sc variant retains SGE and re-finement but omits image-wide component retrieval. With correct CSGs, restoring retrieval improves base and few-shot AP by 14.24 and 4.97 points, respectively. This compari-son does not isolate structural guidance from other effects of retrieval. 
+
+Candidate level. With CSG, SGE, and MSQ retained, ver-ification and feedback improve base and few-shot AP by 5.18 and 5.04 points over w/o refine. Local correction com-plements image-wide retrieval; Sec. 4.4 further examines NRM and LSF. 
+
+4.4. Does Verification Help? 
+
+30 32 34 36 38 0 1 2 w/o NRM w/o LSF (a) Refinement rounds AP (%) AP base AP few 
+
+36.60 37.72 
+
+35.02 31.79 34.87 32.08 w/o Refine Refine w/o MSQ MSQ 31.70 
+
+> baseline
+
+32.75 +1.05 32.68 +0.98 
+
+37.72 
+
+> +6.02
+
+(b) AP few (%) 
+
+Figure 4. Candidate verification on InduSym. (a) Refinement rounds and two-round ablations; open/filled: AP base /AP few . (b) AP few by MSQ/refinement setting; the cell with neither MSQ nor refinement is YOLO-World. 
+
+Figure 4(a) compares refinement rounds and variants that replace NRM or LSF. Each round helps: AP base /AP few 
+
+is 31.42/32.68 with no round, 32.83/35.29 with one, and 36.60/37.72 with two. Both variants use two rounds. w/o NRM uses the pre-dicted class’s mean component embedding without visual tokens, taking the class score as reliability. w/o LSF spatially averages and globally broadcasts each scale’s residual, set-ting reliability maps to one and ambiguity maps to zero. w/o 7LSF retains NRM, SCM, projections, and clipping; spatial support, conditioning, and magnitude change jointly, so lo-cality is not isolated. w/o NRM and w/o LSF reach 35.02% and 34.87% AP few , respectively: 2.70 and 2.85 points be-low the full two-round model. Both trail the full one-round model (35.29%). In Figure 4(b), MSQ or refinement alone adds about one point of AP few over YOLO-World; together they add 6.02. As YOLO-World also lacks SGE, their interaction is not isolated. 
+
+4.5. Beyond Engineering Drawings 
+
+We test category structure beyond industrial symbols through natural-object detection and Chinese character recognition. 
+
+(1) Natural object detection. We follow the OV-COCO split of OVR-CNN [50]: 48 base and 17 novel COCO2017 [28] categories, evaluated in 5-shot and zero-shot settings. Qwen3-VL-Plus generates SVGs from category names and public definitions; the parser converts them into CSGs en-coding parts, attributes, and relations.                                                    
+
+> Table 3. Natural-object detection on OV-COCO (48 base/17 novel; AP 50 ). All †: category-count-weighted mean. –: not re-ported; RegionCLIP, CORA, and HD-OVD (Faster R-CNN) zero-shot results are from their papers.
+> 5-shot Zero-shot Method Base Novel All †Base Novel All †
+> RegionCLIP –––57.10 31.40 50.38 CORA –––44.50 41.70 43.77 YOLO-World 54.72 38.14 50.38 58.83 51.30 56.86 Grounding DINO 52.14 34.43 47.51 54.32 57.05 55.03 YOLOE 38.32 36.78 37.92 49.94 51.18 50.26 HD-OVD –––57.70 46.30 54.72
+> Struct2Det (ours) 55.22 39.64 51.15 59.00 50.84 56.87
+
+In Table 3, Struct2Det leads the methods evaluated with five shots on base, novel, and overall AP 50 , improving novel AP 50 by 1.50 points over YOLO-World. Under zero-shot evaluation, novel AP 50 trails YOLO-World and Grounding DINO by 0.46 and 6.21 points; base and overall AP 50 are on par with YOLO-World. 
+
+(2) Character recognition. Characters provide a comple-mentary test: categories share components but differ in their spatial arrangements, which Qwen3-VL-Plus converts from IDSs into structured SVGs for CSG construction. We use 1,500 GB2312-80 level-1 classes for initial training on CASIA-HWDB [29] and evaluate on 1,000 initially unseen classes in ICDAR2013 [48]; remaining classes serve as dis-tractors. Five labeled samples per initially unseen class support adaptation in the 5-shot setting; zero-shot uses none. We compare with SLD [5] and ACPM [56]. In Table 4, Struct2Det reaches 77.62% top-1 accuracy in the 5-shot setting, 1.04 points below ACPM. Under zero-shot evaluation, however, it reaches 37.52%, exceeding the strongest baseline, SLD, by 14.83 points.                           
+
+> Table 4. Chinese character recognition on ICDAR2013. Top-1 accuracy (%) under 5-shot and zero-shot settings.
+> Method 5-shot Zero-shot SLD 71.28 22.69 ACPM 78.66 3.59
+> Struct2Det (ours) 77.62 37.52
+> 20 30 40 50 60 70 % Baseline Struct2Det
+> 5-shot detection Zero-shot recognition
+> InduSym AP few +6.02 Digitize-PID AP few +9.68 OV-COCO AP novel
+> 50 +1.50 ICDAR2013 top-1 +14.83
+> Figure 5. Gains across tasks. Struct2Det versus the baseline (YOLO-World; SLD on ICDAR2013) in each task’s metric. Detec-tion rows are 5-shot; ICDAR2013 is zero-shot.
+
+Figure 5 suggests two patterns: structural specificity aids few-shot discrimination, while component sharing supports zero-shot transfer. Symbols’ larger few-shot gains accom-pany stable, category-defining configurations; natural-object parts vary with viewpoint and deformation. Shared charac-ter components may let the model transfer learned visual correspondences to unseen compositions. Near-zero symbol AP zero , however, shows that explicit structure alone is insuffi-cient. Since tasks differ in metrics and protocols, controlled experiments are needed to isolate these effects. 
+
+## 5. Conclusion 
+
+Struct2Det operates in three stages: encoding category struc-ture, retrieving image-wide component evidence to modu-late category text embeddings, and correcting region fea-tures through candidate-level visual–structural matching. It raises few-shot AP by 6.02 and 9.68 points on InduSym and Digitize-PID, with the highest base AP on both. On In-duSym, wrong or missing relations cost 4.56 or 3.37 points of few-shot AP; removing retrieval or refinement costs 4.97 or 5.04. Further tests show few-shot gains on natural objects and zero-shot gains on Chinese characters. We will release InduSym and our code. 
+
+Limitations and future work. Zero-shot symbol detec-tion remains weak; future work will study how to learn reliable visual–structural correspondences with less super-vision. Controlled evaluations are needed to test whether limited component detail hinders small-object matching and whether shared components explain zero-shot transfer in character recognition. 86. LLM Usage Statement 
+
+We used OpenAI GPT-6.1 Sol for language polishing and Qwen3-VL-Plus to generate category SVGs for the datasets other than InduSym. 
+
+## 7. Acknowledgments 
+
+This work was supported in part by the Key R&D Pro-gram of the Innovation Technology Plan of Hubei Province under Grants 2026BEB046, and in part by the Key Pro-gram of Hubei Provincial Natural Science Foundation (Xi-angyang Innovation and Development Joint Fund) under Grand 2025AFD050, and in part by the National Natural Sci-ence Foundation of China under Grant 62171327,62171328 and 62072350, and in part by the Supported by Graduate Innovative Fund of Wuhan Institute of Technology under Grant CX2025289. 
+
+## References 
+
+[1] Srikar Appalaraju, Bhavan Jasani, Bhargava Urala Kota, Yusheng Xie, and R. Manmatha. DocFormer: End-to-end transformer for document understanding. In ICCV , pages 973–983, 2021. 2 [2] Shuai Bai et al. Qwen3-VL technical report. arXiv preprint arXiv:2511.21631 , 2025. 3 [3] Junhyung Byun, Bonggu Kang, Duhwan Mun, Gwang Lee, and Hyungki Kim. Optimizing image format piping and in-strumentation diagram recognition: Integrating symbol and text recognition with a single backbone architecture. J. Com-put. Des. Eng. , 12(6):55–72, 2025. 2 [4] Nicolas Carion, Francisco Massa, Gabriel Synnaeve, Nicolas Usunier, Alexander Kirillov, and Sergey Zagoruyko. End-to-end object detection with transformers. In ECCV , pages 213–229, 2020. 2 [5] Jingye Chen, Bin Li, and Xiangyang Xue. Zero-shot Chinese character recognition with stroke-level decomposition. In 
+
+IJCAI , pages 615–621, 2021. 2, 8 [6] Tianheng Cheng, Lin Song, Yixiao Ge, Wenyu Liu, Xing-gang Wang, and Ying Shan. YOLO-World: Real-time open-vocabulary object detection. In CVPR , pages 16901–16911, 2024. 1, 2, 4, 6 [7] Pedro F. Felzenszwalb, Ross B. Girshick, David McAllester, and Deva Ramanan. Object detection with discriminatively trained part-based models. IEEE Trans. Pattern Anal. Mach. Intell. , 32(9):1627–1645, 2010. 2 [8] Chengjian Feng, Yujie Zhong, Zequn Jie, Xiangxiang Chu, Haibing Ren, Xiaolin Wei, Weidi Xie, and Lin Ma. Prompt-Det: Towards open-vocabulary detection using uncurated images. In ECCV , pages 701–717, 2022. 2 [9] Shenghao Fu, Junkai Yan, Qize Yang, Xihan Wei, Xiaohua Xie, and Wei-Shi Zheng. A hierarchical semantic distillation framework for open-vocabulary object detection. IEEE Trans. Multimedia , 27:8835–8846, 2025. 2, 6 [10] Shenghao Fu, Qize Yang, Qijie Mo, Junkai Yan, Xihan Wei, Jingke Meng, Xiaohua Xie, and Wei-Shi Zheng. LLMDet: Learning strong open-vocabulary object detectors under the supervision of large language models. In CVPR , pages 14987– 14997, 2025. 2 [11] Justin Gilmer, Samuel S. Schoenholz, Patrick F. Riley, Oriol Vinyals, and George E. Dahl. Neural message passing for quantum chemistry. In ICML , pages 1263–1272, 2017. 3 [12] Xiuye Gu, Tsung-Yi Lin, Weicheng Kuo, and Yin Cui. Open-vocabulary object detection via vision and language knowl-edge distillation. In ICLR , 2022. 2 [13] Mohit Gupta, Chialing Wei, and Thomas Czerniawski. Semi-supervised symbol detection for piping and instrumentation drawings. Autom. Constr. , 159:105260, 2024. 2, 6 [14] Guangxing Han, Jiawei Ma, Shiyuan Huang, Long Chen, and Shih-Fu Chang. Few-shot object detection with fully cross-transformer. In CVPR , pages 5311–5320, 2022. 2 [15] Guangxing Han, Long Chen, Jiawei Ma, Shiyuan Huang, Rama Chellappa, and Shih-Fu Chang. Multi-modal few-shot object detection with meta-learning-based cross-modal prompting. Int. J. Comput. Vis. , 134(3):135, 2026. 2 [16] Yaxuan Hu, Zhongyuan Wang, and Yan Xiong. Connectivity relationship recognition in piping and instrumentation dia-grams using graph neural networks. In PRCV , pages 50–64, 2026. 2 [17] Yupan Huang, Tengchao Lv, Lei Cui, Yutong Lu, and Furu Wei. LayoutLMv3: Pre-training for document AI with unified text and image masking. In ACM MM , pages 4083–4091, 2022. 2 [18] International Organization for Standardization. ISO 10628-2:2012, Diagrams for the Chemical and Petrochemical Industry—Part 2: Graphical Symbols, 2012. 1 [19] International Society of Automation. ANSI/ISA-5.1-2024, Instrumentation and Control Symbols and Identification, 2024. 1[20] Laura Jamieson, Carlos Francisco Moreno-Garc´ ıa, and Eyad Elyan. A review of deep learning methods for digitisation of complex documents and engineering diagrams. Artif. Intell. Rev. , 57(6):136, 2024. 1, 2 [21] Eunchan Jo, Dahyun Kang, Sanghyun Kim, Yunseon Choi, and Minsu Cho. Few-shot pattern detection via template matching and regression. In ICCV , pages 21578–21588, 2025. 2[22] Bingyi Kang, Zhuang Liu, Xin Wang, Fisher Yu, Jiashi Feng, and Trevor Darrell. Few-shot object detection via feature reweighting. In ICCV , pages 8419–8428, 2019. 1, 2 [23] Byung Chul Kim, Hyungki Kim, Yoochan Moon, Gwang Lee, and Duhwan Mun. End-to-end digitization of image format piping and instrumentation diagrams at an industrially applicable level. J. Comput. Des. Eng. , 9(4):1298–1326, 2022. 2[24] Dahun Kim, Anelia Angelova, and Weicheng Kuo. Region-aware pretraining for open-vocabulary object detection with vision transformers. In CVPR , pages 11144–11154, 2023. 2 [25] Juho Lee, Yoonho Lee, Jungtaek Kim, Adam Kosiorek, Se-ungjin Choi, and Yee Whye Teh. Set transformer: A frame-work for attention-based permutation-invariant neural net-works. In ICML , pages 3744–3753, 2019. 4 [26] Caoshuo Li, Zengmao Ding, Xiaobin Hu, Bang Li, Dong-hao Luo, AndyPian Wu, Chaoyang Wang, Chengjie Wang, Taisong Jin, Seven Shu, Yunsheng Wu, Yongge Liu, and Ron-grong Ji. OracleFusion: Assisting the decipherment of oracle bone script with structurally constrained semantic typography. In ICCV , pages 19893–19902, 2025. 2 
+
+9[27] Rongjie Li, Songyang Zhang, and Xuming He. SGTR: End-to-end scene graph generation with transformer. In CVPR ,pages 19464–19474, 2022. 2 [28] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C. Lawrence Zitnick. Microsoft COCO: Common objects in context. In 
+
+ECCV , pages 740–755, 2014. 8 [29] Cheng-Lin Liu, Fei Yin, Da-Han Wang, and Qiu-Feng Wang. CASIA online and offline Chinese handwriting databases. In 
+
+ICDAR , pages 37–41, 2011. 8 [30] Shilong Liu, Zhaoyang Zeng, Tianhe Ren, Feng Li, Hao Zhang, Jie Yang, Qing Jiang, Chunyuan Li, Jianwei Yang, Hang Su, Jun Zhu, and Lei Zhang. Grounding DINO: Mar-rying DINO with grounded pre-training for open-set object detection. In ECCV , pages 38–55, 2024. 1, 2, 6 [31] Jifei Ma, Wenjie Peng, Yaoyu Pan, Xiaoshuai Yuan, Jibin Zhou, Tao Zhang, Mao Ye, and Zhongmin Liu. Artificial in-telligence for piping and instrumentation diagrams: A review and perspective. Front. Chem. Sci. Eng. , 20(9):70, 2026. 2 [32] Zongyang Ma, Guan Luo, Jin Gao, Liang Li, Yuxin Chen, Shaoru Wang, Congxuan Zhang, and Weiming Hu. Open-vocabulary one-stage detection with hierarchical visual-language knowledge distillation. In CVPR , pages 14054– 14063, 2022. 2 [33] Matthias Minderer, Alexey Gritsenko, Austin Stone, Maxim Neumann, Dirk Weissenborn, Alexey Dosovitskiy, Aravindh Mahendran, Anurag Arnab, Mostafa Dehghani, Zhuoran Shen, Xiao Wang, Xiaohua Zhai, Thomas Kipf, and Neil Houlsby. Simple open-vocabulary object detection. In ECCV ,pages 728–755, 2022. 2 [34] Shubham Paliwal, Arushi Jain, Monika Sharma, and Lovekesh Vig. Digitize-PID: Automatic digitization of piping and instrumentation diagrams. In PAKDD , pages 168–180, 2021. 1, 6 [35] Limeng Qiao, Yuxuan Zhao, Zhiyuan Li, Xi Qiu, Jianan Wu, and Chi Zhang. DeFRCN: Decoupled Faster R-CNN for few-shot object detection. In ICCV , pages 8661–8670, 2021. 2[36] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever. Learning transferable visual models from natural language supervision. In ICML , pages 8748–8763, 2021. 2 [37] Noam Shazeer, Azalia Mirhoseini, Krzysztof Maziarz, Andy Davis, Quoc Le, Geoffrey Hinton, and Jeff Dean. Outra-geously large neural networks: The sparsely-gated mixture-of-experts layer. In ICLR , 2017. 4 [38] Jan Marius St¨ urmer, Marius Graumann, and Tobias Koch. From engineering diagrams to graphs: Digitizing P&IDs with transformers. In DSAA , pages 1–11, 2025. 2 [39] Bo Sun, Banghuai Li, Shengcai Cai, Ye Yuan, and Chi Zhang. FSCE: Few-shot object detection via contrastive proposal encoding. In CVPR , pages 7352–7362, 2021. 2 [40] Peize Sun, Rufeng Zhang, Yi Jiang, Tao Kong, Chenfeng Xu, Wei Zhan, Masayoshi Tomizuka, Lei Li, Zehuan Yuan, Changhu Wang, and Ping Luo. Sparse R-CNN: End-to-end object detection with learnable proposals. In CVPR , pages 14454–14463, 2021. 2 [41] Zineng Tang, Ziyi Yang, Guoxin Wang, Yuwei Fang, Yang Liu, Chenguang Zhu, Michael Zeng, Cha Zhang, and Mo-hit Bansal. Unifying vision, text, and layout for universal document processing. In CVPR , pages 19254–19264, 2023. 2[42] Ao Wang, Lihao Liu, Hui Chen, Zijia Lin, Jungong Han, and Guiguang Ding. YOLOE: Real-time seeing anything. In 
+
+ICCV , pages 24591–24602, 2025. 2, 6 [43] Liwei Wang, Yanduo Zhang, Tao Lu, Fang Liu, Huiqin Zhang, Jiayi Ma, and Huabing Zhou. End-to-end entity-predicate association reasoning for dynamic scene graph generation. In 
+
+ICCV , pages 17729–17738, 2025. 2 [44] Xin Wang, Thomas Huang, Joseph Gonzalez, Trevor Darrell, and Fisher Yu. Frustratingly simple few-shot object detection. In ICML , pages 9919–9928, 2020. 1, 2 [45] Xiaoshi Wu, Feng Zhu, Rui Zhao, and Hongsheng Li. CORA: Adapting CLIP for open-vocabulary detection with region prompting and anchor pre-matching. In CVPR , pages 7031– 7040, 2023. 1, 2, 6 [46] Xiaopeng Yan, Ziliang Chen, Anni Xu, Xiaoxi Wang, Xiao-dan Liang, and Liang Lin. Meta R-CNN: Towards general solver for instance-level low-shot learning. In ICCV , pages 9576–9585, 2019. 1, 2 [47] Lewei Yao, Jianhua Han, Youpeng Wen, Xiaodan Liang, Dan Xu, Wei Zhang, Zhenguo Li, Chunjing Xu, and Hang Xu. DetCLIP: Dictionary-enriched visual-concept paralleled pre-training for open-world detection. In NeurIPS , pages 9125– 9138, 2022. 2 [48] Fei Yin, Qiu-Feng Wang, Xu-Yao Zhang, and Cheng-Lin Liu. ICDAR 2013 Chinese handwriting recognition competition. In ICDAR , pages 1464–1470, 2013. 8 [49] Xuanlong Yu, Youyang Sha, Longfei Liu, Xi Shen, and Di Yang. A closer look at cross-domain few-shot object detection: Fine-tuning matters and parallel decoder helps. In CVPR ,pages 26593–26603, 2026. 1, 2, 6 [50] Alireza Zareian, Kevin Dela Rosa, Derek Hao Hu, and Shih-Fu Chang. Open-vocabulary object detection using captions. In CVPR , pages 14393–14402, 2021. 2, 8 [51] Jinshan Zeng, Ruiying Xu, Yu Wu, Hongwei Li, and Jiaxing Lu. Zero-shot Chinese character recognition with stroke- and radical-level decompositions. In IJCNN , pages 1–9, 2023. 1 [52] Haotian Zhang, Pengchuan Zhang, Xiaowei Hu, Yen-Chun Chen, Liunian Li, Xiyang Dai, Lijuan Wang, Lu Yuan, Jenq-Neng Hwang, and Jianfeng Gao. GLIPv2: Unifying localiza-tion and vision-language understanding. In NeurIPS , pages 36067–36080, 2022. 2 [53] Yiwu Zhong, Jianwei Yang, Pengchuan Zhang, Chunyuan Li, Noel Codella, Liunian Harold Li, Luowei Zhou, Xiyang Dai, Lu Yuan, Yin Li, and Jianfeng Gao. RegionCLIP: Region-based language-image pretraining. In CVPR , pages 16772– 16782, 2022. 2, 6 [54] Xingyi Zhou, Rohit Girdhar, Armand Joulin, Philipp Kr¨ ahenb¨ uhl, and Ishan Misra. Detecting twenty-thousand classes using image-level supervision. In ECCV , pages 350– 368, 2022. 2 [55] Xizhou Zhu, Weijie Su, Lewei Lu, Bin Li, Xiaogang Wang, and Jifeng Dai. Deformable DETR: Deformable transformers for end-to-end object detection. In ICLR , 2021. 2, 4 [56] Xinyan Zu, Haiyang Yu, Bin Li, and Xiangyang Xue. Chi-nese character recognition with augmented character profile matching. In ACM MM , pages 6094–6102, 2022. 2, 8 
+
+10 Struct2Det: Grounding Category Structure in Visual Evidence for Few-Shot Object Detection 
+
+# Supplementary Material 
+
+## Contents 
+
+A. Implementation Details 1
+
+A.1. Relational Structure Encoding . . . . . . . . 1A.2. Component-Grounded Detection . . . . . . . 1A.3. Verification-Guided Refinement . . . . . . . 2
+
+B. Training Procedure 2C. Loss Definitions 3D. Structural Graph Construction 4E. Category Structural Graph Instances 6F. Benchmark Statistics 6G. Additional Experiments 6
+
+G.1. Structural and Verification Ablation Settings 6G.2. Update Strategies . . . . . . . . . . . . . . . 7G.3. Support-Set Size . . . . . . . . . . . . . . . 7G.4. Computational Cost . . . . . . . . . . . . . 7G.5. Few-Shot Detection Analysis . . . . . . . . 7G.6. More Qualitative Results . . . . . . . . . . . 8
+
+## A. Implementation Details 
+
+The following details use the main paper’s stages and no-tation. 
+
+A.1. Relational Structure Encoding 
+
+SGE uses a structural dimension of d = 256 and Lg =4 relation-aware message-passing layers; at layer τ , node 
+
+i updates as 
+
+m(τ ) 
+
+> ji
+
+= ϕm
+
+
+
+[h(τ −1)  
+
+> j
+
+; eji ]
+
+
+
+,
+
+h(τ ) 
+
+> i
+
+= LN 
+
+
+
+h(τ −1)  
+
+> i
+
++ ϕu
+
+
+
+[h(τ −1)  
+
+> i
+
+; P 
+
+> j→i
+
+m(τ ) 
+
+> ji
+
+]
+
+ 
+
+,
+
+(9) where [·; ·] concatenates, eji is the relation embedding, and 
+
+ϕm, ϕ u are two-layer MLPs. For the visual-component nodes 
+
+i ∈ V + 
+
+> c
+
+of category c (all nodes except roots and groups), 
+
+h+ 
+
+> c,i
+
+= h(Lg ) 
+
+> i
+
+. The three readouts are computed as 
+
+gc = P 
+
+> i
+
+πi h+
+
+> c,i
+
+, rc = max i h+
+
+> c,i
+
+,
+
+pc = 1
+
+> P
+
+PPν=1 
+
+P 
+
+> i
+
+softmax 
+
+ q⊤ 
+
+> νh+
+> c,i
+> √d
+
+
+
+h+
+
+> c,i
+
+(10) where πi are learned salience weights, softmax-normalized over up to eight salient nodes, and qν are P = 8 learned query probes. The maximum in rc is element-wise, and the softmax in pc is over component nodes. The three readouts are concatenated and projected by the two-layer MLP ϕo to the global condition sc ∈ R256 .
+
+A.2. Component-Grounded Detection 
+
+Multi-scale sampling. MSQ uses Nh = 8 heads and 
+
+K = 4 samples per component, head, and feature level, with ℓ ∈ { 3, 4, 5}. Two linear heads predict offsets and reading weights from the component embedding; weights are softmax-normalized over the 12 level–point cells within each head. A component embedding predicts an image-independent reference point oi = σ(Wref h+
+
+> c,i
+
+) in normal-ized image coordinates. For feature width Wℓ and height 
+
+Hℓ, the sampling location is 
+
+ξi,h,ℓ,u = oi + ∆i,h,ℓ,u ⊙ (W −1 
+
+> ℓ
+
+, H −1 
+
+> ℓ
+
+), (11) where h indexes heads, u indexes samples, and ∆i,h,ℓ,u is the predicted offset. Locations are clamped to [−0.5, 1.5] 2;samples outside the image read zero. 
+
+MSQ read-out. Let vi denote the feature retrieved for component i and ˆAij the row-normalized graph adjacency. One residual smoothing step and mean pooling produce the raw image evidence: 
+
+vi ← LN 
+
+
+
+vi + X
+
+> j
+
+ˆAij vj
+
+
+
+,
+
+zn,c = LN 
+
+ 1
+
+|V + 
+
+> c
+
+|
+
+X
+
+> i∈V +
+> c
+
+vi
+
+
+
+.
+
+(12) 
+
+Condition fusion. Within MSQ, ˆzn,c = LN( sc +
+
+α proj( zn,c )) , where the nonnegative learnable α is initial-ized to zero. This combines the retrieved evidence with the global condition before text modulation. The text embedding and fused MSQ output are first pro-jected to a 512 -d fusion space ( Pt : 512 → 512 , Ps : 256 →
+
+512 ), with projected inputs denoted by t′ and ˆz′. The fusion gates them element-wise and adds a residual derived from their mixture and difference: 
+
+κ = σ(Wg [t′; ˆ z′]) , χ = κ ⊙ t′ + ( 1 − κ) ⊙ ˆz′,ϕfuse (t, ˆz) = t′ + γ ϕ g ([ χ; t′; t′ − ˆz′]) , (13) with inner weight γ = 0 .1 and projections Wg : 1024 →
+
+512 , ϕg : 1536 → 512 ; the two-layer adapter ψ (512 →
+
+1024 → 512 , LayerNorm, L2) and the outer residual give 
+
+et = LN( t + λ ψ (ϕfuse (t, ˆz))) with λ = 0 .08 . The inner residual preserves the projected text embedding t′; the outer one adds the adapted fusion result to the original t.1A.3. Verification-Guided Refinement 
+
+Candidate matching and filtering. NRM matches the top 128 candidates against five category hypotheses each. It samples a 3 × 3 grid by bilinear interpolation at frac-tions {1/6, 1/2, 5/6} along each box dimension. Visual tokens and component embeddings share a 128 -dimensional space. For each candidate and category, NRM selects the top four grid–node pairs by raw score, reweights the scores by 0.75 + 0 .25 b (b = 1 for mutual nearest matches and 0
+
+otherwise), and discards scores below 0.55 . Greedy filtering follows the original ranking and does not refill rejected slots. Pairs conflict if both grid coordinates differ by at most one cell, or if their nodes coincide or share an edge in either direction. Sibling edges limit retention to one component per parent and hypothesis. Inference stops when no can-didate passes the gate or after Rmax = 2 rounds; training follows Algorithm 1. 
+
+Correction aggregation. For each retained pair, let f and h
+
+denote the visual and component embeddings, and ¯s the adjusted match score. Each of eight expert bases maps  
+
+> 12
+
+(f + h) through a 128 → 8 → 128 bottleneck with GELU between the projections. A separate hypernetwork predicts the mixture weights from the 385 -dimensional descriptor 
+
+[f ; h; f ⊙ h; ¯ s]. It applies LayerNorm, a 385 → 128 pro-jection, GELU, a 128 → 8 projection, and softmax. The weighted sum of the basis outputs passes through LayerNorm and 0.1 tanh( ·). Within each hypothesis, pair corrections are averaged with weights ¯s. Across hypotheses, the soft-max uses the log detector score plus 0.5 times the strongest retained adjusted score. Hypotheses without a retained pair receive zero weight. If no pair survives across hypotheses, the candidate’s correction and reliability are zero. 
+
+Local structural feedback. At refinement round r, LSF maps the center of the candidate’s previous-round predicted box B(r−1)  
+
+> k
+
+to a cell on the source pyramid level. It scatters the accepted correction over a 3 × 3 neighborhood centered on that cell using the kernel (1 , 2, 1) ⊤(1 , 2, 1) /16 . After reliability-weighted aggregation, the learned 1×1 projection 
+
+Wℓ maps the 128 -dimensional residual to Cℓ channels. The same neighborhoods define two maps: Sρ averages ρ(r)
+
+> k
+
+with kernel weights, and Sm averages 1 − m(r) 
+
+> k
+
+with kernel weights multiplied by ρ(r) 
+
+> k
+
+. Both maps are zero outside these neighborhoods. SCM combines the spatial and channel gates as 
+
+M(r) 
+
+> n,ℓ
+
+= σ(ϕsp ([ F; ∆ F; Sρ; Sm])) 
+
+⊙ σ(ϕch (GAP[ F; ∆ F])) , (14) where F = F(r−1)  
+
+> n,ℓ
+
+, ∆F = ∆ F(r)
+
+> n,ℓ
+
+, and GAP denotes global average pooling. The spatial gate uses 3 × 3 and 1 × 1
+
+convolutions, and the channel gate uses two 1 × 1 convolu-tions. Both use GELU and hidden width max(16 , ⌊Cℓ/4⌋).
+
+Algorithm 1 Struct2Det Training                                                                                                                                                                                              
+
+> Input: Image In, GT, graph Gc, text tn,c , step s∈ { 1,2,3},and learning rate ηlr . Use πand ωrfrom the training schedule.
+> Output: Updated parameters θ.
+> 1(H+
+> c,sc)←SGE( Gc);Y←Backbone( In);
+> 2Obtain ˆzn,c from MSQ( Y,H+
+> c,sc)and set
+> etn,c ←TextFusion( tn,c ,ˆzn,c );
+> 3Lcond ←CondLoss(( sc,etn,c ),(¯ sc,tn,c )) ;
+> 4Write P(r)= ( B(r),Q(r))for the predictions;
+> 5(F(0) , P (0) )←Detector( Y,etn,c );
+> 6Ldet ←DetLoss( P(0) ,GT) ;
+> 7Rsched ←1if s= 1 , else Rmax (= 2) ;
+> 8R←0;Γ(0)
+> k←1for all k;
+> 9for r= 1 , . . . , R sched do
+> 10 Ck←CurriculumTop5( Q(r−1)
+> k,GT , π );
+> 11 ak←Γ(r−1)
+> k1[∃c∈ C k:|V +
+> c|>0] ;
+> 12 if r= 1 and ak= 0 for all kthen break ;
+> 13 ( ¯S, ∆u, ρ )←NRM Match (F(r−1) , P (r−1) ,H+
+> c,C, a );
+> 14 R←r;L(r)loc ←LocalLoss( ¯S, GT , a );
+> 15 if r= 1 and s∈ { 1,2}then
+> 16 Γ(r)
+> k←ak1[ρk>0]
+> 17 else
+> 18 Γ(r)
+> k←akNRM gate (ρk,Q(r−1)
+> k, r );
+> 19 end
+> 20 if Γ(r)
+> k= 0 for all kthen L(r)fb ←0;break ;
+> 21 (F(r), ζ )←LSF( F(r−1) ,B(r−1) ,∆u,Γ(r));
+> 22 L(r)fb ←FeedbackLoss( ζ);
+> 23 P(r)←DetectAndMerge( F(r),etn,c , P (r−1) ,Γ(r));
+> 24 Ldet ← L det +ωrDetLoss( P(r),GT) ;
+> 25 end
+> 26 L ← TotalLoss( Ldet ,Lcond ,{L (r)loc ,L(r)fb }Rr=1 , R );
+> 27 Update θwith AdamW at rate ηlr on L+Laux +Lbackbone ;
+
+Their sigmoid outputs broadcast over channels and spatial locations, respectively. The update before clipping is D = ηℓM(r) 
+
+> n,ℓ
+
+⊙
+
+Pℓ(∆ F), where Pℓ is a channel-preserving 1 × 1 con-volution. The per-level scale ηℓ starts at 0.01 and sat-isfies |ηℓ| < 0.1. With zero-initialized Pℓ, the initial update is zero. In FP32, the feedback path computes 
+
+ζ(r) 
+
+> n,ℓ
+
+= RMS ϵ(D)/ RMS ϵ(F) per image and level, where 
+
+RMS ϵ(X) = pmean( X2) + 10 −12 . LSF scales D by 
+
+min(1 , β/ max( ζ(r) 
+
+> n,ℓ
+
+, 10 −6)) , with β = 0 .10 .Verification uses retained matches as local component ev-idence for each class hypothesis. A strong match to a shared component can support competing hypotheses even when a distinguishing component remains unmatched. Graph rela-tions inform component embeddings and redundancy fil-tering. 
+
+## B. Training Procedure 
+
+Common settings. Both phases train on 640 × 640 inputs with automatic mixed precision. The text encoder is frozen, 2and all other trainable components are optimized jointly. We apply random affine transformations, HSV perturbation, and horizontal flipping with probability 0.5.
+
+Phase I. The detector is trained on base categories for 12 epochs with batch size 24 . Mosaic and MixUp are addition-ally applied with probability 0.15 , and Mosaic is disabled during the final three epochs. 
+
+Phase II. For each few-shot category, training uses a support set of five instances. The stage runs for 3,000 iterations with batch size 4, and each cycle contains one base-category batch and three few-shot batches. 
+
+Refinement schedule. Each phase follows three training steps s ∈ { 1, 2, 3}, covering epochs 1–2, 3–4, and 5–12 in Phase I and iterations 1–500, 501–1,000, and 1,001–3,000 in Phase II. The detection-loss weights are (ω1, ω 2) = (0 .1, 0) ,
+
+(0 .25 , 0.1) , and (0 .5, 0.25) . The loop bound is Rsched = 1 
+
+for step 1 and Rsched = Rmax = 2 for steps 2–3. 
+
+Gate curriculum. In round 1 of steps 1 and 2, NRM by-passes the candidate-level ambiguity and reliability thresh-olds. An active candidate passes if ρ(r) 
+
+> k
+
+> 0, which re-quires a retained pair after link selection and conflict filter-ing. Let m(r) 
+
+> k
+
+be the margin between the top two category scores before round r. In other training rounds and at infer-ence, the gate requires m(r) 
+
+> k
+
+< δ (r) 
+
+> m
+
+and ρ(r) 
+
+> k
+
+≥ δ(r) 
+
+> ρ
+
+, with 
+
+(δ(1)  
+
+> m
+
+, δ (1)  
+
+> ρ
+
+) = (0 .15 , 0.55) for round 1 and (δ(2)  
+
+> m
+
+, δ (2)  
+
+> ρ
+
+) = (0 .10 , 0.60) for round 2. LSF uses this margin and its spatial– channel gates when applying accepted corrections through-out training. 
+
+GT-class curriculum. The detector’s top-five hypotheses may omit the ground-truth category, preventing positive structural matching for that category. For GT-assigned train-ing candidates missing c∗, C URRICULUM TOP 5 injects c∗
+
+into a fraction π of eligible hypothesis lists, where π = 0 .5,
+
+0.25 , and 0 in steps 1–3, respectively. Injection replaces the lowest-scoring hypothesis and re-sorts the list using the original detector scores. At inference, π = 0 , and no ground-truth information is used. Algorithm 1 uses the cached category reference ¯sc. Can-didate k becomes active if at least one current hypothesis contains component nodes and, after round 1, the candi-date was accepted in the preceding round. If no candidate is initially active, refinement is skipped and R = 0 . D E-
+
+> TECT
+
+AND MERGE updates only accepted candidates, leaving other predictions unchanged, and each refinement round per-forms matching within the boxes produced by the preceding round. The auxiliary and backbone objectives are included in optimization. 
+
+## C. Loss Definitions 
+
+Overall objective. The overall target combines the final detection objective with conditioning and round-dependent structural supervision: 
+
+L = Ldet + Lcond 
+
++ 1max(1 , R )
+
+> R
+
+X
+
+> r=1
+
+
+
+L(r)loc + λfb L(r)fb 
+
+
+
+. (15) Accepted refinement rounds re-predict boxes and category scores, so their detection supervision is accumulated as 
+
+Ldet = L(0) det +
+
+> R
+
+X
+
+> r=1
+
+ωr L(r)det , (16) where L(r)det contains classification and box-regression terms. Each ωr weights only the corresponding detection loss. We average the local and feedback losses over the R ≤ Rsched 
+
+rounds that execute matching. If no candidate is accepted after matching, the round retains L(r)loc , contributes zero feed-back and detection losses, and terminates refinement. Empty index sets contribute zero. 
+
+Conditioning consistency. The global condition sc is an-chored to a detached, cached per-class reference ¯sc, while the modulated text embedding is kept close to the original embedding: 
+
+Lcond = λcos (1 − cos( sc, ¯sc)) + λL1 SmoothL1( sc, ¯sc)+ ramp( p)λtxt 
+
+
+
+1 − cos( etn,c , tn,c )
+
+
+
++ ramp( p)λrel Lrel .
+
+(17) Here p ∈ [0 , 1] is normalized progress within the current training phase, with epoch progress in Phase I and iteration progress in Phase II, and ramp( p) = min {1, max(0 , 6p −
+
+1) }. It is zero in step 1, increases linearly in step 2, and equals one in step 3. Let T and eT stack the row-normalized original and modulated text embeddings for valid image– category pairs. The relative term Lrel is the mean SmoothL1 difference between their off-diagonal similarity matrices, and is zero when fewer than two pairs are valid. Each con-ditioning term is averaged over valid pairs. 
+
+Structural supervision. For an active candidate k whose category hypotheses contain the ground-truth category c∗,let spos  
+
+> k
+
+denote its strongest adjusted node match to that category and sneg  
+
+> k
+
+its strongest match among the remaining hypotheses. Both scores are measured before thresholding 3and conflict filtering. The local correspondence loss raises 
+
+spos  
+
+> k
+
+and requires it to exceed sneg  
+
+> k
+
+by a margin μ:
+
+L(r)loc = 1
+
+|P (r)|
+
+X
+
+> k∈P (r)
+
+×
+
+
+
+λpull (1 − spos  
+
+> k
+
+) + λmar [μ − spos  
+
+> k
+
++ sneg  
+
+> k
+
+]+
+
+
+
+(18) where P(r) = {k : a(r) 
+
+> k
+
+= 1, c∗ ∈ C(r) 
+
+> k
+
+}, [x]+ =max( x, 0) , and sneg  
+
+> k
+
+= 0 when no competing hypothesis has a valid match. For the feedback term, let ζ(r) 
+
+> n,ℓ
+
+be the update-to-feature RMS ratio before clipping, defined under Local structural feedback above. With U(r) = {(n, ℓ ) : ζ(r) 
+
+> n,ℓ
+
+> β }
+
+for violating image–scale pairs in a batch, the loss is 
+
+L(r)fb = 1
+
+|U (r)|
+
+X
+
+> (n,ℓ )∈U (r)
+
+
+
+ζ(r) 
+
+> n,ℓ
+
+− β
+
+
+
+. (19) Measuring before clipping preserves a gradient when clip-ping limits the applied update. All empty terms contribute zero; λfb is applied in the overall objective above. The coefficients are λcos = λL1 = 0 .03 , λtxt = 0 .02 ,
+
+λrel = 0 .005 , λpull = 0 .02 , λmar = 0 .30 , λfb = 0 .01 ,
+
+μ = 0 .10 , and β = 0 .10 .
+
+Auxiliary regularization. The auxiliary terms stabilize gate activation, candidate prediction, expert selection, and visual– structural alignment. For round r, let ¯g(r) denote the mean spatial–channel gate response, and let q(r) 
+
+> k,ℓ,c
+
+and ˆq(r) 
+
+> k,ℓ,c
+
+denote post- and detached pre-update sigmoid category probabilities. The set S(r) 
+
+> ℓ
+
+contains accepted candidates with pre-update top score at least 0.5 and top-two margin at least 0.15 ; H(r)
+
+contains levels with nonempty S(r) 
+
+> ℓ
+
+. Round consistency can therefore contribute only in the first refinement round of train-ing steps 1 and 2, when the ambiguity threshold is bypassed. In all other training rounds, the gate accepts only candidates with a pre-update margin below 0.15 , so the consistency set is empty. Let ˆei denote normalized coefficients of selected experts, and let vk and zk denote row-normalized visual and structure descriptors. With G(r) containing accepted candidates with valid structures, the regularizers are 
+
+L(r)gate =
+
+h
+
+0.10 − ¯g(r)i
+
+> +
+
+,
+
+L(r)round = 1
+
+|H (r)|
+
+X
+
+> ℓ∈H (r)
+
+1
+
+|S (r) 
+
+> ℓ
+
+|C
+
+× X
+
+> k∈S (r)
+> ℓ
+
+X
+
+> c
+
+SmoothL1 
+
+
+
+q(r)
+
+> k,ℓ,c
+
+, ˆq(r)
+
+> k,ℓ,c
+
+
+
+,
+
+L(r)div =
+
+P 
+
+> i<j
+
+cos 2(ˆ ei, ˆej )max 
+
+
+
+1, P 
+
+> i<j
+
+1
+
+ ,
+
+L(r)roi = 1
+
+|G (r)|
+
+X
+
+> k∈G (r)
+
+ 1 − v⊤ 
+
+> k
+
+zk
+
+ ,
+
+(20) where C is the category count and i < j ranges over se-lected expert pairs. Empty sets contribute zero, and round consistency uses level-balanced averaging. The auxiliary objective is 
+
+Laux = 1max(1 , R )
+
+> R
+
+X
+
+> r=1
+
+
+
+0.005 L(r)gate 
+
++0 .01 L(r)round + 0 .005 L(r)div + 0 .02 L(r)roi 
+
+
+
+.
+
+(21) 
+
+Training-specific objectives. The structure-aware masked branch augments YOLO-World with MAE and structural MAE reconstruction, teacher anchoring, and backbone ROI alignment, distinct from Lroi . It masks 15% /30% of patches and protects 25% of structure tokens. During Phase I, the teacher weight decreases from 0.05 to 0.015 at epoch 3 and to zero at epoch 6. These training-only terms form Lbackbone 
+
+and are excluded from inference. Algorithm 1 differentiates 
+
+Lopt = L + Laux + Lbackbone , (22) with the frozen text encoder excluded from the update. 
+
+## D. Structural Graph Construction 
+
+We construct category structural graphs (CSGs) using a uni-fied SVG-to-CSG pipeline across all domains. For InduSym, category SVGs are provided and the parsed graphs are ver-ified by domain experts against their legends. For other datasets, Qwen3-VL-Plus generates semantic SVGs from category information under a shared schema. The schema standardizes coordinate systems, node types, domain at-tributes, and relation encodings. Box 1 shows the prompt used for Digitize-PID, where the input consists of category names, definitions, and available legend or primitive-level descriptions. Table 5 presents representative CSGs across four domains. 
+
+Graph Parsing. The parser converts SVG elements and their hierarchical relationships into graph nodes and edges, following the mapping in Table 6. SVG roots and groups de-fine the graph hierarchy, while primitive elements represent geometric components. Text elements and marked primitives are retained as text and anchor nodes, respectively. Nesting, shared parentage, and anchor associations induce parent– child, sibling, and anchor-reference edges. When inferring edges from the SVG hierarchy, we connect every pair of di-rect child nodes of each parent, including the SVG root, with one sibling edge in each direction. A parent with k direct child nodes thus contributes k(k − 1) directed sibling edges. For geometric attributes, the parser composes each ele-ment’s local transformation with those of its ancestors before mapping coordinates to the root viewBox (vx, v y , v w, v h):
+
+ex = ( x − vx)/v w, ey = ( y − vy )/v h. (23) It then extracts normalized bounding boxes, centers, widths, heights, and areas, together with up to 32 transformed sample 4Role: You are an engineering drawing expert familiar with industrial symbols, P&ID legends, and SVG vector graphics. 
+
+Task: Construct a representative two-dimensional engineering symbol from the supplied category information. Preserve the specified shapes, components, and connections, and include only components supported by the input. 
+
+Input: 
+
+Category name: {category name} Category definition: {category definition} Legend or structural description: {reference description}; use {None} if unavailable. 
+
+Drawing Requirements: 1. Symbol content. Draw only the symbol, without drawing borders, title blocks, coordinate grids, backgrounds, shadows, or unrelated decorations. Center the symbol and preserve the relative positions and proportions of its components. 
+
+2. Drawing style. Use a clear monochrome engineering drawing style with black strokes. Use white or no fill for closed regions and no fill for open lines. Avoid gradients, textures, colors, and raster images. 
+
+3. Canvas. Define an explicit SVG viewBox enclosing the entire symbol, and set width and height to match its dimensions. Leave a small, even margin around the symbol. 
+
+4. Geometry and grouping. Use only path, rect, circle, ellipse, line, polygon, and polyline for geometry. Organize primitives belonging to the same component using nested g elements. 
+
+5. Identifiers and hierarchy. Assign identifiers to the root, groups, primi-tives, and anchors. Maintain a clear component hierarchy. Keep distinct components separate rather than merging the entire symbol into one path, unless the symbol is intrinsically indivisible. 
+
+6. Connection anchors. For each pipe port, electrical terminal, or other connection location explicitly specified in the input, add an invisible circle at that location. Assign a unique id, set class="connect", and name the an-chors sequentially using pointname="cp1", "cp2", and so on. Use r="0.5" and style="fill-opacity:0;stroke-width:0;stroke-opacity:0". 
+
+7. Attachment anchors. Use class="adsorb" only for adsorption or attach-ment locations explicitly supported by the input. Do not interpret ordinary geometric intersections as connection points. 
+
+8. Element references. When the input specifies a reference between two elements, use the target attribute to point to the referenced element’s existing id. Omit this attribute when no explicit reference is provided. 
+
+9. Text. Retain letters or numbers only when they are part of the symbol itself. Do not add the category name, explanatory text, or automatically generated labels. 
+
+10. Output. Return only one complete, well-formed standalone SVG docu-ment. Do not include Markdown fences, explanations, comments, scripts, external resources, CSS stylesheets, or SVG filters. Check SVG syntax, identifier uniqueness, coordinates, and the viewBox before returning the output. 
+
+Box 1. Prompt for generating structured symbol SVGs for Digitize-PID categories. Table 5. Representative category structural graphs across four domains.      
+
+> Example VcEcXcRc
+> InduSym: NC Pneumatic Actuator with Positioner 16 nodes 1 root, 1 group, 14 primitives 212 directed edges 15 nesting and 91 sibling pairs, both bidirectional Primitive geometry and normalized boxes parent child, sibling Digitize-PID: symbol 31 15 nodes 1 root, 5 groups, 5 primitives, 2 anchors, 2 text nodes 66 directed edges 28 parent child, 34 sibling, 4 anchor ref Primitive geometry and normalized boxes parent child, anchor ref, sibling OV-COCO: airplane 8 nodes 1 object, 5 parts, 2 attributes 11 directed edges 5 has part, 2 has property, 3 attached to, 1 contained in Part role, shape, position and scale has part, has property, attached to, contained in ICDAR2013: Chinese character 啊
+> 8 nodes 1 character, 3 operators, 4 parts 13 directed edges 7 parent child, 2 left of, 2 right of, 1 encloses, 1 inside Radical, normalized box, semantic vector parent child, left of, right of, encloses, inside
+
+points per primitive. This normalization preserves relative geometry independently of SVG canvas dimensions. Semantic SVGs additionally encode domain-specific com-ponents and relations through node and edge declarations. Node attributes are mapped to numerical IDs, and typed edges specify source, target, and relation type. Unlike struc-tural relations inferred from SVG hierarchy, semantic rela-tions are explicitly declared and validated against the shared schema, which enforces identifier uniqueness, valid end-points, and attribute consistency. Inverse relations must also be explicitly specified. Box 2 shows the SVG declarations for two spatial rela-tions in the character 啊 (Table 5 and Fig. 6(d)). Its ideo-graphic description sequence (IDS) is ⿰ 口 ⿰ 阝 ⿹ 丁 口.The excerpt shows the left component 口 (n002 ) and the IDS operator ⿰ at the root of the right subtree ( n003 ). Other node attributes and rendering geometry are omitted. The parser resolves data-src and data-dst against the de-clared node IDs, validates the relation name and ID against the domain schema, and checks that the inverse relation is declared. The two declarations produce the directed CSG edges (2, 3, left of) and (3, 2, right of) , where 2 and 3 are zero-based node indices in the complete graph. The air-plane example in Table 5 uses the same declaration format with data-src=“airplane” , data-dst=“fuselage” , and data-relation=“has part” .
+
+Attribute Encoding. The parsed nodes and edges instan-tiate Xc and Rc in the main paper. Each node attribute 
+
+xi ∈ Xc stores its node type, source identifier, class tokens, and, where applicable, normalized geometry and semantic at-5Table 6. Mapping rules from SVG elements to CSG nodes and edges. The supported SVG primitive types are path, rect, circle, ellipse, line, polygon, and polyline. 
+
+SVG construct Graph element Stored attributes svg, g Root/group ID, class, parent, child count Primitive tag Component Type, normalized geometry, point count text, tspan Text node Position, text length Marked primitive Extra anchor Kind, position, primitive ID Nesting parent child Source and target Shared parent sibling Source and target Anchor–primitive anchor ref Source and target Semantic node semantic node Node type and domain attributes Readable semantic fields Node attributes Role, shape and token IDs via root vocabulary Typed SVG relation Declared edge Source, target and relation type 
+
+<g id="n002" data-node-type="radical" data-token=" 口"/> <g id="n003" data-node-type="operator" data-token=" ⿰"/> <line class="semantic-relation" data-src="n002" data-dst="n003" data-relation="left_of" data-relation-id="1" opacity="0"/> <line class="semantic-relation" data-src="n003" data-dst="n002" data-relation="right_of" data-relation-id="2" opacity="0"/> 
+
+Box 2. Parsing semantic SVG relations for 啊.
+
+tributes. Each edge is represented by its relation type, which determines the relation embedding eji used by SGE. Structural relations (parent child , sibling , and an-chor ref ) are derived from SVG hierarchy or anchor as-sociations, whereas semantic relations follow their declared directions. Spatial relations use explicitly specified inverse edges when applicable, such as left of /right of , above /below ,and encloses /inside . Symmetric relations such as overlaps 
+
+are encoded bidirectionally. 
+
+## E. Category Structural Graph Instances 
+
+Table 5 gives rooted category graphs from four domains, with component attributes and typed relations; Figure 6 shows the corresponding examples. InduSym uses nesting, same-group relations, and con-nection anchors, with spatial arrangement in node geometry. Digitize-PID symbol 31 records two connection anchors. Natural-object definitions supply part and attribute nodes; airplane has five parts and two attributes. Chinese ideo-graphic descriptions supply glyph parts and spatial operators, with relations such as left of and encloses. (a)  InduSym: 
+
+NC Pneumatic Actuator with 
+
+Positioner 
+
+(b)  Digitize -PID:symbol_31 
+
+(c)  OV -COCO:airplane  (d)  ICDAR2013 ：啊
+
+Figure 6. Category examples (a)–(d) in Table 5 order. W1 W2 W3               
+
+> W4 W5 W6
+> W1 W2 W3
+> W4 W5 W6
+> (a) Source Page (b) Overlapping context cropping
+> (c) Collection of
+> cropped images
+> Sliding
+> window
+> cropping Inject
+> window by
+> window
+> 7017× 4963 px 1024× 1024 px
+> 256 px 1024 px
+> W1 W2 W3
+> W4 W5 W6
+> (a) Source Page (b) Overlapping context cropping
+> (c) Collection of
+> cropped images
+> Sliding
+> window
+> cropping Inject
+> window by
+> window
+> 7017× 4963 px 1024× 1024 px
+> 256 px 1024 px
+
+Figure 7. Overlapping-window cropping for InduSym. 
+
+Table 7. InduSym annotations and 5-shot training supervision. 
+
+Category group Classes Instances (train / val / test) Source (total) Positive supervision Base 204 71,657 / 7,934 / 8,261 87,852 71,657 Few-shot 45 552 / 142 / 168 862 225 Zero-shot 26 0 / 112 / 86 198 0
+
+Total 275 72,209 / 8,188 / 8,515 88,912 71,882 
+
+## F. Benchmark Statistics 
+
+Table 7 separates the available annotations from the positive supervision used for training. The dataset contains 88,912 instances, but only five support instances per few-shot cat-egory are used in the 5-shot setting, giving 225 few-shot positives. Zero-shot categories supply no positive training instances. Figure 7 illustrates overlapping-window cropping. 
+
+## G. Additional Experiments 
+
+G.1. Structural and Verification Ablation Settings 
+
+In Table 2, checkmarks denote retained modules, not guar-anteed nonempty retrieval or executed refinement rounds. 
+
+Empty input. No category-specific CSG nodes or edges are supplied. In Phase II, each category retains its text prompt and receives the same one-node placeholder graph with zero-valued attributes and no edges. The cached structure embed-6ding is set to zero. SGE and MSQ treat the placeholder as a valid node, text fusion and the adapter remain active, and refinement follows the usual gating rules. w/o relations retains correct nodes and attributes with-out edges; Wrong relations permutes edge endpoints. Edge changes affect SGE message passing, MSQ smoothing, and NRM redundancy masks, so these comparisons assess re-lation use across the system. Both Figure 4 variants retain two refinement rounds. 
+
+w/o NRM: structure-only correction. The candidate’s predicted class ID selects structural queries and a valid-node mask. The expert receives their masked mean ¯hck =
+
+|V + 
+
+> ck
+
+|−1 P
+
+> i∈V +
+> ck
+
+h+  
+
+> ck,i
+
+with zero visual input. Local visual extraction and the matching/selection/filtering steps are by-passed. Reliability is the predicted-class detector score. Cor-rection and downstream feedback remain active. 
+
+w/o LSF: global broadcast feedback. NRM and local scat-ter remain active. Each scale’s residual is spatially averaged over all HℓWℓ positions and broadcast globally; reliabil-ity/ambiguity maps become Sρ = 1 and Sm = 0. Subse-quent SCM gates, projections, and clipping remain active. This jointly changes candidate support, map conditioning, and residual magnitude; it does not isolate locality or re-move the learned gates. 
+
+G.2. Update Strategies 
+
+Table 8. Structure and detector updates. ✓: present/trainable.                            
+
+> Method Struct. branch Struct. update Det. update AP base AP few Hb,f
+> Baseline ––✓19.07 31.70 23.81 w/o Detector update ✓✓–22.38 15.06 18.00 w/o Structure update ✓–✓18.88 25.59 21.72
+> Struct2Det (ours) ✓✓✓36.60 37.72 37.15
+
+Table 8 compares updates, with freezing in both phases. Structure-only updates raise AP base but lower AP few relative to YOLO-World; detector-only updates lower both. Joint updates give the best balance. Individual modules are not isolated. 
+
+G.3. Support-Set Size 
+
+Table 9. Effect of support-set size on InduSym and Digitize-PID, using 1, 5, and 10 instances per few-shot category.                          
+
+> InduSym Digitize-PID Shots AP base AP few Hb,f AP base AP few Hb,f
+> 135.85 25.60 29.87 92.91 33.37 49.10 536.60 37.72 37.15 94.37 64.48 76.61 10 35.75 39.75 37.64 95.48 73.68 83.18
+
+Table 9 shows increasing AP few and Hb,f with support. Gains in AP few shrink from 12.12 to 2.03 points on InduSym and 31.11 to 9.20 on Digitize-PID across the two shot in-crements. At 10 shots, InduSym loses 0.85 points in AP base ,while Digitize-PID improves both groups. 
+
+G.4. Computational Cost 
+
+Measurement protocol. We measured computational cost on an NVIDIA A800 GPU using 640 ×640 detector inputs, a batch size of 1, and FP32 precision. For Struct2Det, we used a 275-class vocabulary. With the standard inference gate enabled, every evaluated image completed the maximum of two refinement rounds. SGE outputs and image-independent structural queries were cached and reused across images. 
+
+Table 10. Computational cost. Parameters, FLOPs, and per-image inference time at 640 × 640 resolution.                            
+
+> Method Params (M) FLOPs (G) Time (s) RegionCLIP 120.268 2462.319 0.197 CORA 190.296 35547.379 0.383 YOLO-World 76.188 1319.376 0.141 Grounding DINO 172.840 360.749 1.225 SSDPID 26.790 10.353 0.015 YOLOE 11.232 28.966 0.009 HD-OVD 146.269 224.415 0.055
+> Struct2Det (ours) 107.018 1809.646 0.234
+
+Relative to YOLO-World, Table 10 shows 40.5% more parameters, and 37.2% more FLOPs, and 66.0% longer in-ference. Graph-level SGE, fixed-count MSQ sampling, and bounded NRM matching constrain computation; the back-bone and dense SCM gates remain resolution-dependent. 
+
+G.5. Few-Shot Detection Analysis 
+
+We analyze few-shot detection on InduSym through local component matching, discrimination between visually simi-lar classes, and a qualitative comparison on an engineering drawing. 
+
+Local matching and feedback. Figure 8(a,b) shows how one feature sampled inside a flow-arrow candidate matches a graph node from each of two class hypotheses, flow arrow (0233) and connector (0260). With the candidate and clas-sification head fixed, full feedback widens the flow arrow’s lead from 14.33 to 15.01 percentage points (c). The flow arrow ranks first in both settings. 
+
+Discrimination between similar symbols. In Figure 9, YOLO-World ranks the visually similar transformer class 0212 first, whereas Struct2Det ranks the annotated class 0213 first. Across 168 few-shot instances on 68 test pages, Struct2Det assigns the correct top label to 108 instances and YOLO-World to 91. 
+
+Detection on an engineering drawing. Figure 10 com-pares detectors on a double-diaphragm pump ( symbol 0214 ). Struct2Det correctly detects the pump with an IoU of 0.92. FT-FSOD is the only baseline shown that detects it with the correct class. 7q
+
+0233 Flow arrow 0260 Connector 
+
+> Class score gap (0233-0260)
+
+(a) One sampled feature (b) Two retained matches (c) Effect of full feedback 
+
+Zero feedback 
+
+Full feedback   
+
+> 14.33
+> 15.01
+> 14.0 14.5 15.0
+
+0233 ranks first in both runs Figure 8. Local matching and structural feedback for a few-shot flow arrow. (a) GT (b) YOLO-World (c) Struct2Det (ours)  
+
+> Annotated class 0213
+> Two-winding power transformer 1 Rank 1 Rank 2
+> 0.745
+> 0.584
+> 0212
+> 0213 Rank 1 Rank 2
+> 0.902
+> 0.606
+> 0213
+> 0212
+
+Correct top label | Few-shot AP 
+
+YOLO-World 
+
+91/168 | 31.70% 
+
+Struct2Det (ours) 
+
+108/168 | 37.72% 
+
+Figure 9. Discrimination between visually similar few-shot symbols. GT RegionCLIP CORA     
+
+> Labels: class ID | confidence (stacked: ID above score). Correct class Wrong class Missed target GT = ground-truth class
+
+GroundingDINO HD-OVD FT-FSOD Struct2Det (ours) SSDPID YOLOE YOLO-World 
+
+Missed Missed Missed Missed Missed   
+
+> 0173 | 0.09 0214 | 0.30 0214 | 0.46 0212 | 0.07
+
+Figure 10. Qualitative example of few-shot detection Analysis. The insets highlight a double-diaphragm pump ( symbol 0214 ), a category with five labeled support instances, on a drawing from the InduSym. Struct2Det correctly classifies and localizes the pump with a detection score of 0.46 and an IoU of 0.92. FT-FSOD also detects the target (score 0.30), while several baselines miss it or predict a different class in the highlighted region. 
+
+G.6. More Qualitative Results 
+
+Figures 11, 12, 13, and 14 present qualitative comparisons on InduSym, Digitize-PID, OV-COCO, and ICDAR, respectively. 8GT 
+
+0216 0.08 0216 0.08 
+
+RegionCLIP 
+
+Missed 
+
+Missed Missed 
+
+> Missed
+
+CORA 
+
+GT 0106 0078 0042 0088 0131 
+
+Labels: class ID | confidence (stacked: ID above score). Correct class Wrong class Missed target GT = ground-truth class 
+
+Missed 
+
+> Missed
+
+0227 | 0.62 
+
+GroundingDINO 
+
+0106 | 0.28 
+
+0088 | 0.13 
+
+0078 | 0.27 
+
+0042 0.83 0042 0.82 0088 0.13 
+
+0131 | 0.12 
+
+HD-OVD 
+
+Missed 
+
+Missed Missed 
+
+0207 0.14 0078 0.14 Missed 
+
+0131 | 0.15 
+
+FT-FSOD 
+
+0106 | 0.47 
+
+0088 | 0.90 
+
+0078 | 0.52 
+
+0042 0.85 0042 0.89 0088 0.84 
+
+0131 | 0.57 
+
+Struct2Det (ours) 
+
+0106 | 0.64 
+
+0041 0.82 0041 0.81 Missed 
+
+SSDPID 
+
+Missed 
+
+0042 0.24 0042 0.47 Missed 
+
+YOLOE 
+
+0231 | 0.11 
+
+Missed Missed 
+
+0042 0.06 0042 0.08 Missed 
+
+Missed 
+
+YOLO-World 
+
+Missed Missed 
+
+Missed Missed 
+
+> Missed
+
+Missed 
+
+> Missed Missed
+
+0202 | 0.53 
+
+0088 | 0.71 0141 | 0.05 0186 | 0.08 0226 | 0.73 0088 | 0.16 0088 | 0.17 
+
+Missed Figure 11. Full qualitative comparison on InduSym. This figure provides the complete version of Fig. 3, covering all compared methods. Red and green frames mark enlarged regions for comparing missed detections, extra detections, and category confusion. Struct2Det detects all seven highlighted targets, achieving the highest average confidence. RegionCLIP CORA YOLO-World 
+
+SSD-PID YOLOE HD-OVD FT-FSOD Struct2Det (ours) 
+
+GT GroundingDINO    
+
+> GT 16 32 17 08
+> Labels: class ID | confidence (stacked: ID above score). Correct class Wrong class Missed target
+> 15 | 0.13 Missed 15 | 0.13 Missed 06 | 0.44 09 | 0.51 19 | 0.39 Missed 16 | 0.92 01 | 0.31 17 | 0.91 32 | 0.92 16 | 0.60 08 | 0.91 Missed 32 | 0.97 10 | 0.30 08 | 0.89 17 | 0.83 32 | 0.96 Missed Missed Missed 07 | 0.46 16 | 0.11 09 | 0.08 Missed 32 | 0.13 15 | 0.08 01 | 0.06 Missed 32 | 0.15 16 | 0.94 08 | 0.95 17 | 0.93 32 | 0.95
+> GT = ground-truth class
+
+Figure 12. Qualitative comparison on Digitize-PID. The red and green boxes indicate the source regions of the enlarged crops. Colored labels mark the four ground-truth symbols (IDs 16, 08, 17, and 32), while check marks, crosses, and dashes denote correct classifications, misclassifications, and missed detections, respectively. Struct2Det correctly identifies all four symbols, demonstrating its robustness to dense piping and visually similar categories. 
+
+9GT RegionCLIP CORA YOLO-World GroundingDINO YOLOE HD-OVD 
+
+GT RegionCLIP CORA YOLO-World GroundingDINO YOLOE HD-OVD Struct2Det (ours) 
+
+Struct2Det (ours) Figure 13. Qualitative comparison on OV-COCO. The two rows show COCO val2017 images 202339 and 491130 under the 48-base/17-novel split. RegionCLIP, CORA, and HD-OVD use released checkpoints. The HD-OVD panel uses AdaMixer. In the top row, Struct2Det detects both buses and the central pedestrian. In the bottom row, YOLO-World detects the snowboard (0.51) but misses the person in the background; Struct2Det detects both people and the snowboard. GT Struct2Det (ours )SLD ACPM GT SLD ACPM GT SLD ACPM Struct2Det (ours ) 
+
+> Struct2Det
+
+(ours )  
+
+> GT Struct2Det
+
+(ours )SLD ACPM GT SLD ACPM GT SLD ACPM Struct2Det (ours ) 
+
+> Struct2Det
+
+(ours )
+
+Figure 14. Structural CAMs and recognition results on ICDAR2013. Heatmaps show independently normalized averages of ground-truth-conditioned structural-unit CAMs. Struct2Det CAMs are extracted from the graph branch before support fusion. Values indicate the percentage of CAM mass within the white boxes, in the order SLD, ACPM, and Struct2Det. Left: The highlighted components correspond to 威, 旬, and 渍. SLD and ACPM misclassify all three, whereas Struct2Det recognizes them correctly. Their in-box CAM percentages are (17.1, 42.6, 59.8), (21.2, 17.2, 60.9), and (35.0, 57.5, 43.8), respectively. Right: All methods correctly recognize 厦, 物, and 照. Their in-box CAM percentages are (28.9, 26.9, 45.2), (41.1, 20.4, 46.4), and (48.2, 38.4, 51.2), respectively. 
+
+10

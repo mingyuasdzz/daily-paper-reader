@@ -1,0 +1,190 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 467,
+      "height": 346
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-002.webp",
+      "caption": "",
+      "page": 2,
+      "index": 2,
+      "width": 683,
+      "height": 419
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-003.webp",
+      "caption": "",
+      "page": 2,
+      "index": 3,
+      "width": 683,
+      "height": 409
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-004.webp",
+      "caption": "",
+      "page": 3,
+      "index": 4,
+      "width": 663,
+      "height": 445
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-005.webp",
+      "caption": "",
+      "page": 3,
+      "index": 5,
+      "width": 681,
+      "height": 448
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-006.webp",
+      "caption": "",
+      "page": 3,
+      "index": 6,
+      "width": 676,
+      "height": 446
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-007.webp",
+      "caption": "",
+      "page": 3,
+      "index": 7,
+      "width": 396,
+      "height": 360
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-008.webp",
+      "caption": "",
+      "page": 4,
+      "index": 8,
+      "width": 1345,
+      "height": 1117
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-009.webp",
+      "caption": "",
+      "page": 4,
+      "index": 9,
+      "width": 1348,
+      "height": 1111
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-010.webp",
+      "caption": "",
+      "page": 5,
+      "index": 10,
+      "width": 930,
+      "height": 367
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-011.webp",
+      "caption": "",
+      "page": 5,
+      "index": 11,
+      "width": 652,
+      "height": 647
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-012.webp",
+      "caption": "",
+      "page": 5,
+      "index": 12,
+      "width": 660,
+      "height": 650
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-013.webp",
+      "caption": "",
+      "page": 5,
+      "index": 13,
+      "width": 935,
+      "height": 365
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-014.webp",
+      "caption": "",
+      "page": 8,
+      "index": 14,
+      "width": 577,
+      "height": 453
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-015.webp",
+      "caption": "",
+      "page": 8,
+      "index": 15,
+      "width": 684,
+      "height": 469
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-016.webp",
+      "caption": "",
+      "page": 8,
+      "index": 16,
+      "width": 679,
+      "height": 485
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-017.webp",
+      "caption": "",
+      "page": 8,
+      "index": 17,
+      "width": 962,
+      "height": 703
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-018.webp",
+      "caption": "",
+      "page": 8,
+      "index": 18,
+      "width": 935,
+      "height": 694
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-019.webp",
+      "caption": "",
+      "page": 8,
+      "index": 19,
+      "width": 587,
+      "height": 454
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-020.webp",
+      "caption": "",
+      "page": 8,
+      "index": 20,
+      "width": 768,
+      "height": 381
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-021.webp",
+      "caption": "",
+      "page": 8,
+      "index": 21,
+      "width": 768,
+      "height": 381
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-022.webp",
+      "caption": "",
+      "page": 8,
+      "index": 22,
+      "width": 768,
+      "height": 381
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper/fig-023.webp",
+      "caption": "",
+      "page": 8,
+      "index": 23,
+      "width": 768,
+      "height": 381
+    }
+  ]
+}

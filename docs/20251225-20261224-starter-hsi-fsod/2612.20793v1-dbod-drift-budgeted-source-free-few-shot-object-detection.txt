@@ -1,0 +1,1230 @@
+Title: DBOD: Drift-Budgeted Source-Free Few-Shot Object Detection
+
+URL Source: https://arxiv.org/pdf/2612.20793v1
+
+Published Time: Wed, 16 Dec 2026 18:25:49 GMT
+
+Number of Pages: 37
+
+Markdown Content:
+# DBOD: Drift-Budgeted Source-Free Few-Shot Object Detection 
+
+# Technical report Duc Thanh Nguyen School of Information Technology, Deakin University 
+
+Abstract 
+
+This paper studies source-free few-shot object detection : extending a pre-trained object detector to new object classes from a handful of examples, while its pre-training data can no longer be accessed. Fine-tuning on the few new examples can erode what the detector has learnt about the old classes, and this loss cannot be measured directly from the new data. We establish a theoretical framework that makes the trade-off between forgetting the old classes and learning the new ones explicit and controllable. We show that, with sigmoid classifiers, the increase in the old-class risk is bounded by the drift of the old-class outputs on the new images, which can be measured without the old data, plus a source– target discrepancy term. We then propose DBOD , which learns the new classes under a user-chosen budget on this drift. DBOD starts from the released detector as it is, with no change to its pre-training. It uses a contrastive guidance loss, built on a frozen self-supervised encoder, to shape the features of the new classes. Experiments with two widely used detectors, YOLO11 and Deformable DETR, on PASCAL VOC and COCO show that, compared at equal base-class average precision, DBOD matches or improves on Learning without Forgetting (LwF), a standard baseline, and is competitive with Incremental-DETR, a method designed for DETR. The code and pre-trained models can be found at: 
+
+https://github.com/dtnguyen0304/DBOD .
+
+# 1 Introduction 
+
+Context and aims. Extending a pre-trained object detector to detect new object classes from a few annotated examples is a common practice in computer vision applications. However, in critical settings, the pre-training data cannot be accessed because of privacy concerns, may be licensed for one-time use, or may simply be too large to keep next to every deployed model. What remains is the trained detector itself. We call this problem source-free few-shot object detection . It is also known as the incremental few-shot detection setting of [1, 2], under the strict condition that the base-training procedure cannot be changed either. Our problem differs from the source-free few-shot domain adaptation in [3], which keeps the same classes but changes the domain. Our setting has two difficulties that pull against each other. With a few examples, the features of a new class are under-determined. Every update of the parameters shared with the base classes can change the base predictions, while the data that would reveal the damage are gone. This is the familiar stability– plasticity trade-off of continual learning [4, 5]. Without the source data, however, it cannot even be measured. Existing methods choose a point on it implicitly. Freezing the shared feature extractor preserves the base classes and limits how well the new ones are learnt [6, 7]; fine-tuning it learns them better and forgets; distillation and regularisation terms sit in between with a weight whose effect on forgetting is only known after training [4, 8, 2]. There is no account of how much a detector can forget when the source data are unavailable, of how to keep that amount under control, or of how it shows up in average precision. Our aim is to provide that account and to build a detector adaptation method on it. 
+
+Research questions. We address three questions. 
+
+RQ1 How much can a detector forget about its base classes when it is fine-tuned on a few examples of new classes, and can this be bounded using only the source model and the target data? 
+
+1arXiv:2612.20793v1 [cs.CV] 13 Dec 2026 RQ2 How can this forgetting be controlled with a guarantee, and how does such control relate to the preser-vation penalties used by existing methods? 
+
+RQ3 How does the drift of the base outputs translate into the drop of base-class average precision that is observed? 
+
+For RQ1, we show that with sigmoid classifiers the base classes change only through the parameters shared with the new classes (Lemma 1), and that the increase in base-class risk is bounded by the drift of the base outputs on the target images plus a source–target discrepancy (Theorem 1). For RQ2, we learn the novel classes under a drift budget set by the user, and every model that meets the budget inherits the bound (Theorem 2). With a fixed-weight penalty, the drift is known only after training and some trade-offs are unreachable (Proposition 2). For RQ3, we split the loss of base AP into a drift part and a part caused by novel predictions, and bound the drift part by the source model’s score margins (Proposition 1), which explains why equal drift can cost different amounts of AP. 
+
+Novelty and contributions. 
+
+(i) A theory of forgetting without source data. We bound source forgetting by a drift measurable on the target data, characterise preservation penalties as a subset of the drift-constrained trade-off curve, and relate drift to the base-AP drop through a drift/interference decomposition and the source model’s margin profile. (ii) DBOD, a drift-budgeted framework for source-free few-shot detection. DBOD minimises the novel detection loss subject to a user-chosen budget on the drift of the base outputs, weighted towards base objects. It solves the problem by an outer search on the multiplier in which every iterate is a full training run at a fixed multiplier, so each returned model is a Lagrangian minimiser to which the guarantee applies directly. DBOD shapes the novel features with exemplar guidance from a frozen self-supervised encoder [9] through a contrastive loss, which bounds how often background outranks the object (appendix). DBOD can be applied to any released checkpoint of the detector. Existing methods, e.g., ONCE [1], iMTFA [10] and Incremental-DETR [2], need an extra training step on the base data before adaptation. (iii) A comprehensive evaluation across detectors, datasets, and few-shot settings. We run extensive evaluations of our method and relevant baselines, including Learning without Forgetting (LwF) and Incremental-DETR baselines. We report full trade-off curves of base against novel AP, together with the achieved drift of every run, on the three PASCAL VOC [11] splits and COCO [12] 60/20. The evaluation covers two widely used detectors, the convolutional one-stage YOLO11 [13] and the transformer-based Deformable DETR [14]. 
+
+# 2 Related Work 
+
+Few-shot object detection. Few-shot detectors learn novel classes from a few boxes per class after training on abundant base data. Meta-learning methods condition the detector on support examples by re-weighting features or heads [15, 16, 17]. Fine-tuning methods show that a well-trained base detector with only its last layers adapted is a strong baseline [6], and later work improves the novel features through multi-scale positives [18], contrastive proposal encoding [19] and decoupled gradients [20]. Open-vocabulary and foundation-model detectors use pre-trained vision–language or self-supervised features to detect new classes from text or a few image examples [21, 22, 23]. However, these methods apply fine-tuning on both base and novel class data. They therefore assume that the base data remain available. Generalised few-shot detection asks that the base accuracy also be kept, and does so with base exemplars and constrained or retentive fine-tuning [24, 25, 26]. None of these methods bounds how much the base classes can lose, and the amount of forgetting is a by-product of their hyperparameters rather than something the user sets. 2Source-free and incremental few-shot object detection. Incremental few-shot detection adds novel classes without revisiting the base data. ONCE [1] and Sylph [27] generate class-specific weights from support examples with a meta-trained hypernetwork. iMTFA [10] and iTFA [7] freeze the base detector and adapt only the classifier. Incremental-DETR [2] distills the base model while fine-tuning on the novel classes. NIFF [28] replaces base images with features forged from statistics stored during base training. Except for frozen fine-tuning, these methods change base training (meta-training, a self-supervised base stage or stored statistics), so they cannot be applied to a detector that is simply handed over. They also control forgetting only indirectly, through architecture or the weight of a preservation penalty, without a statement of how much the base classes may lose. The term source-free comes from domain adaptation, where a source model is adapted without its training data, for classification [29] and detection [30]. With a few labelled target images it gives source-free few-shot domain adaptation [3], but there the label space is fixed and only the domain changes. Data-free distillation reconstructs pseudo-source data from the model [31], at a cost that grows with the detector and without guarantees on what is preserved. Our setting combines the strictest constraints of these lines: new classes with few examples, a fixed source model (from a released checkpoint), and no source data. 
+
+Forgetting control and constrained learning. Continual learning limits forgetting by keeping the outputs of the new model close to those of the old one on the new data (output distillation, as in LwF [4, 8]), by parameter regularisation [5], or by constraints on the base loss computed on stored exemplars [32]. Each of these either needs old data or turns preservation into a weighted penalty. Constrained learning instead states requirements as constraints and solves them by primal–dual methods with generalisation and near-optimality guarantees [33, 34]. The link between penalties and constraints goes back to Everett’s generalised Lagrange multipliers [35]. Our forgetting bound is in the spirit of domain adaptation bounds [36], but it relates the same model’s behaviour on source and target through its output drift rather than bounding a target error from a source error. To our knowledge, DBOD is the first to bound forgetting in few-shot detection by a quantity measured without the source data, and to allow the level of forgetting to be set directly as a constraint. 
+
+# 3 Theoretical foundation 
+
+# 3.1 Problem formulation 
+
+Detector. A detector f with parameters θ maps an image x to A per-location outputs (anchors for YOLO, queries for DETR; we write “anchors” for both). Let CB and CN be the numbers of base and novel classes, respectively. We denote fθ (x) = (︁ sB (x), b (x), s N (x))︁ with base-class logits sB ∈ RA×CB , box outputs 
+
+b shared by all classes, and novel-class logits sN ∈ RA×CN . The backbone ψ is frozen, and the trained parameters split as θ = ( ϕ, W B , W N ): a shared trunk ϕ that maps the backbone features ψ(x) to the features 
+
+hϕ(x), and the base and novel rows of the last classification layer, sB,c = ⟨WB,c , h ϕ⟩ and sN,k = ⟨WN,k , h ϕ⟩,each followed by its own sigmoid. We write fθ;B = ( sB , b ) for the base outputs .
+
+Data. The source model θS was trained on base-labelled images from a source distribution S, which is not available. Adaptation sees only the target set T : K annotated boxes per novel class and the images that contain them. Base objects in these images, if any, are not labelled. 
+
+Objective. Let LT 
+
+> N
+
+be the detection loss of the novel classes on T , Lcon the exemplar-guidance loss that pulls the features of novel objects towards their exemplars (Sec. 4), and 
+
+UP (θ) = Ex∼P∑︂ 
+
+> a
+
+ωa(x) da(︁ fθ;B (x) − fθS ;B (x))︁ , (1) the drift of the base outputs on a distribution P . Here, for a difference ∆ of base outputs, da(∆) =  
+
+> 1
+> CB
+
+∥∆cls  
+
+> a
+
+∥1 + 1 
+
+> D
+
+∥∆box  
+
+> a
+
+∥1 sums the mean absolute changes of the CB base-class logits and the D box-regression outputs of anchor a (D = 64 for YOLO, 4 for DETR). The anchor weights ωa sum to one over the anchors; 
+
+ωa(x) = πa(x)/∑︁ a′ πa′ (x) with πa(x) = max c σ(︁ sS
+
+> B,a,c
+
+(x))︁ , where sS 
+
+> B
+
+are the base logits of the source model 3fθS and σ is the logistic sigmoid; πa(x) therefore represents the source model’s confidence that anchor a
+
+contains an object of some base class c. The weights depend only on the source model and the image, not on θ.We learn the novel classes under a drift budget ϵ:
+
+P ⋆(ϵ) = min  
+
+> θ
+
+F (θ) s.t. UT (θ) ≤ ϵ, F (θ) := LT 
+
+> N
+
+(θ) + α Lcon (θ),
+
+(2) where α weights the guidance loss. ϵ = 0 freezes everything the base classes use; larger budgets allow for more change in exchange for better novel classes. Our goal is not one solution of (2) but the whole family 
+
+ϵ ↦ → θ⋆(ϵ), the trade-off curve , from which a user picks the point that matches the forgetting they can accept (Sec. 3.2). 
+
+# 3.2 Key findings 
+
+We state the results that motivate the design; proofs are in the appendix. 
+
+Lemma 1 (Where forgetting can come from) . Consider minimising F (θ) on the K-shot set T , whose boxes are only of novel classes. With a per-class sigmoid classifier, if LT 
+
+> N
+
+(θ) and Lcon (θ) depend on θ only through 
+
+sN , b and hϕ, then ∇WB F = 0 : the base rows receive no gradient from the novel data, and the base outputs can change only through the shared trunk ϕ and the drift term itself. Rationale. Forgetting is confined to one place, the shared trunk; freezing it (the ϵ = 0 end of (2)) provably preserves the base outputs. Everything between “freeze” and “fine-tune freely” is a question of how much the trunk may move, which is what ϵ controls. 
+
+Assumption 1 (Lipschitz loss) . Let ℓ be a per-image detection loss on the base outputs and y the base-class labels of an image x. Then ∀(x, y ), ℓ(·, y ) is L-Lipschitz in the weighted norm ∑︁ a ωa(x) da(·): |ℓ(z, y ) −
+
+ℓ(z′, y )| ≤ L∑︁ a ωa(x) da(z − z′) for all base outputs z, z ′ of x.
+
+Theorem 1 (Forgetting is bounded by measurable drift) . Let RS (θ) = E(x,y )∼S ℓ(fθ;B (x), y ) be the base-class risk on the source distribution. Under Assumption 1, ∀θ,
+
+RS (θ) − RS (θS ) ≤ L U S (θ) ≤ L(︁ UT (θ) + DG (S, T ))︁ , (3) 
+
+where the left-hand side is the forgetting (the increase of the base-class risk), US (θ) the drift on source images, which cannot be measured, UT (θ) the measurable drift on the target images, and DG (S, T ) = sup g∈G |ES g −
+
+ET g| the source–target discrepancy seen through the drift functions G = {x ↦ →∑︁ a ωa(x) da(fθ;B (x) −
+
+fθS ;B (x)) }. A finite-sample version is in the appendix. Rationale. The base-class loss cannot be measured without the source data, but the drift on the new images can, and it bounds that loss up to DG , which is small when the target images exercise the base outputs as the source images do. Hence we measure drift on the K-shot images, which contain unlabelled base objects, and weight it by ω: with uniform weights, a large change on the few base-object anchors is averaged away by the background, DG grows and the bound loosens. The cost is a larger constant: a loss that is L0-Lipschitz in the unweighted norm, such as the binary cross-entropy, satisfies Assumption 1 with L equal to L0 times the largest ratio of mean to minimum anchor weight (appendix). DG is the price of using nothing from the source beyond θS : releasing source backbone features would remove it (appendix), and we measure the realised gap US − UT on held-out source images (Sec. 6). Theorem 1 bounds a surrogate risk, but detection is evaluated by average precision, a ranking metric. Under joint decoding every box takes its arg-max class over the base and novel rows, so the loss of base AP splits into 
+
+bAP( θS ) − bAP( θ) = [︁ bAP( θS ) − bAP B (θ)]︁ 
+
++[︁ bAP B (θ) − bAP( θ)]︁ : (4) a drift part, measured by scoring every box with the base rows only ( bAP B ), and an interference part, caused by novel scores that outrank base scores. With independent sigmoids and class-wise suppression, 
+
+bAP B depends on the base outputs alone, so the drift part vanishes at ϵ = 0 whatever the novel rows do. The drift part is governed by the source model’s score margins: 4Proposition 1 (Ranking stability under logit drift) . For a base class c, fix its candidate detections with source logits zi and labels (true positives P, false positives N ), let adaptation change the logits to zi + ηi,and let mc(γ) = |{ (p, n ) ∈ P × N : zp − zn ≤ γ}| /(|P||N | ) be the source margin profile. Let AUC( θ) be the area under the ROC curve of class c, i.e., the fraction of pairs (p, n ) ∈ P × N that θ ranks correctly. Then 
+
+∀t > 0, AUC( θS ) − AUC( θ) ≤ mc(2 t) − mc(0) + (¯ ηP + ¯ ηN )/t , where ¯ηP , ¯ηN are the mean |ηi| over the true and false positives. Rationale. The same drift costs little where the source model separates objects from false positives by wide margins and much where the margins are thin, so a drift budget translates into base AP through a property of the source model that can be measured once. It also explains why the same drift costs different methods different amounts of AP: what matters is the drift on the few close pairs, not the average. We use (4) and the margin profile to interpret ϵ in the appendix. 
+
+Theorem 2 (What the constrained solution guarantees) . Let Λ( θ, μ ) = F (θ) + μ (UT (θ) − ϵ) and ˆθ a
+
+δ-minimiser of Λ( ·, μ ) for some μ ≥ 0, with slack ξ = ϵ − UT (ˆθ). Without any convexity: (a) F (ˆθ) ≤
+
+P ⋆(ϵ) + δ + μξ ; (b) if ˆθ violates the budget, the violation is at most (P ⋆(ϵ) − inf F + δ)/μ ; (c) if ˆθ is feasible, 
+
+RS (ˆθ) − RS (θS ) ≤ L(ϵ + DG (S, T )) .Rationale. Part (c) is the practitioner’s guarantee: forgetting is controlled by the chosen budget. Part (a) gives its cost: a solution ending with a large multiplier and unused budget is suboptimal by up to μξ . Both concern one fixed μ; online dual ascent changes μ during training and returns a model that minimises no single Lagrangian. We therefore search over μ outside training and return the feasible run with the least slack (Sec. 4). 
+
+Proposition 2 (Budget versus penalty) . Let θλ minimise the penalised objective F + λU T and ϵλ = UT (θλ).(a) θλ solves (2) at ϵ = ϵλ [35]. (b) λ ↦ → ϵλ is non-increasing and λ ↦ → F (θλ) non-decreasing. (c) A solution of (2) is a penalised minimiser for some λ only if (ϵ, P ⋆(ϵ)) lies on the lower convex hull of the trade-off curve. Rationale. By (a), each penalised solution carries the guarantee of Theorem 2(c) at its own drift ϵλ, known only after training. Any method that adds a fixed-weight preservation term, such as LwF, sits somewhere on the trade-off curve, at a drift it does not choose, so comparing two methods at one setting each compares two amounts of forgetting. We therefore compare methods on the plane of base-class AP against novel-class AP and report the achieved drift ˆUT of every run. The budget form reaches every point of the curve, including non-convex parts that no penalty weight reaches, and is set in units of drift, which enter the guarantee directly; a penalty weight has no units. These statements concern exact minimisers; for trained networks they hold up to optimisation error, which we measure. 
+
+# 4 DBOD 
+
+Figure 1 shows the pipeline. Starting from the source detector, we add one classification row per novel class and train on the K-shot images with three terms: the novel detection loss, an exemplar-guidance loss that shapes the novel features, and a drift budget that protects the base classes. Only the source model and the 
+
+K-shot data are used. 
+
+Novel classes in the head. The last classification layer gains CN rows, initialised to zero weights with the usual prior bias so that they predict almost nothing at first. The backbone ψ and batch-normalisation statistics stay frozen; the shared trunk and the novel rows are trained. The novel detection loss is the detector’s own loss (task-aligned assignment for YOLO, Hungarian matching for DETR) computed on the novel rows only, which leaves the base rows untouched (Lemma 1). 
+
+Exemplar guidance. With K examples, the novel features are under-determined. To address this issue, we use a contrastive (InfoNCE [37]) loss to guide the model towards object-specific features provided by a generic image encoder. We use a frozen masked autoencoder (MAE) ViT-B/16, trained without labels, as a source of object descriptions that are independent of the detector. Each annotated novel object is cropped, 5K-shot set T 
+
+> images + novel boxes
+> object crop
+> k-th sample, class c
+
+MAE ViT Guidance g Lcon 
+
+> contrastive (InfoNCE)
+
+Backbone ψ Shared trunk ϕ
+
+Novel rows WN
+
+Base rows WB
+
+Adapted detector fθ
+
+LT    
+
+> N
+> novel detection loss
+> Backbone ψTrunk ϕS
+
+Base rows W S
+
+> B
+
+Source detector fθS (frozen copy) Drift UT (θ) ≤ ϵ    
+
+> base-output change, budget ϵ
+> exemplar vectors
+> uc,k
+> object features hϕ
+> frozen trained training signal
+
+Figure 1: Pipeline of DBOD. The adapted detector fθ , with parameters θ = ( ϕ, W B , W N ), starts as a copy of the source detector fθS with added novel rows. ψ: the frozen backbone, shared by both; ϕ: the shared trunk (neck or transformer); WB , WN : the base and novel classification rows; hϕ: trunk features at the anchors of an object; uc,k : the guided vector of the k-th exemplar of novel class c, computed from its crop by the frozen MAE encoder and the guidance module g. The novel rows learn from LT 
+
+> N
+
+; the shared trunk is shaped by Lcon and limited by the drift UT of the base outputs against the source detector, which must stay within the budget ϵ. The base rows receive no gradient from LT 
+
+> N
+
+or Lcon (Lemma 1); the guidance module 
+
+g and the detector are updated in alternation. rescaled with its aspect ratio kept so that its longer side is 224 pixels, and centred on a neutral 224 × 224 
+
+canvas; only the patches covered by the crop are encoded, so the description contains the object region and nothing else. A small token-guidance transformer g (a linear projection of the 768-d patch tokens, a learnt summary token and two pre-norm transformer layers) maps the patch tokens of object k of class c to a guided vector uc,k in the detector’s feature space. Each object is its own positive set: its positives are the detector features at the anchors assigned to that object; its negatives Qc are the highest-scoring unassigned anchors and the positives of the other novel classes: 
+
+Lcon = 1
+
+|C| ∑︂ c
+
+1
+
+|Oc|∑︂ k∈Oc
+
+1
+
+|Pc,k |∑︂ p∈Pc,k 
+
+ℓc,k (p),ℓc,k (p) = − log eζc,k (p)
+
+eζc,k (p) +∑︁ n∈Q c eζc,k (n) ,
+
+(5) with ζc,k (z) = cos( uc,k , z )/τ and temperature τ . Because the K-shot images contain unlabelled base objects, which would otherwise dominate the highest-scoring negatives and be pushed away from the novel exemplars, anchors that the source detector scores as a base object (confidence ≥ 0.25 ) are excluded from Qc. The guidance module g and the detector are updated in alternation to lower the same loss: g is fitted to the current object features, then the loss pulls the detector’s features towards the exemplars. This minimises 
+
+Λ over θ and g; UT does not involve g, so Theorems 1–2 still hold. An alignment loss without negatives, 
+
+1 − cos( uc,k , ·), is clearly worse (appendix). 
+
+Drift budget. During training, a frozen copy of the source detector processes every batch alongside the adapted detector, and the drift (1) compares their base outputs anchor by anchor (DETR: query by query). We solve (2) by an outer search over the multiplier μ. Each training run minimises the Lagrangian Λ( θ, μ ) at a fixed μ, so every returned model is a Lagrangian minimiser to which Theorem 2 applies directly. Since the drift decreases with μ (Proposition 2(b)), a search of four runs finds the smallest μ that meets the budget: the model that uses the most of the budget and, by Theorem 2(a), has the smallest sub-optimality bound 
+
+μξ (details and pseudo-code in the appendix). 6Choosing the budget. The budget is the user’s choice of how much base forgetting to accept (Proposi-tion 2). We report several budgets per benchmark, from tight to loose, and compare every method at equal base AP against the full curve of each baseline (Sec. 5). 
+
+Two detectors. For YOLO11, anchors are the dense prediction locations, the object feature is the input of the final classification convolution (128-d), and positives are the anchors chosen by the task-aligned assigner. For Deformable DETR, anchors are the 300 decoder queries, the object feature is the 256-d decoder output, and positives are the queries matched to the objects by the Hungarian matcher computed on the novel rows. Both use sigmoid classifiers, so Lemma 1 applies to both. 
+
+# 5 Experiments 
+
+Benchmarks. We followed the few-shot detection protocol of TFA [6] in its incremental, source-free form. 
+
+PASCAL VOC [11]: three splits of the 20 classes into 15 base and 5 novel classes. The source detector of each split was trained on VOC07+12 trainval with the novel boxes removed and images left without any base box dropped. Adaptation used K ∈ { 1, 2, 3, 5, 10 } annotated objects per novel class from the standard K-shot lists. Evaluation was on VOC2007 test (4,952 images) with all 20 classes. For VOC, we report AP at IoU 0.5, averaged over the base classes (bAP), the novel classes (nAP) and all classes (mAP). Every run was repeated with three training seeds, and we report the mean (standard deviations in the appendix). COCO 60/20 [12]: the 20 classes shared with VOC are novel and the other 60 are base. The source detector was trained on COCO train2017 with the novel boxes removed; adaptation used the K-shot lists with K ∈ { 1, 5, 10 , 30 }, and evaluation was on val2017 with all 80 classes. For COCO, we report AP (IoU 0.50:0.95) over the base (bAP) and novel (nAP) classes. Deformable DETR, whose COCO runs cost about six times those of YOLO11, was evaluated on VOC split 1 and COCO with K ∈ { 1, 5, 10 }.
+
+Source detector training. YOLO11s (backbone initialised on ImageNet-1k) was trained with binary cross-entropy classification on the base data of each split for 100 epochs. Deformable DETR (ResNet-50 initialised on ImageNet-1k) was trained with the sigmoid focal loss on the base data of split 1 for 50 epochs with AdamW (lr 2 × 10 −4, backbone 2 × 10 −5, decay at 80% of training) and a total batch of 32. On COCO, YOLO11s was trained for 100 epochs at batch 32 from the same ImageNet backbone, and Deformable DETR for 50 epochs at a total batch of 16 with the VOC recipe otherwise. No COCO-trained weights were used anywhere, since COCO contains every VOC novel class. 
+
+Adaptation. Our method and the baselines shared the same source model, K-shot data and schedule. We used AdamW (learning rate 4 × 10 −4, weight decay 5 × 10 −4, β = (0 .937 , 0.999) ) with batch 16 for 750 iterations for every K, linear warm-up and decay and gradient clipping at 10, with mosaic (switched off for the last 250 iterations), scaling 0.5–1.5, translation ±0.1 and colour jitter. For our method, α = 0 .5 and 
+
+τ = 0 .1 were set once, before any benchmark experiment, and kept for every benchmark, detector, split and 
+
+K. The guidance module (two layers, four heads) was fitted with AdamW (lr 10 −3) for 500 steps before training and 100 steps every 25 iterations afterwards; the MAE encoder was pre-trained on ImageNet-1k [9]. 
+
+Deformable DETR followed its own base recipe: AdamW with learning rate 10 −4 and weight decay 10 −4,batch 8, gradient clipping at 0.1, 100 warm-up iterations and linear decay, 750 iterations on VOC; the COCO schedule and the trained parameters are given in the appendix. 
+
+Baselines. 
+
+• Fine-tune all : all parameters except the backbone were fine-tuned on the novel loss. • Frozen (the incremental form of TFA [6], iTFA [7]): only the final classification layer was trained, and its base rows were reset after every step, so the base outputs were exactly preserved ( ϵ = 0 ). • LwF [4]: the Kullback–Leibler divergence (KL) between the source and adapted models’ sigmoid class outputs, summed over the base classes and averaged over anchors, as a fixed penalty of weight 
+
+λ ∈ { 1, 10 , 100 , 1000 } on VOC, {10 , 100 , 1000 , 10000 } on COCO and {10 , 100 , 1000 } for DETR. 7• iDETR-KD : the incremental-stage distillation of Incremental-DETR [2], run source-free, with its masked feature distillation, class distillation on the source’s pseudo-labels and its trainable parts. Its base stage was not used, as it requires the source data. A common scale s on its two distillation weights was swept (Table 4). • Budget without guidance : ours without the guidance loss, isolating the contribution of the exemplars. The fixed-weight form of our objective, λU in place of the budget (a penalty of the same kind as that of LwF, and by Proposition 2 the same curve), is reported in the ablation, not as a baseline. No method’s hyperparameters were tuned on the test sets: every baseline is reported over its whole sweep, and ours at the budgets fixed above. Published methods that change base training (NIFF [28], iMTFA [10], ONCE [1], Sylph [27], the full Incremental-DETR) are listed with their own detectors and base models in the appendix. 
+
+Comparison at equal base AP. By Proposition 2, a single setting of a method is one point of its trade-off curve, and two methods at one setting each forget different amounts. We therefore compared each of our models against the baseline’s curve at the same base AP. The curve is the Pareto front of the baseline’s settings (mean over seeds), interpolated linearly in (bAP, nAP). The gain of a model is its nAP minus the curve’s nAP at the model’s bAP. Below the curve’s lowest bAP the curve’s first point was used, which counts against us when that point has more base AP; above its highest bAP there is no baseline at that level of forgetting and no gain is reported. YOLO11 budgets: ϵ ∈ { 0.25 , 0.5, 1, 2} on VOC and {0.25 , 0.5} on COCO, whose larger label space makes the same drift cost more base AP. Drift is measured in model-specific units: unconstrained fine-tuning reaches UT ≈ 85 for YOLO11 but only ≈ 2 for Deformable DETR, so a YOLO budget has no meaning for DETR. DETR is also trained with AdamW, whose updates have roughly the size of the learning rate whatever the gradient, so the trainable weights keep moving and the drift stays above a floor of about 0.06 –0.2 that no multiplier removes. For DETR we therefore report the trade-off curve over 
+
+μ ∈ { 0.1, 0.316 , 1, 3.16 , 10 } and compare at equal base AP, as for the baselines. 
+
+Compute. A YOLO11s adaptation run took about 6 GPU-minutes on VOC and about 35 on COCO at 
+
+K = 10 (single RTX A4000 or RTX 4000/4500 Ada GPUs); a Deformable DETR run on COCO (3000 iterations) took about 3.5 GPU-hours. For our method, the outer search over the multiplier μ (Sec. 4) took four training runs per budget on one seed, as many as sweeping LwF over its four weights; each other seed then took one run at the selected μ (two if it exceeded the budget). All adaptation runs of this paper, including the searches, the ablations and preliminary runs, took about 620 GPU-hours (YOLO11s: 250 on VOC and 85 on COCO; Deformable DETR: 100 on VOC and 190 on COCO), not counting evaluation or the training of the source detectors. 
+
+# 6 Results 
+
+PASCAL VOC. Table 1 gives the operating points and Table 2 the comparison at equal base AP.At 
+
+ϵ = 0 .25 our models keep 79.5–80.1 bAP, more than any LwF setting, and still learn the novel classes (nAP 14.7–27.2, against 4.5–9.1 for Frozen at the same base AP). At ϵ = 0 .5, our models keep 76–79 of the source’s 80 bAP and gain +3 .8 nAP on average over the LwF curve at the same bAP, in 13 of the 15 split/ K cells. At ϵ = 1 the models give up 7–10 bAP and gain +1 .8 (11/15). At ϵ = 2 they give up 15–18 bAP and are below the LwF curve on average ( −1.5, 5/15); they are also below ϵ = 1 in both bAP and nAP at every K,so drift beyond ϵ = 1 buys no novel AP. The gain is largest on split 1 (up to +11 .4 at K = 5 ) and smallest on split 2, whose two losses ( −0.6, −1.4) are at K = 1 and K = 10 . The budget without guidance is below the LwF curve almost everywhere ( −4.0 and −6.7): the drift budget alone controls forgetting but does not by itself learn the novel classes better than LwF, and the improvement comes from the exemplar guidance, which is what the budget leaves room for. Every returned model meets its budget on the K-shot images by construction; which base AP a budget buys depends on the split and K (Sec. 3.2), so we report both. 
+
+COCO. Table 3 shows that the LwF curve is short: raising λ beyond 1000 lowers novel AP and, except at K = 30 , also base AP, so no LwF setting keeps more than 40.1 of the source’s 42.2 bAP. Where the bAP ranges overlap, ours at ϵ = 0 .5 matches the curve ( −0.2 and 0.0 nAP at K = 1 , 5); at K = 10 and 30 
+
+8Table 1: YOLO11s: bAP / nAP on PASCAL VOC (AP at IoU 0.5), mean over the three splits and three seeds (per split in the appendix). The source detectors reach bAP 80.2 on average. LwF is shown at every weight we ran, which traces its trade-off between base and novel AP (Sec. 5).                                                                            
+
+> Method K=1 K=2 K=3 K=5 K=10
+> Fine-tune all 2.9 / 14.7 6.4 / 15.3 7.6 / 22.9 7.6 / 25.4 8.8 / 32.6 Frozen (iTFA) 80.2 / 8.4 80.2 / 4.5 80.2 / 9.1 80.2 / 4.7 80.2 / 6.2 LwF λ=1 64.4 / 16.6 64.5 / 17.6 61.5 / 24.3 61.1 / 29.3 61.0 / 35.6 LwF λ=10 71.5 / 16.8 70.5 / 19.0 68.0 / 24.7 67.4 / 28.6 67.5 / 35.0 LwF λ=100 77.3 / 15.8 76.9 / 17.0 76.2 / 23.1 76.2 / 28.7 76.1 / 35.6 LwF λ=1000 79.2 / 15.2 79.1 / 13.1 79.1 / 20.2 79.2 / 22.0 79.5 / 33.3 Budget w/o guidance, ϵ=1 69.4 / 11.0 66.0 / 13.3 64.4 / 18.0 66.9 / 23.0 69.6 / 30.5 Budget w/o guidance, ϵ=0 .576.6 / 11.9 76.7 / 12.7 74.9 / 19.7 77.7 / 22.6 78.9 / 29.3
+> Ours ,ϵ=2 63.6 / 16.5 63.1 / 15.1 62.0 / 23.9 63.8 / 30.2 65.0 / 36.6
+> Ours ,ϵ=1 70.8 / 17.8 71.9 / 19.5 70.1 / 27.8 72.0 / 32.4 73.2 / 38.2
+> Ours ,ϵ=0 .577.7 / 20.8 77.1 / 19.4 76.4 / 27.6 77.9 / 30.9 78.6 / 35.0
+> Ours ,ϵ=0 .25 79.5 / 20.0 79.7 / 14.7 79.6 / 22.8 80.0 / 20.8 80.1 / 27.2
+
+Table 2: YOLO11s: nAP gain on PASCAL VOC over the LwF curve at the same bAP (Sec. 5), per split and K. Wins: cells with a positive gain. A dash marks a model with more base AP than any LwF setting.                                                                                                                                
+
+> Split 1 Split 2 Split 3
+> K123510 123510 123510 Mean Wins
+> Ours ,ϵ=0 .25 +3.9 ––––––––––––––+3.91 1/1
+> Ours ,ϵ=0 .5+7.0 +9.2 +8.4 +11.4 +3.5 -0.6 +0.2 +2.6 +4.2 -1.4 +5.6 +0.4 +2.9 +2.3 +0.7 +3.76 13/15
+> Ours ,ϵ=1 +2.2 +6.8 +5.5 +5.3 +3.5 -3.0 -1.6 +0.1 +3.5 +1.8 +0.1 -1.7 +3.3 -1.0 +2.1 +1.79 11/15
+> Ours ,ϵ=2 +1.9 -4.4 -0.7 -4.1 -0.7 -5.8 -4.1 -6.1 +0.5 -0.1 -0.8 -3.5 +1.6 +1.9 +1.8 -1.50 5/15 w/o guidance, ϵ=0 .5-9.3 -8.9 -6.1 -4.3 -4.1 -2.7 +0.2 -0.6 -1.5 –-4.1 -4.5 -3.1 -4.2 -3.0 -4.01 1/14 w/o guidance, ϵ=1 -10.9 -11.6 -10.2 -9.6 -6.3 -3.7 -1.6 -4.5 -5.3 -6.8 -6.8 -4.2 -8.3 -7.8 -3.4 -6.73 0/15
+
+it has slightly more bAP than LwF λ = 1000 at the same nAP (39.2/11.1 vs. 39.0/10.8 and 40.2/15.7 vs. 39.9/15.7). The tight budget, ϵ = 0 .25 , reaches a part of the trade-off that LwF does not: it keeps 40.7–41.9 bAP at every K, more than any LwF setting, while still learning the novel classes (nAP 4.3 at K = 1 , 10.6 at K = 10 ). At the same budget, the guidance adds 0.5–2.0 bAP over the budget without guidance at a cost of at most 0.5 nAP, raising the AP over all 80 classes by 0.4–1.4. The tight budget gives the highest 80-class AP of all methods at K ≥ 5 (Frozen at K = 1 ). An alignment loss without negatives does no better than no guidance (appendix). 
+
+Deformable DETR. Table 4 shows that the objective transfers to a query-based detector without change; only μ was swept instead of ϵ (Sec. 5). At the same base AP, every one of our models within LwF’s bAP range is above the LwF curve at K = 5 , 10 , by 0.7–1.9 nAP on VOC and 0.3–1.2 on COCO; at K = 1 none separates: on VOC the most preserving settings (LwF λ=1000 , our μ=10 ) also have nearly the highest nAP, so there is little to trade ( −0.7 to +0 .9), and on COCO every method is at nAP ≈ 1.5. Against iDETR-KD, whose distillation is designed for DETR, our curve is level on COCO (within 0.1 nAP) and at most 0.6 nAP behind on VOC, and at K = 1 it is 1.6 nAP above iDETR-KD s=10 . Our objective is the same for both detectors, so DETR shows that the drift budget and the guidance need no detector-specific design to match one. Frozen fine-tuning is a strong point on VOC at K = 10 (75.8/15.3) but far behind at K ≤ 5 and on COCO. On DETR the guidance matters less than on YOLO11: without it, at the same μ, nAP changes by 
+
+−0.5 to +0 .8 on VOC split 1, and the budget alone is already above the LwF curve. 
+
+Where the drift goes. Theorem 1 bounds forgetting by the drift on the K-shot images plus the source– target term. To relate the budget to base AP we evaluated, without any training, (i) base-only decoding, 
+
+bAP B , which splits each base-AP loss into its drift and interference parts (4); (ii) the drift on 500 fixed held-out VOC2007 test images, which estimates the source–target term, for every split-1 model; and (iii) the margin profiles mc of the source models on VOC2007 test. The held-out images were used for this analysis 9Table 3: YOLO11s: bAP / nAP on COCO 60/20 (COCO AP), mean over three seeds. The source detector reaches bAP 42.2.                                                
+
+> Method K=1 K=5 K=10 K=30
+> Fine-tune all 5.9 / 3.5 5.6 / 9.7 6.6 / 11.7 6.2 / 16.8 Frozen (iTFA) 42.2 / 2.2 42.2 / 4.4 42.0 / 5.4 42.1 / 7.5 LwF λ=10 29.6 / 3.5 29.1 / 9.9 28.3 / 11.3 26.9 / 17.1 LwF λ=100 35.4 / 4.1 36.4 / 10.2 35.7 / 12.0 35.4 / 17.3 LwF λ=1000 38.4 / 4.3 39.1 / 9.3 39.0 / 10.8 39.9 / 15.7 LwF λ=10000 37.1 / 3.4 38.4 / 6.8 37.7 / 7.3 40.1 / 8.1 Budget w/o guidance, ϵ=0 .535.9 / 4.4 36.8 / 10.1 37.2 / 11.3 39.2 / 16.0
+> Ours ,ϵ=0 .536.5 / 4.1 38.3 / 9.6 39.2 / 11.1 40.2 / 15.7
+> Ours ,ϵ=0 .25 40.7 / 4.3 41.5 / 9.2 41.5 / 10.6 41.9 / 11.1
+
+Table 4: Deformable DETR: bAP / nAP on VOC split 1 (AP at IoU 0.5) and COCO 60/20 (COCO AP), mean over three seeds. All methods train the same parameters (encoder input projections and class layers). The source detectors reach bAP 75.9 (VOC) and 36.3 (COCO).                                                                                    
+
+> VOC split 1 (bAP / nAP) COCO (bAP / nAP) Method K=1 K=5 K=10 K=1 K=5 K=10
+> Frozen (iTFA) 75.9 / 6.3 75.9 / 9.0 75.8 / 15.3 36.3 / 1.2 36.2 / 2.2 36.2 / 3.0 LwF λ=10 73.7 / 8.6 74.3 / 15.3 74.3 / 16.3 34.3 / 1.6 34.2 / 4.1 34.0 / 5.9 LwF λ=100 75.1 / 7.4 75.3 / 13.3 75.3 / 15.5 35.7 / 1.4 35.9 / 3.0 35.7 / 4.0 LwF λ=1000 75.8 / 8.7 75.9 / 9.0 75.8 / 13.4 36.1 / 1.3 36.2 / 2.5 36.1 / 3.3 iDETR-KD s=1 75.2 / 9.4 75.1 / 15.6 74.9 / 16.8 33.7 / 1.6 34.0 / 4.6 33.5 / 6.4 iDETR-KD s=10 75.6 / 7.4 75.5 / 14.3 75.3 / 16.2 35.4 / 1.5 35.5 / 4.0 35.3 / 5.4
+> Ours μ=0 .173.6 / 9.5 74.5 / 16.3 74.4 / 17.3 30.8 / 1.6 31.5 / 4.9 31.6 / 6.8
+> Ours μ=0 .316 74.9 / 8.6 74.9 / 15.9 74.6 / 16.9 31.9 / 1.6 32.5 / 4.9 32.2 / 6.7
+> Ours μ=1 75.4 / 8.0 75.3 / 15.3 75.1 / 16.3 34.3 / 1.5 34.2 / 4.6 34.0 / 6.4
+> Ours μ=3 .16 75.7 / 7.9 75.6 / 12.6 75.6 / 15.2 35.6 / 1.5 35.6 / 3.9 35.6 / 5.4
+> Ours μ=10 75.8 / 9.0 75.8 / 10.4 75.9 / 13.7 36.0 / 1.4 36.1 / 2.9 36.0 / 4.0
+
+only: a source-free deployment would not have them, and the method never does. Results of (i) and (iii) are detailed in the appendix. For our models the source drift is 1.5–2.7 times the drift on the K-shot images, with the ratio falling as K grows (2.5 at K = 1 , 1.5 at K = 10 ) and the same at both budgets, so halving ϵ
+
+halves the source drift. Each method controls what it penalises: LwF keeps the KL to the source small on the K-shot images, but its KL on source images is 2–5 times larger, while its output drift is similar on both and, at λ = 100 , 5–6 times ours at a lower base AP. Theorem 1 gives an upper limit on forgetting, not an estimate of it; how much base AP a given drift costs depends on the score margins of the source detections, as stated in Proposition 1. To answer RQ3, Table 5 relates drift to the loss of base AP. Within a method, the drift ranks the loss of base AP: over 75 VOC models (splits 1–3, every K, two budgets or two values of λ), the Spearman correlation between UT and the bAP loss is 0.82 for ours, 0.50 without guidance and 0.69 for LwF. Across methods it is −0.19 : LwF drifts 4–6 times more than ours for a similar loss, because its drift lies where it cannot reorder detections, in the box logits and in class logits that the source already scores near zero. Proposition 1 explains the gap: if the drift is counted only on the remaining class logits, it tracks the loss of base AP across all three methods (Spearman ρ = 0 .67 ). On the held-out images, the loss is tracked even more closely by the logit drift on the source model’s false positives that enter the ranking (score ≥ 0.05 ) and by the AP lost when the source detections are re-scored by the adapted model ( ρ = 0 .90 
+
+and 0.98 ), both of which need held-out images (Table 5). 
+
+# 7 Conclusion 
+
+To our knowledge, our work is the first to establish a theoretical foundation to explain the forgetting of old classes and the learning of new ones in source-free few-shot object detection. Without the source data, forgetting cannot be measured, but it can be bounded and controlled. For RQ1, with sigmoid classifiers the 10 Table 5: Spearman correlation between drift measures and the loss of base AP over 75 VOC models (splits 1–3, every K, seed 0; number of models in brackets). Unsure: class logits the source scores at −5 or above. 
+
+> ∗
+
+On held-out VOC2007 test images, for analysis only: logit drift on the source model’s false positives with score ≥ 0.05 , and the AP lost when the source detections are re-scored by the adapted model.                     
+
+> Drift measure Ours (25) No guid. (20) LwF (30) All (75)
+> UT0.82 0.50 0.69 −0.19
+> Class logits, unsure 0.80 0.69 0.72 0.67 False positives ∗0.78 0.73 0.88 0.90 AP loss, re-scored ∗0.94 0.91 0.94 0.98
+
+base classes can change only through the shared parameters, and the increase in base-class risk is bounded by the drift of the base outputs on the few new images plus a source–target term. For RQ2, DBOD turns this bound into a control: the user sets a budget on the drift and every returned model meets it, whereas a fixed-weight penalty such as LwF reaches only part of the trade-off curve, at a drift known only after training. Within the budget, the contrastive guidance decides how well the new classes are learnt. On PASCAL VOC with YOLO11, DBOD is 3.8 nAP ahead of LwF at equal base AP (13 of 15 settings), whereas the budget without guidance is 4.0 behind. On COCO it matches LwF at equal base AP and, under a tight budget, keeps more base AP than any LwF setting; with Deformable DETR it is ahead of LwF at K = 5 , 10 , level at K = 1 , and within 0.6 nAP of Incremental-DETR in every setting. For RQ3, drift costs base AP where it reorders the close pairs of true and false positives of the source model: it ranks the loss of base AP within a method, and on held-out images the AP loss from re-scoring the source detections ranks it across methods. 
+
+Limitations. The guarantee holds for the drift on the K-shot images; the source–target term cannot be computed without source data, and we estimate it only for analysis, on held-out images. How much base AP a budget costs depends on the margins of the source model (Proposition 1), so the budget is set in units of drift, not of AP. On COCO and with Deformable DETR the guidance adds little and the gains over LwF are small. For DETR, the optimiser leaves a drift floor that makes small budgets unreachable, so we report a sweep of μ instead. Finally, the search over μ costs four training runs per budget. 
+
+# References 
+
+[1] J.-M. Pérez-Rúa, X. Zhu, T. M. Hospedales, and T. Xiang, “Incremental few-shot object detection,” in 
+
+IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2020. [2] N. Dong, Y. Zhang, M. Ding, and G. H. Lee, “Incremental-DETR: Incremental few-shot object detection via self-supervised learning,” in AAAI Conference on Artificial Intelligence , 2023. [3] H. Sun, R. Gong, K. Schindler, and L. Van Gool, “SF-FSDA: Source-free few-shot domain adaptive ob-ject detection with efficient labeled data factory,” in Conference on Lifelong Learning Agents (CoLLAs) ,vol. 232 of Proceedings of Machine Learning Research , pp. 1091–1111, 2023. [4] Z. Li and D. Hoiem, “Learning without forgetting,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 40, no. 12, pp. 2935–2947, 2018. [5] J. Kirkpatrick, R. Pascanu, N. Rabinowitz, J. Veness, G. Desjardins, A. A. Rusu, K. Milan, J. Quan, T. Ramalho, A. Grabska-Barwinska, D. Hassabis, C. Clopath, D. Kumaran, and R. Hadsell, “Overcoming catastrophic forgetting in neural networks,” Proceedings of the National Academy of Sciences , vol. 114, no. 13, pp. 3521–3526, 2017. [6] X. Wang, T. E. Huang, T. Darrell, J. E. Gonzalez, and F. Yu, “Frustratingly simple few-shot object detection,” in International Conference on Machine Learning (ICML) , 2020. [7] T.-M. Choi and J.-H. Kim, “Incremental few-shot object detection via simple fine-tuning approach,” in 
+
+IEEE International Conference on Robotics and Automation (ICRA) , 2023. 11 [8] K. Shmelkov, C. Schmid, and K. Alahari, “Incremental learning of object detectors without catastrophic forgetting,” in IEEE International Conference on Computer Vision (ICCV) , 2017. [9] K. He, X. Chen, S. Xie, Y. Li, P. Dollár, and R. Girshick, “Masked autoencoders are scalable vision learners,” in IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2022. [10] D. A. Ganea, B. Boom, and R. Poppe, “Incremental few-shot instance segmentation,” in IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2021. [11] M. Everingham, L. Van Gool, C. K. I. Williams, J. Winn, and A. Zisserman, “The PASCAL visual object classes (VOC) challenge,” International Journal of Computer Vision , vol. 88, no. 2, pp. 303–338, 2010. [12] T.-Y. Lin, M. Maire, S. Belongie, J. Hays, P. Perona, D. Ramanan, P. Dollár, and C. L. Zitnick, “Microsoft COCO: Common objects in context,” in European Conference on Computer Vision (ECCV) ,pp. 740–755, 2014. [13] G. Jocher and J. Qiu, “Ultralytics YOLO11.” https://github.com/ultralytics/ultralytics , 2024. [14] X. Zhu, W. Su, L. Lu, B. Li, X. Wang, and J. Dai, “Deformable DETR: Deformable transformers for end-to-end object detection,” in International Conference on Learning Representations (ICLR) , 2021. [15] B. Kang, Z. Liu, X. Wang, F. Yu, J. Feng, and T. Darrell, “Few-shot object detection via feature reweighting,” in IEEE/CVF International Conference on Computer Vision (ICCV) , 2019. [16] X. Yan, Z. Chen, A. Xu, X. Wang, X. Liang, and L. Lin, “Meta R-CNN: Towards general solver for instance-level low-shot learning,” in IEEE/CVF International Conference on Computer Vision (ICCV) ,2019. [17] G. Zhang, Z. Luo, K. Cui, S. Lu, and E. P. Xing, “Meta-DETR: Image-level few-shot detection with inter-class correlation exploitation,” IEEE Transactions on Pattern Analysis and Machine Intelligence ,vol. 45, no. 11, pp. 12832–12843, 2023. [18] J. Wu, S. Liu, D. Huang, and Y. Wang, “Multi-scale positive sample refinement for few-shot object detection,” in European Conference on Computer Vision (ECCV) , 2020. [19] B. Sun, B. Li, S. Cai, Y. Yuan, and C. Zhang, “FSCE: Few-shot object detection via contrastive proposal encoding,” in IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2021. [20] L. Qiao, Y. Zhao, Z. Li, X. Qiu, J. Wu, and C. Zhang, “DeFRCN: Decoupled faster R-CNN for few-shot object detection,” in IEEE/CVF International Conference on Computer Vision (ICCV) , 2021. [21] M. Köhler, M. Eisenbach, and H.-M. Gross, “Few-shot object detection: A comprehensive survey,” IEEE Transactions on Neural Networks and Learning Systems , vol. 35, no. 9, pp. 11958–11978, 2024. [22] M. Minderer, A. Gritsenko, A. Stone, M. Neumann, D. Weissenborn, A. Dosovitskiy, A. Mahendran, A. Arnab, M. Dehghani, Z. Shen, X. Wang, X. Zhai, T. Kipf, and N. Houlsby, “Simple open-vocabulary object detection with vision transformers,” in European Conference on Computer Vision (ECCV) , 2022. [23] X. Zhang, Y. Liu, Y. Wang, and A. Boularias, “Detect everything with few examples,” in Conference on Robot Learning (CoRL) , vol. 270 of Proceedings of Machine Learning Research , pp. 3986–4004, 2024. [24] Z. Fan, Y. Ma, Z. Li, and J. Sun, “Generalized few-shot object detection without forgetting,” in 
+
+IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2021. [25] K. Guirguis, A. Hendawy, G. Eskandar, M. Abdelsamad, M. Kayser, and J. Beyerer, “CFA: Constraint-based finetuning approach for generalized few-shot object detection,” in IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW) , 2022. 12 [26] J. Ma, Y. Niu, J. Xu, S. Huang, G. Han, and S.-F. Chang, “DiGeo: Discriminative geometry-aware learning for generalized few-shot object detection,” in IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2023. [27] L. Yin, J. M. Perez-Rua, and K. J. Liang, “Sylph: A hypernetwork framework for incremental few-shot object detection,” in IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) ,2022. [28] K. Guirguis, J. Meier, G. Eskandar, M. Kayser, B. Yang, and J. Beyerer, “NIFF: Alleviating forgetting in generalized few-shot object detection via neural instance feature forging,” in IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pp. 24193–24202, 2023. [29] J. Liang, D. Hu, and J. Feng, “Do we really need to access the source data? Source hypothesis transfer for unsupervised domain adaptation,” in International Conference on Machine Learning (ICML) , 2020. [30] X. Li, W. Chen, D. Xie, S. Yang, P. Yuan, S. Pu, and Y. Zhuang, “A free lunch for unsupervised domain adaptive object detection without source data,” in AAAI Conference on Artificial Intelligence , 2021. [31] H. Yin, P. Molchanov, J. M. Alvarez, Z. Li, A. Mallya, D. Hoiem, N. K. Jha, and J. Kautz, “Dreaming to distill: Data-free knowledge transfer via DeepInversion,” in IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2020. [32] D. Lopez-Paz and M. Ranzato, “Gradient episodic memory for continual learning,” in Advances in Neural Information Processing Systems (NeurIPS) , 2017. [33] L. F. O. Chamon and A. Ribeiro, “Probably approximately correct constrained learning,” in Advances in Neural Information Processing Systems (NeurIPS) , 2020. [34] L. F. O. Chamon, S. Paternain, M. Calvo-Fullana, and A. Ribeiro, “Constrained learning with nonconvex losses,” IEEE Transactions on Information Theory , vol. 69, no. 3, pp. 1739–1760, 2023. [35] H. Everett, III, “Generalized Lagrange multiplier method for solving problems of optimum allocation of resources,” Operations Research , vol. 11, no. 3, pp. 399–417, 1963. [36] S. Ben-David, J. Blitzer, K. Crammer, A. Kulesza, F. Pereira, and J. W. Vaughan, “A theory of learning from different domains,” Machine Learning , vol. 79, pp. 151–175, 2010. [37] A. van den Oord, Y. Li, and O. Vinyals, “Representation learning with contrastive predictive coding,” 
+
+arXiv preprint arXiv:1807.03748 , 2018. [38] P. L. Bartlett and S. Mendelson, “Rademacher and Gaussian complexities: Risk bounds and structural results,” Journal of Machine Learning Research , vol. 3, pp. 463–482, 2002. [39] M. Mohri, A. Rostamizadeh, and A. Talwalkar, Foundations of Machine Learning . MIT Press, 2nd ed., 2018. [40] X. Li, Y. Grandvalet, and F. Davoine, “Explicit inductive bias for transfer learning with convolutional networks,” in International Conference on Machine Learning (ICML) , pp. 2825–2834, 2018. [41] B. Neyshabur, S. Bhojanapalli, and N. Srebro, “A PAC-Bayesian approach to spectrally-normalized margin bounds for neural networks,” in International Conference on Learning Representations (ICLR) ,2018. [42] S. Ren, K. He, R. Girshick, and J. Sun, “Faster R-CNN: Towards real-time object detection with region proposal networks,” in Advances in Neural Information Processing Systems (NeurIPS) , 2015. 13 Appendix 
+
+# A Proofs 
+
+Here, we provide proofs for the results stated in Sec. 3.2. For each proof, we restate conditions if they are necessary and/or implicitly assumed in the main text. We also introduce additional corollaries and propositions that support the proofs, and remarks that discuss the results further. 
+
+# A.1 Where forgetting can come from 
+
+Proof of Lemma 1. If LT 
+
+> N
+
+depends on θ only through (sN , b ) with the anchor assignment computed without gradient, and Lcon depends on θ only through hϕ, then WB itself moves only through the drift term U , which pulls it towards W S 
+
+> B
+
+, and through weight decay if applied to it. F is a function of (sN , b, h ϕ), and none of them depends on WB : sN and hϕ are computed from (ϕ, W N ) and b from ϕ. Hence ∂F/∂W B = 0 , and in a step on F + μU with decoupled weight decay the only updates of WB are −ημ ∇WB U and the decay. 
+
+Corollary A1 (Hard freeze) . In addition, if the shared trunk ϕ is frozen (only WN trains), then fθ;B (·) = 
+
+fθS ;B (·) everywhere, so US = UT = 0 and RS (θ) = RS (θS ), where RS is the base-class risk introduced in Theorem 1. Hard freezing is the ϵ = 0 end of (2) .
+
+# A.2 Output drift controls base forgetting 
+
+The box outputs b ∈ RA×D are the distribution-focal box logits for YOLO11 (four coordinates with 16 bins each, so D = 64 ) and the four box coordinates for Deformable DETR ( D = 4 ). Assumption 1 holds for the losses we use; we give the constant L for each part of the loss, first for the unweighted norm ∥z∥ = 1
+
+> A
+
+∑︁ a da(z),the drift averaged uniformly over the anchors. In particular, for the classification loss, with the assignment of anchors to objects held fixed, the binary cross-entropy of a logit changes by at most the change of that logit, since its derivative σ(z) − y lies in [−1, 1] ; hence L = 1 . For the box regression loss (YOLO11), the distribution-focal loss is a cross-entropy over the bins of each coordinate; its gradient with respect to the bin logits is p−ey , the predicted bin probabilities minus the one-hot target, whose ℓ1 norm is at most 2, so the loss changes by at most twice the change of the logits; hence L = 2 . For IoU-type box losses (Deformable DETR), 
+
+L is finite only on boxes of a minimum size and grows as that size shrinks. Finally, for the weighted norm, a loss with constant L0 in the unweighted norm satisfies Assumption 1 with L = L0 sup x κ(x) (Remark A2). 
+
+Proof of Theorem 1. Let gθ (x) = ∥fθ;B (x) − fθS ;B (x)∥ω(x) be the drift of θ on image x, so that G = {gθ : θ ∈
+
+Θ}. For each (x, y ), Assumption 1 gives |ℓ(fθ;B (x), y )−ℓ(fθS ;B (x), y )| ≤ L∥fθ;B (x)−fθS ;B (x)∥ω(x) = L g θ (x),and therefore, since a ≤ | a|, ℓ(fθ;B (x), y ) − ℓ(fθS ;B (x), y ) ≤ L g θ (x). Taking the expectation over S gives the first inequality in (3), 
+
+RS (θ) − RS (θS ) = E(x,y )∼S [︁ ℓ(fθ;B (x), y ) − ℓ(fθS ;B (x), y )]︁ ≤ L ES gθ = L U S (θ).
+
+The second follows from 
+
+US (θ) = ES gθ ≤ ET gθ + |ES gθ − ET gθ | ≤ UT (θ) + DG (S, T ).
+
+Theorem 1, finite sample. Under Assumption 1, let the drift be bounded by a constant M independent of θ and x, 0 ≤ gθ (x) ≤ M for all θ and x. If ˆUn is the empirical drift on n i.i.d. draws from T , then with probability at least 1 − δ, simultaneously for all θ ∈ Θ,
+
+RS (θ) − RS (θS ) ≤ L(︂ ˆUn(θ) + 2 Rn(G) + M√︂ log(1 /δ )2n + DG (S, T ))︂ , (6) 
+
+where Rn(G) is the Rademacher complexity of G under T [38] and DG (S, T ) = sup g∈G |ES g − ET g| is the source–target discrepancy of Theorem 1. 
+
+14 Proof of the finite-sample form. By (3), RS (θ) − RS (θS ) ≤ L(︁ ET gθ + DG (S, T ))︁ , and the standard uniform deviation bound for [0 , M ]-valued classes (e.g., Theorem 3.3 in [39]) gives, with probability at least 1 − δ,
+
+ET gθ ≤ ˆUn(θ) + 2 Rn(G) + M√︁ log(1 /δ )/(2 n) for all θ; substitute this bound. 
+
+Remark A1 . (i) The bound controls the surrogate base risk, not mAP: ranking metrics are not Lipschitz in the outputs. (ii) DG vanishes when T = S and is small when the target images exercise the same base-output behaviour as the source images. The bound holds whatever T is; what T changes is how tight it is. The drift on T constrains the base outputs only on the kinds of input that T contains. In our benchmarks the K-shot images are natural images that also contain unlabelled base objects, so the base outputs are exercised on base objects. If the K-shot images contained no base objects, UT would constrain the base outputs mainly on background and novel objects, DG could be large, and a small budget would then guarantee little about the base classes. In practice the drift on background and novel objects already constrains the base outputs substantially: in VOC split 1 at K = 1 , the K-shot images contain no base object (Table 18), yet at ϵ = 0 .5
+
+the adapted models keep 77.6 of the source’s 79.9 bAP50 (Table 7). DG cannot be computed without source data, as for any source-free method, so the guarantee remains conditional on it. (iii) The drift is measured on T only, so the budget can be enforced without source data: θS is the only source information used. The bound itself still contains DG , which depends on S. (iv) Joint decoding adds a second failure mode that (3) does not cover: novel boxes that outrank base boxes (“hallucinations”). Section A.4 shows that the guidance loss bounds how often a negative, which can be a base object, outranks the object in the guidance’s feature space; this is related to, but not the same as, the ranking of detection scores. (v) Parameter-space penalties such as ℓ2-SP [40] bound the change of the outputs for every input, and so avoid the DG term. However, their bound is multiplied by the product of the spectral norms of all layers (Lemma 2 in [41]). For a deep detector this product is very large. For our YOLO11s source model (VOC split 1), it is about 10 11 over the 26 trained convolutions on the deepest path of the neck and head, with batch normalisation folded in. The bound then allows almost any change of the outputs. The output-drift budget instead constrains a quantity that is small and measurable on T .
+
+Corollary A2 (Source-feature access) . Suppose the backbone ψ is frozen during adaptation, as in our detectors, so that the base outputs fθ;B (x) depend on x only through ψ(x), and the source owner releases the features ψ(x1), . . . , ψ (xm) of m i.i.d. source images, but no image. Let ˆU S
+
+> m
+
+(θ) = 1
+
+> m
+
+∑︁ i ∥fθ;B (xi) −
+
+fθS ;B (xi)∥ω(xi) (computable from ψ(xi) alone, as are the weights, which are functions of the source outputs). If the drift is bounded by a constant M independent of θ and x, 0 ≤ gθ (x) ≤ M for all θ and x, then with probability at least 1 − δ, simultaneously for all θ ∈ Θ,
+
+RS (θ) − RS (θS ) ≤ L(︂ ˆU S
+
+> m
+
+(θ) + 2 RS
+
+> m
+
+(G) + M√︂ log(1 /δ )2m)︂ , (7) 
+
+with RS
+
+> m
+
+(G) the Rademacher complexity of G under S. The discrepancy DG (S, T ) no longer appears, and every term on the right is computable without source images. Budgeting ˆU S 
+
+> m
+
+instead of ˆUn in (2) gives a guarantee of the form of Theorem 2 with no source–target term. Proof. gθ (x) depends on x only through ψ(x), so ˆU S
+
+> m
+
+(θ) is the empirical mean of gθ on an i.i.d. sample of S.Apply the first inequality of (3) and the uniform deviation bound used for (6), now under S.Releasing features is weaker than releasing nothing (features can be partly inverted, and they must be stored), but no image leaves the source. 
+
+Remark A2 (Weighted drift) . The unnormalised weights πa(x) = max c σ(︁ sS
+
+> B,a,c
+
+(x))︁ ∈ (0 , 1) are the source model’s confidence that an anchor is a base object. They are computed from the outputs of the frozen source model on image x, so they stay fixed during adaptation: the adapted model θ cannot lower its drift by moving weight to the anchors where it changes least. The weights are also strictly positive, so ∥ · ∥ ω(x) is a norm for every x, and the drift is a weighted distance between the base outputs of θ and those of the source model. With uniform weights, ωa = 1 /A , the weighted drift equals the unweighted one, ∥z∥ = 1
+
+> A
+
+∑︁ a da(z);the two also agree when the drift is the same at every anchor, so ϵ is in the same units as an unweighted budget. In practice the two differ, because the weighted drift reflects mainly the anchors of base objects. To 15 compare the two norms, let κ(x) = ω(x)/ min a ωa(x), the mean weight over the minimum weight. Since the weights sum to one, ω(x) = 1 /A , and 
+
+∥z∥ω(x) =∑︂ 
+
+> a
+
+ωa(x) da(z) ≥ min  
+
+> a
+
+ωa(x)∑︂ 
+
+> a
+
+da(z) = A min  
+
+> a
+
+ωa(x) ∥z∥ = ∥z∥
+
+κ(x) ,
+
+so ∥z∥ ≤ κ(x) ∥z∥ω(x), and a loss that is L0-Lipschitz in ∥ · ∥ is L0κ(x)-Lipschitz in ∥ · ∥ ω(x). The weighting therefore has a cost and a benefit. The cost is a larger constant: L grows by the factor κ(x), which is large when some anchors, typically background ones, have very small weights; this is one reason the bound is loose. The benefit is that a large drift on the few anchors of base objects is not averaged away by the many background anchors, as it is under uniform weights. In our implementation, the weights are normalised over a training mini-batch rather than per image. For a training mini-batch B, with weight mass mi =∑︁ a πa(xi) and per-image weighted drift Ui for each 
+
+xi ∈ B , the computed drift is ∑︁ i∈B miUi/∑︁ i∈B mi, an average of the per-image drifts weighted by their mass, whereas UP averages them uniformly; the two coincide when all images have the same weight mass. The drift that is checked against the budget is computed in the same way over blocks of 16 un-augmented 
+
+K-shot images (4 for Deformable DETR), and the blocks are then averaged over images. 
+
+From drift to ranking. Theorem 1 controls a surrogate risk, whereas AP is a ranking metric. Two facts connect ϵ to the ranking. First, under joint decoding each box takes its arg-max class over base and novel rows, so the base-AP loss splits exactly into a drift part and an interference part, 
+
+bAP( θS ) − bAP( θ) = bAP( θS ) − bAP B (θ)
+
+⏞ ⏟⏟ ⏞
+
+> drift
+
++ bAP B (θ) − bAP( θ)
+
+⏞ ⏟⏟ ⏞
+
+> interference
+
+, (8) where bAP B scores every box with the base rows only. With independent sigmoids and class-wise NMS, 
+
+bAP B (θ) is a function of the base outputs fθ;B (·) alone, so the drift part vanishes when fθ;B is unchanged (Corollary A1), whatever the novel rows do; the interference part is caused by novel scores that outrank base scores and is what the guidance acts on (Section A.4). Second, the drift part is controlled by the source model’s score margins: 
+
+Proof of Proposition 1. As in Proposition 1, zi is the source logit of candidate detection i for class c and adaptation changes it to zi + ηi; ¯ηP and ¯ηN are the mean |ηi| over the true positives P and the false positives N . A pair (p, n ) ∈ P × N is ranked correctly when the true positive scores strictly higher than the false positive, and wrongly otherwise (a tie counts as wrong). The source therefore ranks it correctly when 
+
+zp > z n, so AUC( θS ) = |{ (p, n ) : zp − zn > 0}| /(|P||N | ). Every pair satisfies exactly one of zp − zn > 0 and 
+
+zp − zn ≤ 0, hence 
+
+mc(0) = |{ (p, n ) : zp − zn ≤ 0}| |P||N | = 1 − |{ (p, n ) : zp − zn > 0}| |P||N | = 1 − AUC( θS ).
+
+The bound to prove is 
+
+AUC( θS ) − AUC( θ) ≤ mc(2 t) − mc(0) + ¯ηP + ¯ ηN
+
+t . (9) Let W be the set of pairs that the source ranks correctly and the adapted model ranks wrongly, and I the set of pairs that the source ranks wrongly and the adapted model ranks correctly. All other pairs keep their ranking, so 
+
+AUC( θS ) − AUC( θ) = |W| − |I| |P||N | ≤ |W| |P||N | .
+
+A pair (p, n ) ∈ W has zp > z n and zp + ηp ≤ zn + ηn, hence 
+
+0 < z p − zn ≤ ηn − ηp ≤ | ηp| + |ηn|.
+
+Fix t > 0 and split W into W1, the pairs with |ηp| ≤ t and |ηn| ≤ t, and W2, the pairs with |ηp| > t or 
+
+|ηn| > t . A pair in W1 has 0 < z p − zn ≤ 2t, so 
+
+|W 1| ≤ |{ (p, n ) : 0 < z p − zn ≤ 2t}| =(︁ mc(2 t) − mc(0) )︁ |P||N | .
+
+16 A pair in W2 has a true positive with |ηp| > t or a false positive with |ηn| > t , so |W 2| ≤ |{ p : |ηp| >t}| |N | + |P| |{ n : |ηn| > t }| . Markov’s inequality states that a nonnegative random variable X satisfies 
+
+Pr[ X ≥ t] ≤ EX/t for every t > 0 (e.g., Appendix C.4 in [39]). Applied to X = |ηp| with p drawn uniformly at random from the true positives P, so that EX = ¯ ηP , it gives |{ p : |ηp| > t }| ≤ |P| ¯ηP /t . Directly: every p
+
+with |ηp| > t contributes more than t to ∑︁ p |ηp| = |P| ¯ηP , so there are at most |P| ¯ηP /t of them. Likewise 
+
+|{ n : |ηn| > t }| ≤ |N | ¯ηN /t ; hence |W 2| ≤ |P||N | (¯ ηP + ¯ ηN )/t . Since |W| = |W 1| + |W 2|,
+
+AUC( θS ) − AUC( θ) ≤ |W 1| + |W 2||P||N | ≤ mc(2 t) − mc(0) + ¯ηP + ¯ ηN
+
+t .
+
+Remark A3 (What the margin profile explains) . As stated in (9), the loss of ranking quality of class c, i.e., 
+
+AUC( θS ) − AUC( θ), is bounded by mc(2 t) − mc(0) + (¯ ηP + ¯ ηN )/t for every t > 0. The bound has two ingredients. The drift on the detections, ¯ηP on the true positives and ¯ηN on the false positives, is a class-logit drift on the anchors that become detections, which are the anchors the weighted drift of Remark A2 emphasises. The margin profile mc is a property of the source model only: mc(2 t) − mc(0) is the fraction of pairs (p, n ) that the source ranks correctly with a margin zp − zn of at most 2t. When neither logit of a pair moves by more than t, only such pairs can change their ranking, since the margin can shrink by at most |ηp| + |ηn| ≤ 2t; a pair with a larger margin can change its ranking only if one of its two logits moves by more than t, which the second term bounds. Since (9) holds for every t > 0, AUC( θS ) − AUC( θ) is at most the minimum over t > 0 of its right-hand side. For given drifts ¯ηP and ¯ηN , this minimum is small when mc(2 t) − mc(0) is small for small t, i.e., when few pairs are ranked correctly by the source with a small margin, and larger when many are. The same drift therefore gives a smaller bound on the loss of AUC for a source model with large margins than for one with small margins. The bound is stated in terms of ¯ηP and 
+
+¯ηN , not of the budget ϵ.
+
+Remark A4 (What is guaranteed, and what is measured) . The analysis does not bound the loss of base AP; it bounds a surrogate risk and explains how drift costs ranking. We separate four levels. (i) Guaranteed. 
+
+The search returns a model that meets UT (θ) ≤ ϵ: the drift is measured on the trained model itself, not assumed (the few seeds that end slightly over the budget after the extra search step are reported in Sec. B and Sec. C.13). Theorem 1 then bounds the increase of the base surrogate risk of that model by L(ϵ + DG (S, T )) ;it holds for any θ and needs no optimality of the training. The surrogate risk includes the localisation loss, which is why UT includes the box outputs. (ii) Exact. The loss of base AP splits exactly into a drift part and an interference part (8), and the drift part vanishes at ϵ = 0 , whatever the novel rows do. Measured over the 75 VOC models of Sec. C.5, the interference part is at most 0.9 points in every setting (Table 13). (iii) Explained. Proposition 1 shows how drift on the detections turns into a loss of ranking. Its bound is worst-case over the direction of the drift, while adaptation shifts the logits of the true and false positives of a class together: the mean logit change is about 2, yet only 1.5–4.5% of the pairs are reordered (Sec. C.5). The bound is therefore loose in size (0.83–0.98 against a measured loss of AUC of 0.015–0.045), but it orders the loss of base AP: Spearman 0.82, 0.70 and 0.85 within the three methods and 0.90 across all 75 models (Table 14). The proposition holds the detections fixed; re-scoring the source model’s fixed detections with the adapted model orders the true loss of base AP with correlations 0.91–0.98 (Table 14), so changes of candidates, boxes and suppression are second-order in our experiments. (iv) Measured. At every K, for both detectors, base AP rises as the drift on the K-shot images falls (Sec. C.11, Fig. 3), and halving ϵ halves the drift on held-out source images (Sec. 6). DBOD thus certifies the drift and the surrogate risk, and controls base AP empirically; predicting the size of the AP loss would need a bound that uses the direction of the drift. 
+
+# A.3 The constrained problem 
+
+Let Λ( θ, μ ) = F (θ) + μ (UT (θ) − ϵ), μ ≥ 0. The following holds without any convexity. 
+
+Proof of Theorem 2. Here ˆθ is a δ-minimiser, i.e. Λ( ˆθ, μ ) ≤ inf θ Λ( θ, μ ) + δ, with slack ξ(ˆθ) = ϵ − UT (ˆθ). Let 
+
+θ be any feasible point, UT (θ) ≤ ϵ. Since ˆθ is a δ-minimiser and μ(UT (θ) − ϵ) ≤ 0,
+
+F (ˆθ) + μ(︁ UT (ˆθ) − ϵ)︁ ≤ F (θ) + μ(︁ UT (θ) − ϵ)︁ + δ ≤ F (θ) + δ. (10) 17 (a) The outer inequality of (10) is F (ˆθ) + μ(︁ UT (ˆθ) − ϵ)︁ ≤ F (θ) + δ. Moving the term μ(︁ UT (ˆθ) − ϵ)︁ to the right-hand side and using ξ(ˆθ) = ϵ − UT (ˆθ) gives 
+
+F (ˆθ) ≤ F (θ) + δ − μ(︁ UT (ˆθ) − ϵ)︁ = F (θ) + δ + μ ξ (ˆθ).
+
+This holds for every feasible θ, and the infimum of F (θ) over feasible θ is P ⋆(ϵ) in (2), so F (ˆθ) ≤ P ⋆(ϵ) + 
+
+δ + μ ξ (ˆθ).
+
+(b) Moving instead F (ˆθ) to the right-hand side of the outer inequality of (10), and using F (ˆθ) ≥ inf θ F ,gives 
+
+μ(︁ UT (ˆθ) − ϵ)︁ ≤ F (θ) − F (ˆθ) + δ ≤ F (θ) − inf  
+
+> θ
+
+F + δ. 
+
+The left-hand side does not depend on θ, so we can take the infimum of the right-hand side over feasible θ;the infimum of F (θ) is again P ⋆(ϵ), hence 
+
+μ(︁ UT (ˆθ) − ϵ)︁ ≤ P ⋆(ϵ) − inf  
+
+> θ
+
+F + δ. 
+
+For μ > 0, dividing by μ gives UT (ˆθ) − ϵ ≤(︁ P ⋆(ϵ) − inf θ F + δ)︁ /μ , which is (b). For μ = 0 the last inequality reads 0 ≤ P ⋆(ϵ) − inf θ F + δ, which always holds and says nothing about UT (ˆθ): without a penalty, the drift of ˆθ is not controlled. 
+
+(c) By Theorem 1, RS (ˆθ) − RS (θS ) ≤ L(︁ UT (ˆθ) + DG (S, T ))︁ ≤ L(︁ ϵ + DG (S, T ))︁ , since ˆθ is feasible. With the finite-sample bound (6) and ˆUn(ˆθ) ≤ ϵ, the same holds, with the probability stated there, up to the Rademacher and deviation terms of (6). 
+
+Remark A5 (Why the search runs outside training) . Parts (a) and (b) of Theorem 2 hold for a δ-minimiser of Λ( ·, μ ) at one fixed μ. A common way to solve a budget problem such as (2) without choosing μ by hand is online dual ascent, as used in constrained learning [33, 34]: during training it alternates a gradient step on Λ( ·, μ ) in θ with the update μ ← max {0, μ + ν (UT (θ) − ϵ)}, with a step size ν > 0, so that μ increases while the drift exceeds the budget, UT (θ) > ϵ , and decreases, but not below zero, while the drift is below the budget, UT (θ) < ϵ . Since μ changes during training, the model it returns is not a δ-minimiser of Λ( ·, μ )
+
+for any single μ, and neither part applies to it directly. We therefore solve (2) with Algorithm 1 (Sec. B), which trains each model to completion at a fixed μ, so that Theorem 2 applies to every model it trains. 
+
+Proof of Proposition 2. Here θλ ∈ arg min θ F (θ) + λU T (θ) and ϵλ = UT (θλ). We note that, for a fixed μ,
+
+Λ( ·, μ ) and F + μU T differ by the constant μϵ , so the exact minimisers of Λ( ·, μ ) in Theorem 2 are the penalised minimisers θλ with λ = μ.
+
+(a) At ϵ = ϵλ, problem (2) asks for a point that minimises F over the feasible set {θ : UT (θ) ≤ ϵλ}. First, θλ
+
+is feasible, since UT (θλ) = ϵλ. Second, let θ be any feasible point, UT (θ) ≤ ϵλ. Since θλ minimises F + λU T
+
+and λ ≥ 0,
+
+F (θλ) + λϵ λ = F (θλ) + λU T (θλ) ≤ F (θ) + λU T (θ) ≤ F (θ) + λϵ λ,
+
+so F (θλ) ≤ F (θ). Hence θλ is feasible and has the smallest F among all feasible points, i.e., it solves (2) at 
+
+ϵ = ϵλ, and F (θλ) = P ⋆(ϵλ).
+
+(b) Let λ ↦ → ϵλ denote the function that maps each penalty weight λ ≥ 0 to the drift ϵλ of its minimiser θλ,and λ ↦ → F (θλ) the function that maps λ to the objective F (θλ). We show that λ ↦ → ϵλ is non-increasing and λ ↦ → F (θλ) is non-decreasing, i.e., that λ < λ ′ implies ϵλ′ ≤ ϵλ and F (θλ) ≤ F (θλ′ ). Let 0 ≤ λ < λ ′.Since θλ minimises F + λU T , it does at least as well as θλ′ , and vice versa: 
+
+F (θλ) + λϵ λ ≤ F (θλ′ ) + λϵ λ′ ,F (θλ′ ) + λ′ϵλ′ ≤ F (θλ) + λ′ϵλ.
+
+Adding the two inequalities and cancelling F (θλ) + F (θλ′ ) gives λϵ λ + λ′ϵλ′ ≤ λϵ λ′ + λ′ϵλ, i.e., (λ′ − λ)( ϵλ′ −
+
+ϵλ) ≤ 0. Since λ′ − λ > 0, ϵλ′ ≤ ϵλ: the drift does not increase with λ. The first inequality then gives 
+
+F (θλ) ≤ F (θλ′ ) + λ(ϵλ′ − ϵλ) ≤ F (θλ′ ), because λ ≥ 0 and ϵλ′ − ϵλ ≤ 0: the objective F does not decrease with λ.18 (c) Let θ⋆ solve (2) at ϵ with the budget active, UT (θ⋆) = ϵ, so that F (θ⋆) = P ⋆(ϵ), and suppose that θ⋆
+
+minimises F + λU T for some λ ≥ 0. We show that (ϵ, P ⋆(ϵ)) lies on the lower convex hull of the trade-off curve, i.e., that h(ϵ) = P ⋆(ϵ), where h is the largest convex function with h ≤ P ⋆. Let ϵ′ ≥ 0 and let θ be any point with UT (θ) ≤ ϵ′. Since λ ≥ 0 and θ⋆ minimises F + λU T ,
+
+F (θ) + λϵ ′ ≥ F (θ) + λU T (θ) ≥ F (θ⋆) + λU T (θ⋆) = P ⋆(ϵ) + λϵ. 
+
+Define the affine function ℓ(ϵ′) = P ⋆(ϵ) − λ(ϵ′ − ϵ). Moving λϵ ′ to the right-hand side, the inequality reads 
+
+F (θ) ≥ ℓ(ϵ′). Taking the infimum over all θ with UT (θ) ≤ ϵ′, which is P ⋆(ϵ′), gives P ⋆(ϵ′) ≥ ℓ(ϵ′) for every 
+
+ϵ′ ≥ 0. As ℓ is convex and lies below P ⋆, ℓ ≤ h, and at ϵ this gives P ⋆(ϵ) = ℓ(ϵ) ≤ h(ϵ) ≤ P ⋆(ϵ), hence 
+
+h(ϵ) = P ⋆(ϵ), i.e., (ϵ, P ⋆(ϵ)) lies on the lower convex hull of the trade-off curve. The condition UT (θ⋆) = ϵ is needed: if the budget is not active, the same argument places the point (UT (θ⋆), P ⋆(ϵ)) , not (ϵ, P ⋆(ϵ)) , on the lower convex hull of the trade-off curve. 
+
+Remark A6 . All statements above concern exact (or δ-) minimisers; trained networks are approximate min-imisers of a non-convex problem, so the monotonicity of Proposition 2 holds up to optimisation error. The duality gap P ⋆(ϵ) − D⋆(ϵ), with the dual optimum D⋆(ϵ) = sup μ≥0 inf θ Λ( θ, μ ), is small for rich parametri-sations [34], which we do not reprove; our guarantees do not need it, since Theorem 2 bounds each returned model directly. 
+
+# A.4 What the contrastive guidance controls 
+
+We use the notation of the exemplar guidance in Sec. 4. Fix a novel class c and an object k ∈ Oc with guided vector uc,k . A positive p ∈ Pc,k is the detector feature at an anchor assigned to the object, and the negatives n ∈ Q c are the highest-scoring unassigned anchors that the source detector does not score as a base object, together with the positives of the other novel classes. With the scores ζc,k (z) = cos( uc,k , z )/τ ,the contrastive loss of a positive is 
+
+ℓc,k (p) = − log eζc,k (p)
+
+eζc,k (p) +∑︁ n∈Q c eζc,k (n) ,
+
+and Lcon is its average over classes, objects and positives. The alignment loss without negatives is ℓalign  
+
+> c,k
+
+(p) = 1 − cos( uc,k , p ). We say that a negative outranks the positive p if ζc,k (n) ≥ ζc,k (p).
+
+Proposition A1 (InfoNCE bounds mis-ranking; alignment does not) . With the notation above, the following hold. (a) For each positive p ∈ Pc,k and each γ ≥ 0,
+
+1[︂ ζc,k (p) − max 
+
+> n∈Q c
+
+ζc,k (n) ≤ γ]︂ ≤ ℓc,k (p)log(1 + e−γ ) . (11) 
+
+(b) If (c, k, p ) is drawn with the weights of the average that defines Lcon , then 
+
+Pr [︂ ζc,k (p) ≤ max 
+
+> n∈Q c
+
+ζc,k (n)]︂ ≤ Lcon 
+
+log 2 . (12) 
+
+(c) No function of the alignment loss bounds the probability in (12) : there are configurations with ℓalign  
+
+> c,k
+
+(p) = 0 for every positive and mis-ranking probability 1.Proof. (a) Let n⋆ = arg max n∈Q c ζc,k (n). Dropping all negatives but n⋆ from the denominator of ℓc,k (p) can only decrease it, so ℓc,k (p) ≥ log (︁ 1+ eζc,k (n⋆)−ζc,k (p))︁ . If ζc,k (n⋆) ≥ ζc,k (p)−γ, this gives ℓc,k (p) ≥ log(1+ e−γ ),and (11) holds with the indicator equal to 1; otherwise the indicator is 0 and ℓc,k (p) ≥ 0.
+
+(b) Take γ = 0 in (11), so that log(1 + e−γ ) = log 2 , and average both sides with the weights of Lcon : the average of the indicator is the probability in (12), and the average of ℓc,k (p) is Lcon .
+
+(c) Let every positive and every negative feature equal uc,k . Then ℓalign  
+
+> c,k
+
+(p) = 0 for every positive, while 
+
+ζc,k (p) = ζc,k (n) for every negative, so every positive is outranked and the probability in (12) is 1. 19 Remark A7 . Empirically, replacing the contrastive loss by the alignment loss, with everything else unchanged, turns the mean gain of +3 .8 nAP over LwF on PASCAL VOC (YOLO11s, ϵ = 0 .5) into a mean loss of 2.2
+
+(Sec. C.7), consistent with the proposition: only the negatives push background features away from uc,k .The proposition concerns feature-space ranking; the detector’s novel logit is a linear read-out of the same features, so separation in feature space is necessary for, but does not by itself guarantee, separation of the logits. 
+
+# B DBOD: Implementation details 
+
+We provide implementation details of our DBOD below. Our code is available at https://github.com/ dtnguyen0304/DBOD .
+
+# B.1 Trained parameters and schedules 
+
+YOLO11s. The backbone ψ is layers 0–10 of YOLO11s (5.4 M parameters), frozen together with all batch-normalisation statistics. The trunk ϕ is the neck and the detection head (4.0 M parameters), which are trained; the novel rows are added to the last classification convolution of each detection scale. The rest of the recipe is given in Sec. 5. 
+
+Deformable DETR. On VOC every instance of Deformable DETR was trained for 750 iterations (Sec. 5). On COCO, 750 iterations left every method at nAP below 1, so all methods there used 3000 iterations and a learning rate of 10 −3 on the class layers, with the VOC recipe otherwise. All instances of Deformable DETR trained the same parameters, the encoder input projections and the class layers (about 5.8 M parameters), which are the trainable parts of Incremental-DETR. 
+
+Guidance module. Figure 2 shows the design of the guidance module g. Each annotated novel object is cropped and placed on a 224 × 224 canvas as described in the paragraph “Exemplar guidance” (Sec. 4); the canvas is filled with the ImageNet mean colour. The frozen MAE ViT-B/16 encoder processes only the 
+
+16 ×16 patches that are at least half covered by the crop (at least four patches) and returns their 768-d output tokens after its final layer normalisation. The number nk of these tokens depends on the size and shape of object k in the canvas, between 4 and 196. Since the MAE encoder is frozen, the tokens of an object never change; they are computed once, before the adaptation. In g, every token is projected to d dimensions by a linear layer followed by layer normalisation. The token sequences of all objects are padded to 196 positions, a learnt summary token is prepended, and the sequence passes through two pre-norm transformer layers (four heads, feed-forward width 2d, dropout 0.1), in which the padding positions are masked. Every object therefore gives one vector of the same dimension, whatever its nk. The output at the summary token, after a final layer normalisation, is the guided vector uc,k . The width d is that of the detector’s object features: for YOLO11, the input of the last classification convolution ( d = 64 , 128, 256, 256 and 384 for YOLO11n, s, m, l and x); for Deformable DETR, the final decoder output of a query ( d = 256 ). To fit g, the detector is frozen and the positives and negatives of eight training batches are collected; g is then trained on Lcon for 500 steps before training and 100 steps every 25 iterations afterwards. Each step uses 512 positives and 2048 negatives sampled from the collected sets, and AdamW with learning rate 10 −3 and weight decay 10 −2.
+
+# B.2 Drift budget and outer search 
+
+The drift U compares the class logits and the box outputs of the base classes (for YOLO11, the distribution-focal box logits), weighted by the source detector’s base-object confidence (Remark A2). We observed that, on VOC split 1 with K = 10 , runs that meet a uniform-weight budget of 0.25 drift about 14 × more on base-object anchors than on average. Therefore, a uniform budget would hide most of the change on base objects. Algorithm 1 summarises the method. The outer search trains one model to completion at each μ it tries, with μ fixed during training, and looks for the smallest μ that meets the budget by bisection on log μ, i.e., by repeatedly halving an interval of log μ that contains it. Starting from a bracket [μlo , μ hi ] ([0 .1, 10] in our 20 1. Exemplar tokens of object k (the MAE is frozen, so the tokens never change: they are computed once, before the adaptation)                              
+
+> K-shot image, object kof class c
+> object crop on a
+> 224 ×224 canvas
+> nkpatches ≥50% covered (outlined; here nk= 140 )
+> MAE ViT
+> ViT-B/16, frozen
+> nkpatch tokens
+> ∈Rnk×768
+> 2. Guidance module g(trained, in alternation with the detector)
+> Linear 768 →d
+> + LayerNorm pad to 196 tokens, prepend summary token 2 pre-norm transformer layers (4 heads, FFN 2d)LayerNorm at summary token guided vector
+> uc,k ∈Rd
+> padding masked in the attention: one vector of dimension dfor any nk
+> Lcon
+> contrastive (InfoNCE)
+> positives Pc,k : detector features of object k(assigned anchors or matched queries) negatives Qc: hard unassigned anchors or queries, and objects of the other novel classes
+
+Figure 2: The guidance module g, on the one-shot cow of PASCAL VOC split 1, with the conventions of Fig. 1 (blue: frozen, orange: trained, green: loss). Step 1: the exemplar tokens of a labelled object. The frozen MAE encoder sees only the nk patches that are at least half covered by the object crop (outlined; the faded patches contain only canvas); nk varies from object to object. Because the encoder is frozen, the tokens are computed once, before the adaptation. Step 2: g maps the nk tokens to the guided vector uc,k in the detector’s feature space ( d = 128 for YOLO11s, 256 for Deformable DETR); padding to 196 positions with masked attention makes the output independent of nk. Step 3: the contrastive loss Lcon pulls the detector’s features of object k towards uc,k and away from the negatives; g and the detector are updated in alternation on this loss. experiments), it trains a model at the geometric midpoint μ = √μlo μhi . If this model meets the budget, 
+
+UT ≤ ϵ, the smallest feasible μ is at most μ, and μ becomes the new upper end μhi ; otherwise it becomes the new lower end μlo . Each run thus halves the bracket on a logarithmic scale; after four runs, the search returns the feasible model with the smallest μ tried. If no μ tried meets the budget, it trains and returns a model at the top of the initial bracket. The search is run on one training seed. The other seeds are trained at the selected μ, raised by one further step ( ×1.33 , the ratio of the final bracket) if they exceed the budget. Four runs narrow the bracket to a factor of 100 1/16 ≈ 1.33 around the smallest feasible μ. This is comparable to the variation between training seeds: at the selected μ, the other seeds sometimes exceed the budget slightly and need one further step of this size. A finer search would cost a full training run per step without making the selected μ more reliable. Table 6 replays the search on seed 0 of our method’s cells in Tables 1 and 3, stopping it after one to four runs; no model was trained for this, since every model the shorter searches return was among the four runs. From three to four runs, the share of the budget used rises from 0.89 to 0.94 on VOC (0.94 to 0.97 on COCO), while the returned model changes by only 0.33 bAP50 and 0.25 nAP50 on average (0.10 and 0.04 AP on COCO). The guarantee of Theorem 1 concerns the returned model, whose drift is measured after training, so it holds whether or not a training run reaches a minimiser of the Lagrangian. The δ-minimiser assumption of Theorem 2 enters only its statement that the returned model is close to the best feasible one, and the bisection relies on the drift falling as μ grows; for trained networks we establish this empirically, not by Proposition 2, at every K and for both detectors (Sec. C.11). One training at a fixed μ takes 750 iterations, about 9 minutes for YOLO11s at K = 1 and 12 at K = 10 on one GPU in our runs, so a search of four trainings takes under an hour per setting, comparable to sweeping LwF over four values of λ.Bisection relies on the drift not increasing with μ. Then a model that meets the budget at μ also meets it at every larger μ, and one that violates it at μ also violates it at every smaller μ, so the discarded half of the bracket cannot contain the smallest feasible μ. For exact minimisers, this follows from Proposition 2(b) with 
+
+λ = μ (see the beginning of its proof). It also implies that, among the feasible models tried, the one with the smallest μ has the largest drift, hence the smallest slack ξ and the smallest bound μ ξ in Theorem 2(a). 21 Algorithm 1 DBOD: drift-budgeted few-shot adaptation 
+
+Require: source detector θS ; K-shot set T ; budget ϵ; bracket [μlo , μ hi ]; α 
+
+> 1:
+
+function Train (μ) 
+
+> 2:
+
+θ ← θS ; add CN novel rows (zero weights, prior bias); freeze backbone ψ and BN statistics  
+
+> 3:
+
+encode every K-shot object crop with the frozen MAE into patch tokens  
+
+> 4:
+
+for each epoch do  
+
+> 5:
+
+guidance step: fit g to the current object features (detector frozen); uc,k ← g(tokens of object k) 
+
+> 6:
+
+for each batch x of augmented K-shot images do  
+
+> 7:
+
+F ← L T 
+
+> N
+
+(θ; x) + αLcon (θ; x); U ← drift (1) of θ from θS on x 
+
+> 8:
+
+gradient step on F + μU , i.e., on Λ( ·, μ ) ▷ base rows: no gradient from F 
+
+> 9:
+
+end for  
+
+> 10:
+
+end for  
+
+> 11:
+
+return θ, UT (θ) on the un-augmented K-shot images  
+
+> 12:
+
+end function  
+
+> 13:
+
+for four iterations do ▷ bisection on log μ 
+
+> 14:
+
+μ ← √μlo μhi ; (θμ, U μ) ← Train (μ) 
+
+> 15:
+
+if Uμ ≤ ϵ then μhi ← μ else μlo ← μ 
+
+> 16:
+
+end for  
+
+> 17:
+
+if no μ tried meets the budget then ▷ μ hi is then the top of the initial bracket  
+
+> 18:
+
+(θμhi , U μhi ) ← Train (μhi ) 
+
+> 19:
+
+end if  
+
+> 20:
+
+return θμhi ▷ otherwise μhi is the smallest feasible μ tried Table 6: The outer search stopped after one to four runs, on seed 0 of our method’s cells in Tables 1 and 3 (VOC splits 1–3 at ϵ ∈ { 1, 0.5} and COCO at ϵ ∈ { 0.5, 0.25 }, every K). Feasible: cells in which a model meeting the budget has been found; drift /ϵ : share of the budget used by the returned model; |∆bAP |,
+
+|∆nAP |: mean absolute difference from the model returned after four runs, over the feasible cells.                                          
+
+> PASCAL VOC (AP50) COCO (AP) Runs feasible drift /ϵ |∆bAP ||∆nAP |feasible drift /ϵ |∆bAP ||∆nAP |
+> 119/30 0.67 2.74 0.80 4/6 0.77 0.71 1.11 225/30 0.79 0.96 1.08 5/6 0.84 0.55 0.28 326/30 0.89 0.33 0.25 5/6 0.94 0.10 0.04 430/30 0.94 0.00 0.00 6/6 0.97 0.00 0.00
+
+Within one run, the term μU plays the same role as the LwF penalty: it keeps the base outputs of the adapted detector close to those of the source. It uses a weighted L1 distance on both class and box outputs, whereas LwF uses a temperature-scaled KL divergence on the class scores only. The two differ in how the strength is set: μ is not a weight tuned by the user but the multiplier that meets the budget ϵ, found by the search. 
+
+# C Additional results 
+
+# C.1 Compared methods 
+
+The tables of this section compare the methods of Sec. 5. All of them were run by us from the same source model, on the same K-shot images and with the same schedule, so that differences come from the methods alone. • Fine-tune all : the shared trunk and the novel rows were trained on the novel loss with no protection of the base classes; the high-forgetting end of every trade-off curve. • Frozen (iTFA) [6, 7]: only the final classification layer was trained, and its base rows were reset after 22 every step, so the base outputs were exactly preserved ( ϵ = 0 ). Its learning rate was tuned over 
+
+{4 × 10 −4, . . . , 4 × 10 −1} (4 × 10 −2 selected), since it trains far fewer parameters. • LwF [4]: LwF was designed for image classification: it keeps the outputs of the old classes close to those of the original model by distilling the original model’s softmax outputs at temperature T = 2 on the new-task images, with a fixed weight λ = 1 , after a warm-up stage in which only the new head is trained. We adapted it to the two detectors (YOLO11 and Deformable DETR) with as few changes as possible. (i) Both detectors score each class with its own sigmoid, so the soft targets, the source model’s base-class outputs at T = 2 , and the cross-entropy are binary per base class and summed over the base classes, instead of one softmax over the classes. (ii) The penalty is applied at every anchor (YOLO11) or query (Deformable DETR) and averaged over anchors and images, where LwF averages over images. (iii) LwF’s old-task outputs are the base rows of the classification layer and its new head is the added novel rows; its new-task loss is the detector’s novel detection loss, as for our method. As in LwF, only the class outputs are distilled: the box outputs, which LwF does not have, are not protected, whereas our drift includes them. The comparison at equal base AP accounts for this, since base boxes that LwF lets move lower its base AP. The warm-up stage was not used: LwF shared the schedule, the trained parameters and the K-shot images of every other method. Finally, instead of a single weight, λ was swept over {1, 10 , 100 , 1000 } on VOC, over {10 , 100 , 1000 , 10000 } on COCO, and over {10 , 100 , 1000 } for Deformable DETR, which traces LwF’s whole trade-off curve, so that each of our models can be compared with LwF at the same base AP. • iDETR-KD (Deformable DETR only): the incremental-stage distillation of Incremental-DETR [2], run source-free with its masked feature distillation, class distillation on the source’s pseudo-labels and its trainable parts; its self-supervised base stage requires the source data and was not used. A common scale s on its two distillation weights was swept. • Budget without guidance : ours without the guidance loss ( α = 0 ), with the same budget and search, which isolates the contribution of the exemplars. • Ours : the model returned by the search of Algorithm 1 at each budget ϵ; for Deformable DETR, fixed values of μ as in Sec. 5. Where a table reports a gain, it compares a model with LwF at the same base AP (Sec. 5). Each LwF weight λ gives one point (bAP, nAP). We drop the points that another weight beats on both bAP and nAP, and join the remaining points by straight lines; this is the LwF curve. The gain of a model with base AP b
+
+is its novel AP minus the novel AP of the curve at b. If b is below every LwF point, the curve’s value is that of the LwF point with the lowest base AP, which keeps more base AP than the model. If b is above every LwF point, no LwF weight keeps that much base AP, no comparison at equal base AP is possible, and the table shows a dash. 
+
+# C.2 Per-split results on PASCAL VOC 
+
+Table 7 gives the results of Table 1 for each of the three VOC splits; Table 1 averages them. 
+
+# C.3 Standard deviations over seeds 
+
+Tables 8–10 give the sample standard deviation over the three training seeds of every setting in Tables 1, 3 and 4: YOLO11s on PASCAL VOC, per split (Table 8), YOLO11s on COCO (Table 9), and Deformable DETR on VOC split 1 and COCO (Table 10). With YOLO11s, the base AP of a setting varies by at most 2.2 points between seeds and the novel AP by at most 3.1 on VOC, and by at most 1.2 and 0.5 on COCO; with Deformable DETR, by at most 0.4 and 1.5. 
+
+# C.4 Variation over K-shot samples 
+
+Our experiments (Sec. 5) follow the protocol of TFA [6] and adapt on the standard K-shot list of each setting; the three seeds change only the training. With so few annotated objects, the results can also depend on 23 Table 7: YOLO11s: bAP / nAP on PASCAL VOC per split, mean over three seeds. 
+
+Method K=1 K=2 K=3 K=5 K=10 
+
+Split 1 
+
+Fine-tune all 3.6 / 20.9 7.4 / 18.6 8.7 / 23.8 9.9 / 30.7 11.2 / 38.3 Frozen (iTFA) 79.9 / 13.6 79.9 / 5.1 79.9 / 13.1 79.9 / 6.8 79.9 / 11.6 LwF λ=1 65.7 / 22.1 66.3 / 21.4 62.9 / 26.2 62.8 / 37.5 64.1 / 42.4 LwF λ=10 72.0 / 24.7 71.4 / 23.6 68.8 / 29.0 67.5 / 37.7 68.7 / 42.9 LwF λ=100 76.8 / 23.8 77.0 / 20.7 76.4 / 23.8 76.0 / 31.6 76.1 / 40.9 LwF λ=1000 79.3 / 21.5 79.1 / 14.7 79.1 / 22.1 79.1 / 22.9 79.5 / 36.6 Budget w/o guidance, ϵ=1 70.2 / 13.9 66.9 / 12.0 68.4 / 18.8 68.3 / 27.5 71.4 / 35.9 Budget w/o guidance, ϵ=0 .5 75.8 / 14.7 76.6 / 12.0 77.4 / 17.1 77.2 / 23.8 79.0 / 33.2 
+
+Ours , ϵ=2 68.2 / 26.7 67.8 / 19.2 66.9 / 28.3 65.6 / 33.7 67.2 / 42.1 
+
+Ours , ϵ=1 71.8 / 26.9 74.6 / 28.7 72.3 / 32.1 71.5 / 40.2 74.2 / 44.9 
+
+Ours , ϵ=0 .5 77.6 / 30.1 77.9 / 27.3 77.5 / 31.6 77.6 / 38.4 78.2 / 41.8 
+
+Ours , ϵ=0 .25 79.1 / 25.6 79.6 / 17.8 79.5 / 27.6 79.7 / 28.9 79.9 / 34.0 
+
+Split 2 
+
+Fine-tune all 1.6 / 8.6 4.1 / 10.3 6.7 / 20.1 6.4 / 19.2 5.8 / 26.9 Frozen (iTFA) 79.9 / 4.3 79.9 / 3.0 79.9 / 9.8 79.9 / 3.3 80.0 / 4.0 LwF λ=1 60.5 / 10.3 60.5 / 12.1 59.2 / 22.4 56.3 / 20.8 55.4 / 29.7 LwF λ=10 69.2 / 8.2 67.8 / 12.0 65.8 / 22.9 64.9 / 20.3 64.9 / 28.4 LwF λ=100 76.7 / 8.2 75.6 / 10.9 74.7 / 20.7 75.0 / 22.9 75.0 / 31.1 LwF λ=1000 78.5 / 12.1 78.0 / 8.9 78.4 / 17.9 78.4 / 19.2 78.7 / 30.8 Budget w/o guidance, ϵ=1 69.1 / 8.4 62.2 / 10.5 62.3 / 18.5 66.1 / 17.6 69.5 / 24.3 Budget w/o guidance, ϵ=0 .5 76.4 / 9.4 75.4 / 11.1 74.4 / 20.2 77.6 / 18.5 78.9 / 24.3 
+
+Ours , ϵ=2 58.9 / 6.3 56.2 / 8.0 56.5 / 16.9 60.0 / 23.4 62.4 / 31.1 
+
+Ours , ϵ=1 68.0 / 9.1 67.5 / 10.4 65.0 / 23.0 71.1 / 26.4 71.7 / 32.9 
+
+Ours , ϵ=0 .5 77.0 / 11.5 75.4 / 11.1 74.6 / 23.3 77.1 / 24.7 78.5 / 29.5 
+
+Ours , ϵ=0 .25 79.1 / 10.7 79.0 / 9.1 78.9 / 19.0 79.6 / 13.3 79.8 / 21.4 
+
+Split 3 
+
+Fine-tune all 3.5 / 14.7 7.6 / 17.1 7.3 / 24.8 6.6 / 26.4 9.4 / 32.7 Frozen (iTFA) 80.9 / 7.3 80.9 / 5.2 80.9 / 4.5 80.9 / 4.1 80.9 / 3.0 LwF λ=1 67.0 / 17.5 66.6 / 19.2 62.4 / 24.4 64.2 / 29.6 63.4 / 34.7 LwF λ=10 73.4 / 17.4 72.4 / 21.5 69.5 / 22.1 69.9 / 27.8 68.8 / 33.8 LwF λ=100 78.4 / 15.3 78.2 / 19.5 77.6 / 24.9 77.6 / 31.7 77.3 / 34.7 LwF λ=1000 79.9 / 11.9 80.2 / 15.6 79.9 / 20.8 80.1 / 23.8 80.2 / 32.4 Budget w/o guidance, ϵ=1 69.1 / 10.7 69.1 / 17.3 62.4 / 16.6 66.3 / 23.9 67.9 / 31.3 Budget w/o guidance, ϵ=0 .5 77.5 / 11.6 78.1 / 15.0 73.1 / 21.8 78.3 / 25.3 78.9 / 30.4 
+
+Ours , ϵ=2 63.7 / 16.6 65.4 / 18.0 62.7 / 26.5 65.7 / 33.6 65.5 / 36.5 
+
+Ours , ϵ=1 72.6 / 17.5 73.7 / 19.4 73.1 / 28.2 73.4 / 30.7 73.6 / 36.8 
+
+Ours , ϵ=0 .5 78.4 / 20.9 78.1 / 19.9 77.3 / 27.8 79.0 / 29.6 79.2 / 33.9 
+
+Ours , ϵ=0 .25 80.4 / 23.8 80.6 / 17.3 80.5 / 21.7 80.8 / 20.2 80.7 / 26.2 
+
+24 Table 8: YOLO11s on PASCAL VOC: standard deviation over three seeds of bAP50 / nAP50, per split. 
+
+Method K=1 K=2 K=3 K=5 K=10 
+
+Split 1 
+
+Fine-tune all 1.6 / 0.9 0.2 / 2.0 1.3 / 1.1 0.7 / 1.1 0.7 / 0.5 Frozen (iTFA) 0.0 / 0.1 0.0 / 0.7 0.0 / 0.6 0.0 / 0.3 0.0 / 0.4 LwF λ=1 0.6 / 2.2 0.3 / 1.4 0.6 / 0.9 1.1 / 2.0 0.8 / 3.1 LwF λ=10 0.1 / 1.7 0.3 / 2.0 0.3 / 2.1 0.9 / 0.6 0.4 / 0.9 LwF λ=100 0.2 / 1.3 0.2 / 1.0 0.2 / 1.8 0.1 / 0.9 0.1 / 0.4 LwF λ=1000 0.0 / 1.4 0.2 / 0.9 0.2 / 0.5 0.1 / 0.9 0.1 / 1.4 Budget w/o guidance, ϵ=1 1.1 / 2.2 1.3 / 1.1 0.7 / 0.9 1.2 / 0.6 0.2 / 1.2 Budget w/o guidance, ϵ=0 .5 0.7 / 3.1 0.2 / 0.7 0.1 / 0.7 0.8 / 1.7 0.2 / 0.7 
+
+Ours , ϵ=2 0.4 / 1.2 0.7 / 1.2 0.7 / 1.7 1.0 / 1.0 1.5 / 2.0 
+
+Ours , ϵ=1 0.3 / 1.1 0.4 / 0.5 0.2 / 0.8 0.7 / 0.6 0.3 / 0.9 
+
+Ours , ϵ=0 .5 0.0 / 0.7 0.2 / 1.1 0.1 / 1.0 0.1 / 1.2 0.3 / 0.5 
+
+Ours , ϵ=0 .25 0.1 / 0.5 0.0 / 0.9 0.1 / 1.9 0.1 / 0.8 0.0 / 1.1 
+
+Split 2 
+
+Fine-tune all 0.3 / 0.5 0.7 / 1.1 0.6 / 0.2 1.8 / 1.0 0.5 / 1.5 Frozen (iTFA) 0.0 / 0.1 0.0 / 0.1 0.0 / 0.5 0.0 / 0.1 0.0 / 0.2 LwF λ=1 0.7 / 0.4 0.3 / 0.3 0.5 / 0.5 1.1 / 1.8 0.4 / 1.3 LwF λ=10 0.3 / 0.7 0.3 / 0.5 0.5 / 0.2 0.5 / 0.9 0.6 / 1.4 LwF λ=100 0.1 / 0.9 0.2 / 1.3 0.3 / 0.7 0.1 / 0.6 0.4 / 0.3 LwF λ=1000 0.1 / 0.7 0.3 / 0.6 0.1 / 0.3 0.2 / 1.4 0.2 / 0.7 Budget w/o guidance, ϵ=1 1.1 / 1.2 0.5 / 0.6 0.4 / 0.4 0.5 / 1.2 0.5 / 1.2 Budget w/o guidance, ϵ=0 .5 0.2 / 1.6 0.4 / 0.5 0.1 / 1.2 0.0 / 1.5 0.1 / 1.6 
+
+Ours , ϵ=2 1.6 / 1.4 0.3 / 0.8 0.9 / 1.1 0.8 / 1.7 1.1 / 2.0 
+
+Ours , ϵ=1 0.3 / 0.7 1.7 / 0.5 0.5 / 0.9 0.6 / 0.6 0.4 / 1.2 
+
+Ours , ϵ=0 .5 0.2 / 0.4 0.8 / 0.4 0.1 / 1.5 0.1 / 1.0 0.1 / 1.3 
+
+Ours , ϵ=0 .25 0.2 / 1.1 0.0 / 0.8 0.2 / 0.9 0.1 / 1.5 0.0 / 1.2 
+
+Split 3 
+
+Fine-tune all 1.1 / 1.4 0.4 / 1.1 1.9 / 1.1 0.9 / 0.9 0.6 / 0.2 Frozen (iTFA) 0.0 / 0.1 0.0 / 0.2 0.0 / 0.2 0.0 / 0.1 0.0 / 0.2 LwF λ=1 0.5 / 2.4 0.2 / 1.3 0.9 / 1.5 1.2 / 0.5 0.0 / 0.9 LwF λ=10 0.3 / 0.7 0.2 / 1.2 0.4 / 0.5 0.4 / 1.3 0.5 / 1.4 LwF λ=100 0.1 / 1.0 0.2 / 1.3 0.1 / 1.5 0.2 / 0.9 0.2 / 1.7 LwF λ=1000 0.1 / 0.2 0.2 / 0.5 0.1 / 1.0 0.1 / 1.1 0.1 / 1.5 Budget w/o guidance, ϵ=1 0.5 / 1.0 2.2 / 0.6 1.8 / 0.9 1.6 / 1.7 0.5 / 0.5 Budget w/o guidance, ϵ=0 .5 0.3 / 1.5 0.3 / 0.6 0.9 / 0.5 0.4 / 0.8 0.2 / 0.3 
+
+Ours , ϵ=2 1.3 / 1.3 0.3 / 0.8 0.2 / 1.4 1.0 / 0.3 1.3 / 1.3 
+
+Ours , ϵ=1 0.5 / 0.9 0.3 / 0.4 0.4 / 0.5 0.1 / 0.2 0.8 / 0.9 
+
+Ours , ϵ=0 .5 0.2 / 0.8 0.4 / 1.2 0.1 / 1.3 0.1 / 0.5 0.3 / 1.4 
+
+Ours , ϵ=0 .25 0.1 / 1.0 0.1 / 1.2 0.0 / 1.6 0.1 / 0.3 0.0 / 0.1 
+
+Table 9: YOLO11s on COCO 60/20: standard deviation over three seeds of bAP / nAP (COCO AP). 
+
+Method K=1 K=5 K=10 K=30 
+
+Fine-tune all 0.1 / 0.4 1.2 / 0.3 0.3 / 0.2 0.5 / 0.1 Frozen (iTFA) 0.1 / 0.1 0.0 / 0.1 0.1 / 0.1 0.0 / 0.1 LwF λ=10 0.3 / 0.3 0.6 / 0.5 0.3 / 0.5 0.1 / 0.1 LwF λ=100 0.3 / 0.2 0.2 / 0.2 0.3 / 0.2 0.2 / 0.1 LwF λ=1000 0.1 / 0.1 0.2 / 0.3 0.1 / 0.2 0.2 / 0.1 LwF λ=10000 0.3 / 0.2 0.3 / 0.3 0.4 / 0.2 0.3 / 0.2 Budget w/o guidance, ϵ=0 .5 0.2 / 0.4 0.5 / 0.2 0.2 / 0.2 0.1 / 0.0 
+
+Ours , ϵ=0 .5 0.7 / 0.2 0.2 / 0.1 0.1 / 0.1 0.1 / 0.2 
+
+Ours , ϵ=0 .25 0.3 / 0.1 0.0 / 0.2 0.0 / 0.1 0.0 / 0.5 
+
+25 Table 10: Deformable DETR: standard deviation over three seeds of bAP / nAP (VOC split 1: AP50; COCO: COCO AP). 
+
+VOC split 1 (bAP / nAP) COCO (bAP / nAP) Method K=1 K=5 K=10 K=1 K=5 K=10 
+
+Frozen (iTFA) 0.0 / 0.2 0.0 / 0.1 0.0 / 0.1 0.0 / 0.0 0.0 / 0.0 0.0 / 0.1 LwF λ=10 0.1 / 1.2 0.1 / 0.3 0.1 / 0.2 0.1 / 0.0 0.0 / 0.0 0.1 / 0.1 LwF λ=100 0.0 / 0.5 0.0 / 0.4 0.1 / 0.5 0.0 / 0.0 0.0 / 0.1 0.0 / 0.1 LwF λ=1000 0.0 / 0.1 0.0 / 0.5 0.0 / 0.7 0.0 / 0.0 0.0 / 0.0 0.0 / 0.0 iDETR-KD s=1 0.1 / 0.3 0.0 / 0.9 0.0 / 0.5 0.1 / 0.0 0.1 / 0.0 0.1 / 0.1 iDETR-KD s=10 0.0 / 0.1 0.0 / 0.1 0.1 / 0.2 0.0 / 0.0 0.0 / 0.0 0.1 / 0.1 
+
+Ours μ=0 .1 0.4 / 0.5 0.2 / 0.9 0.1 / 0.6 0.1 / 0.1 0.0 / 0.1 0.3 / 0.1 
+
+Ours μ=0 .316 0.0 / 0.6 0.1 / 0.4 0.1 / 0.5 0.1 / 0.0 0.2 / 0.0 0.1 / 0.1 
+
+Ours μ=1 0.1 / 0.4 0.0 / 0.7 0.1 / 0.3 0.0 / 0.1 0.1 / 0.1 0.1 / 0.1 
+
+Ours μ=3 .16 0.0 / 0.1 0.0 / 0.6 0.0 / 0.2 0.0 / 0.0 0.0 / 0.1 0.0 / 0.2 
+
+Ours μ=10 0.0 / 0.0 0.1 / 1.5 0.0 / 0.3 0.0 / 0.0 0.0 / 0.1 0.0 / 0.1 
+
+which images are drawn. We therefore repeated the experiments on VOC split 1 at K = 1 and K = 10 on five further random K-shot lists, with training seed 0 and the same settings as in Sec. 5 for both detectors. For YOLO11s, these are our method and the budget without guidance at ϵ = 0 .5 with the same search over μ,LwF at its four weights, Fine-tune all and Frozen. For Deformable DETR, they are those of Table 4: Frozen, LwF at λ ∈ { 10 , 100 , 1000 } and our method at the three middle values of its sweep, μ ∈ { 0.316 , 1, 3.16 }. All methods of a sample and K were trained on the same machine. Tables 11 (YOLO11s) and 12 (Deformable DETR) give the mean and standard deviation over the five samples and, per sample, the nAP50 gain over LwF at equal bAP50, computed as in Sec. 5. With YOLO11s, the budget without guidance falls below LwF on all 10 pairs of sample and K (−4.1
+
+nAP50 on average at K = 1 and −3.8 at K = 10 ), whereas our method, at the same ϵ, is above LwF on all five samples at K = 1 (+1 .8 on average) and on four of the five at K = 10 (+1 .9). The guidance thus raises the nAP50 gain over the budget without guidance on every sample. Table 11: YOLO11s on VOC split 1 over five random K-shot samples (training seed 0), Sec. C.4. Top: mean ± standard deviation over the samples of bAP50 / nAP50 on VOC2007 test. Bottom: per sample, the nAP50 gain over LwF at equal bAP50 for the budget without guidance and our method ( ϵ = 0 .5); the means are computed before rounding. 
+
+K=1 K=10 
+
+Method bAP50 nAP50 bAP50 nAP50 Fine-tune all 4.0 ±2.4 18.8 ±7.5 8.7 ±2.8 37.7 ±3.9 
+
+Frozen (iTFA) 79.8 ±0.2 12.5 ±3.5 79.9 ±0.0 16.0 ±1.7 
+
+LwF λ=1 66.3 ±0.3 21.4 ±8.2 60.4 ±2.4 40.2 ±4.9 
+
+LwF λ=10 72.2 ±0.9 23.3 ±8.6 68.6 ±2.7 43.8 ±4.4 
+
+LwF λ=100 76.6 ±0.8 24.3 ±7.7 76.4 ±0.8 44.4 ±3.2 
+
+LwF λ=1000 78.5 ±0.4 23.4 ±6.3 78.9 ±0.5 43.2 ±2.7 
+
+Budget w/o guidance, ϵ=0 .5 70.5 ±3.0 20.9 ±6.7 77.1 ±1.0 40.2 ±2.3 
+
+Ours , ϵ=0 .5 73.6 ±3.1 26.8 ±6.3 77.3 ±0.7 45.9 ±3.1 
+
+Sample 
+
+K Method 1 2 3 4 5 Mean 1 w/o guidance −3.6 −4.6 −3.1 −4.6 −4.8 −4.1
+
+Ours +3 .7 +1 .7 +1 .5 +0 .6 +1 .2 +1 .8
+
+10 w/o guidance −3.7 −3.1 −4.2 −2.8 −5.2 −3.8
+
+Ours +5 .1 +1 .0 +1 .5 +2 .1 −0.1 +1 .9
+
+26 With Deformable DETR, at K = 10 , our method is above LwF at equal bAP50 on all five samples at 
+
+μ = 0 .316 and μ = 1 (+0 .8 and +1 .2 nAP50 on average) and, at μ = 3 .16 , on three of the four samples with a defined gain ( +0 .7); on the remaining sample (sample 2), it keeps more base AP than every LwF model, so the gain is not defined, and its nAP50 is above that of the LwF model with the highest bAP50. These mean gains are in the range found on the standard list (Sec. 6, 0.7 to 1.9). At K = 1 , as on the standard list, the methods do not separate: the mean gain is −0.1, +0 .5 and +0 .2 for the three values of μ, and our method is above LwF on two to four of the five samples. Table 12: Deformable DETR on VOC split 1 over five random K-shot samples (training seed 0), Sec. C.4. Top: mean ± standard deviation over the samples of bAP50 / nAP50 on VOC2007 test. Bottom: per sample, the nAP50 gain of our method over LwF ( λ ∈ { 10 , 100 , 1000 }) at equal bAP50; n/a: no LwF model reaches the model’s bAP50, so the gain is not defined; the model’s nAP50 is above that of the LwF model with the highest bAP50. The means are over the samples with a defined gain.                                                                                                                 
+
+> K=1 K=10
+> Method bAP50 nAP50 bAP50 nAP50 Frozen (iTFA) 75.9 ±0.0 6.4 ±2.7 75.8 ±0.0 17.6 ±2.2
+> LwF λ=10 74.1 ±0.7 9.3 ±2.5 74.3 ±0.2 17.4 ±1.8
+> LwF λ=100 75.5 ±0.3 8.6 ±2.5 75.5 ±0.1 16.2 ±1.5
+> LwF λ=1000 75.8 ±0.1 7.7 ±3.0 75.7 ±0.1 12.8 ±0.6
+> Ours μ=0 .316 73.7 ±0.2 9.2 ±2.7 74.5 ±0.2 18.0 ±1.8
+> Ours μ=1 75.0 ±0.2 9.3 ±2.6 75.1 ±0.1 17.7 ±1.9
+> Ours μ=3 .16 75.7 ±0.1 8.1 ±2.5 75.6 ±0.2 15.9 ±1.5
+> Sample
+> KOurs 12345Mean 1μ=0 .316 +0 .3−0.2−0.8−0.1+0 .1−0.1
+> μ=1 +0 .2+0 .5+0 .8−0.3+1 .4+0 .5
+> μ=3 .16 −0.2+1 .3−0.1−0.7+0 .7+0 .2
+> 10 μ=0 .316 +0 .1+1 .7+0 .6+0 .6+1 .2+0 .8
+> μ=1 +0 .2+1 .9+2 .0+0 .3+1 .4+1 .2
+> μ=3 .16 +0 .5n/a +0 .8−0.4+1 .9+0 .7
+
+# C.5 Where the drift goes: drift and interference, and the margin profiles 
+
+This section details results (i) and (iii) of “Where the drift goes” in Sec. 6. We used the 75 VOC models of Table 5: splits 1–3, every K and seed 0, for three methods. These were ours and the budget without guidance at ϵ ∈ { 0.5, 1}, and LwF at λ ∈ { 100 , 1000 }. All models were evaluated on VOC2007 test with all-point AP50. These analyses use the test images and their labels, so they serve only to interpret the results: DBOD uses none of them, neither in training nor when the outer search selects μ.
+
+(i) Drift and interference. Scoring every box with the base rows only (bAP B ) splits the loss of base AP into the two parts of (8). Averaged over the models of each method, the loss is 7.1 points for ours, of which 6.6 are drift and 0.5 interference; 11.6 for the budget without guidance (11.6 drift, 0.0 interference); and 2.8 for LwF (2.6 drift, 0.2 interference). Almost all of the loss is therefore drift, the part the budget acts on. Ours has the most interference, as expected when the novel rows score higher, but on average it is less than a tenth of the loss. Table 13 gives the split per K: the interference part is at most 0.9 points in every setting. The losses are not comparable across methods, since the models reach different novel AP; the comparison at equal base AP is that of Sec. 6. At the same budgets, ours loses less base AP than the budget without guidance at every K.27 Table 13: Loss of base AP (all-point AP50 on VOC2007 test, source minus adapted) split into its drift and interference parts, loss = drift + interference, mean over the 75 VOC models of Table 5 (splits 1–3, seed 0; ours and the budget without guidance at ϵ ∈ { 0.5, 1}, LwF at λ ∈ { 100 , 1000 }).                         
+
+> Method K=1 K=2 K=3 K=5 K=10 Mean
+> Ours 7.6 = 7.2 + 0.4 7.1 = 6.7 + 0.4 8.7 = 8.5 + 0.2 6.6 = 5.7 + 0.9 5.7 = 5.0 + 0.8 7.1 = 6.6 + 0.5 Budget w/o guidance 10.4 = 10.4 + 0.0 12.6 = 12.6 + 0.0 14.3 = 14.3 + 0.0 11.6 = 11.6 + 0.0 9.1 = 9.1 + 0.0 11.6 = 11.6 + 0.0 LwF 2.4 = 2.3 + 0.1 2.7 = 2.6 + 0.2 2.9 = 2.8 + 0.1 3.0 = 2.8 + 0.2 2.9 = 2.6 + 0.2 2.8 = 2.6 + 0.2
+
+(iii) Margin profiles. Recall from Proposition 1 that the margin profile mc(γ) of a base class c is the fraction of (true positive, false positive) pairs of the source model whose logit margin zp − zn is at most γ.Its value at γ = 0 is the fraction of pairs that the source ranks wrongly, 1 − AUC ; its values at γ = 1 and 
+
+γ = 2 are the fractions of pairs that a drift of one or two logits could reorder. Averaged over the base classes, the source models rank their detections well: mc(0) = 0 .03 (AUC 0.97 on every split), mc(1) = 0 .05 and 
+
+mc(2) = 0 .08 . The false positives that matter most are those with a score of at least 0.05, since only these can become detections; their pairs are closer: mc(0) = 0 .13 –0.14 , mc(1) = 0 .20 –0.22 and mc(2) = 0 .31 –0.33 
+
+(splits 1–3). The adaptation changes the logits of the source detections by 0.8–2.3 on average (mean |ηi|): by 1.3 on the true and 0.8 on the false positives for LwF, and by about 2 on both for ours and the budget without guidance. Although these changes exceed one logit, the adapted models reorder only 1.5–4.5% of the pairs, i.e., the AUC falls by only 0.015–0.045 (LwF 0.015, ours 0.037, no guidance 0.045). The bound of Proposition 1, minimised over t, is much larger: 0.83 for LwF and 0.97–0.98 for ours and the budget without guidance. The reason is that most of the drift moves the true and false positives of a class in the same direction, which does not reorder them; the bound holds for any drift and cannot use this. Proposition 1 therefore explains the mechanism, that only the drift on pairs with small margins costs AP, but it does not predict the size of the loss. 
+
+# C.6 Which drift predicts the loss of base AP 
+
+Sec. C.5 shows that Proposition 1 explains the mechanism of the loss of base AP but does not predict its size; this section asks which part of the drift does. Table 14 relates parts of the drift on the K-shot images to the loss of base AP (bAP of the source minus bAP of the adapted model), by Spearman correlations over the 75 VOC models of Sec. C.5: splits 1–3, seed 0, K ∈ { 1, 2, 3, 5, 10 }, ours and the budget without guidance at ϵ ∈ { 0.5, 1}, and LwF at λ ∈ { 100 , 1000 }. Within each method, a larger drift UT goes with a larger loss (correlations 0.50–0.82). When the models of all three methods are taken together, however, UT
+
+no longer orders the loss ( −0.19 ). The reason is that LwF changes two kinds of output far more than ours, and neither costs base AP: the box logits, and the class logits of classes that are confidently absent (source logit below −5, score below 0.007 ). Changing these does not reorder the detections. The class drift on the remaining entries orders the loss across all three methods (0.67), as Proposition 1 predicts. The LwF loss (KL at T = 2 ) orders it best across methods (0.87), because by construction it is insensitive to logit changes at saturated scores. Used as the budget instead of UT , however, it gained only +0 .6 to +1 .4 nAP over LwF at equal base AP on VOC (mean over the settings of splits 1–3 with a gain, at budgets of 2 × 10 −4 and 
+
+8 × 10 −4), against +3 .8 for UT at ϵ = 0 .5.The lower part of Table 14 follows the chain of Proposition 1 on the 4952 images of VOC2007 test, which the method never sees. Here a detection is a box that the source model outputs for a base class after the score threshold and non-maximum suppression, whether it is a true or a false positive. We kept these detections fixed, labelled them true or false positives, and read the adapted model’s class logit for each of them. The change of a detection’s class logit, adapted minus source, is the ηi of Proposition 1, and its mean absolute value over the true and false positives is ¯ηP and ¯ηN . These mean changes, the margin bound evaluated with them, the measured loss of AUC and the AP loss from re-scoring the fixed detections all order the base-AP loss across the three methods. On these detections LwF drifts less than ours ( ¯ηP 1.35 versus 2.06 and ¯ηN
+
+0.79 versus 2.25), although its UT is several times larger. Its larger drift on the K-shot images therefore lies mostly in outputs that do not affect the detections: the box logits of anchors that are not detections, and the class logits of classes that are confidently absent. The base-only AP loss, the drift part of (8), orders the 28 total loss with correlation 1.00, so the interference part is small for all three methods. The bound itself held in all 1125 (model, class) pairs but is loose, 0.83–0.98 against a measured AUC loss of 0.015–0.045, because the mean changes ¯ηP and ¯ηN in it are about one logit or more: it orders the loss but does not predict its size. Table 14: Spearman correlation with the loss of base AP over the 75 VOC models of Table 5 (splits 1–3, every K, seed 0; ours and the budget without guidance at ϵ ∈ { 0.5, 1}, LwF at λ ∈ { 100 , 1000 }; number of models in brackets). Top: parts of the drift on the K-shot images; unsure class logits are entries whose source logit is at least −5. Bottom: quantities on the source model’s fixed detections on held-out images (analysis only). ¯ηP , ¯ηN : mean change of the class logit on the true and false positives, as in Proposition 1. 
+
+Drift measure Ours (25) No guidance (20) LwF (30) All (75) 
+
+UT (class + box logits) 0.82 0.50 0.69 −0.19 
+
+Box logits 0.82 0.57 −0.56 −0.31 
+
+Class logits 0.71 0.59 0.81 0.25 Class logits, unsure entries 0.80 0.69 0.72 0.67 LwF loss (KL, T = 2 ) 0.74 0.82 0.79 0.87 
+
+On the source model’s detections, held-out VOC2007 test images 
+
+Mean logit change on true positives, ¯ηP 0.85 0.73 0.74 0.80 Mean logit change on false positives, ¯ηN 0.73 0.78 0.83 0.86 
+
+¯ηN , false positives with score ≥ 0.05 0.78 0.73 0.88 0.90 Margin bound (Proposition 1), score ≥ 0.05 0.82 0.70 0.85 0.90 Measured AUC loss, score ≥ 0.05 0.94 0.86 0.95 0.96 AP loss, detections fixed and re-scored 0.94 0.91 0.94 0.98 Base-only AP loss (drift part of (8)) 0.95 0.99 0.99 1.00 
+
+Table 15: YOLO11s, ϵ = 0 .5: nAP50 gain on PASCAL VOC over the LwF curve at the same bAP50 (a dash marks a model with more base AP than any LwF setting), and the bAP50 / nAP50 of the alignment variant, mean over three seeds; the rows of the other two variants are in Table 7. Mean: over the settings with a gain; wins: settings with a positive gain. 
+
+nAP50 gain over LwF Alignment Split K No guidance Alignment Contrastive (ours) bAP50 / nAP50 1 1 −9.3 −4.8 +7 .0 76.9 / 18.9 2 −8.9 −5.7 +9 .2 77.5 / 13.5 3 −6.1 −4.3 +8 .4 77.9 / 18.5 5 −4.3 −1.9 +11 .4 77.6 / 25.3 10 −4.1 −3.4 +3 .5 78.7 / 34.3 2 1 −2.7 −1.7 −0.6 76.0 / 10.3 2 +0 .2 +0 .1 +0 .2 75.8 / 10.8 3 −0.6 −0.9 +2 .6 74.5 / 19.9 5 −1.5 −0.2 +4 .2 78.1 / 19.2 10 – – −1.4 79.1 / 24.7 3 1 −4.1 −0.4 +5 .6 77.3 / 15.4 2 −4.5 −2.6 +0 .4 78.4 / 16.5 3 −3.1 −1.9 +2 .9 73.2 / 23.1 5 −4.2 −0.9 +2 .3 79.0 / 26.5 10 −3.0 −2.5 +0 .7 79.1 / 30.7 Mean −4.0 −2.2 +3 .8
+
+Wins 1/14 1/14 13/15 
+
+29 C.7 Contrastive versus alignment guidance 
+
+The guidance uses a contrastive loss because, unlike an alignment loss, it bounds the probability that a negative outranks the object (Proposition A1(b) and (c)). The alignment variant replaces the contrastive loss ℓc,k (p) by ℓalign  
+
+> c,k
+
+(p) = 1 − cos( uc,k , p ) between each positive p of an object and the guided vector uc,k of that object, with no negatives; everything else (budget, search over μ, encoder, exemplars, α) was unchanged. On PASCAL VOC (Table 15), alignment lowers the mean gain over the LwF curve at equal base AP from 
+
++3 .8 to −2.2 nAP50, and it is above the curve in only 1 of 14 settings, against 13 of 15 for the contrastive loss; without guidance, the mean gain is −4.0. The guidance keeps one vector per object rather than one prototype per class. On COCO (Table 16), where the guidance losses are compared at the same budget 
+
+ϵ = 0 .5, each with its own search over μ, the picture is different. Alignment guidance is no better than no guidance at all: the two rows agree to within 0.2 AP everywhere. Contrastive guidance keeps 0.5–2.0 more base AP for 0.1–0.5 less novel AP, and it has the highest AP over all 80 classes at every K: under the same drift budget, it spends less of the budget on forgetting. Table 16: YOLO11s on COCO 60/20 at ϵ = 0 .5, each row with its own search over μ: bAP / nAP, and AP over all 80 classes, (60 bAP + 20 nAP) /80 ; mean over three seeds. At K = 30 the alignment search reached 
+
+μ = 1 .33 on the first two seeds and μ = 1 .77 on the third seed.                             
+
+> Guidance K=1 K=5 K=10 K=30
+> None 35.9 / 4.4 36.8 / 10.1 37.2 / 11.3 39.2 / 16.0 all classes 28.1 30.1 30.7 33.4 Alignment 36.0 / 4.5 36.9 / 9.9 37.3 / 11.4 39.3 / 15.8 all classes 28.2 30.1 30.8 33.4
+> Contrastive (ours) 36.5 / 4.1 38.3 / 9.6 39.2 / 11.1 40.2 / 15.7 all classes 28.4 31.1 32.2 34.1
+
+# C.8 Sensitivity to the guidance weight α
+
+In (2), α weights the guidance loss Lcon against the detection loss LT 
+
+> N
+
+of the novel classes. Our experiments (Sec. 5) set α = 0 .5 once, before any benchmark experiment, and keep it for every benchmark, detector, split and K. To check whether this value is a good choice, we repeated the VOC split-1 experiments at K = 1 and 
+
+K = 10 with α ∈ { 0.25 , 0.75 , 1}, at ϵ = 0 .5 and with the same budget search over μ as in Sec. 4. Table 17 reports these runs together with α = 0 , the budget without guidance, and α = 0 .5, the current setting; both are rows of Table 7. The guidance is what turns the drift budget into novel AP. Without it ( α = 0 ), the model is 9.3 ( K = 1 )and 4.1 ( K = 10 ) nAP50 below the LwF curve at the same base AP, and with α = 0 .25 it is already above the curve at both K. Beyond α = 0 .5 the gain changes little: from α = 0 .5 to α = 1 , it changes by at most 0.7 nAP50 at either K, which is comparable to the standard deviation over seeds (0.1–1.2 nAP50 for 
+
+α ≥ 0.25 ). The current setting therefore lies on the flat part of the curve, within 0.6 ( K = 1 ) and 0.7 (K = 10 ) nAP50 of the largest gain in the table. At K = 1 it also has the highest base AP (77.6, shared with α = 0 .75 ) and a smaller spread over seeds than the larger weights (0.7 against 1.1 and 1.2 nAP50). Base AP varies by less than 1 point across α ≥ 0.25 (77.3–77.6 at K = 1 and 78.2–78.5 at K = 10 ). This is expected: the budget, not α, determines how far the base outputs may drift, and α only decides how the allowed drift is used for the novel classes. A stronger guidance pulls the outputs further, so the search returns a larger μ to meet the same budget ( μ = 1 .33 for α ≤ 0.5 and μ = 1 .78 for α ≥ 0.75 at K = 10 ). These results show that α = 0 .5 is a good choice: smaller weights give up novel AP, and larger weights bring no gain beyond the variation over seeds. As these runs were made on the test set after α had been fixed, we report them as a sensitivity analysis and did not change α.
+
+# C.9 Which negatives the contrastive loss should use 
+
+The contrastive loss pushes the feature of an object away from its negatives (Sec. A.4). In Sec. 4, the negatives of a novel object are the highest-scoring unassigned anchors outside every labelled box, minus those that 30 Table 17: Sensitivity to the guidance weight α in (2). YOLO11s on VOC split 1 at ϵ = 0 .5, each row with the budget search of Sec. 4. bAP50 / nAP50: mean over three seeds; sd: standard deviation of nAP50 over the seeds; gain: nAP50 over the LwF curve at the same bAP50 (Sec. 5). The rows α = 0 and α = 0 .5 are “Budget w/o guidance” and “Ours” at ϵ = 0 .5 in Table 7.                                      
+
+> K=1 K=10
+> αbAP50 / nAP50 sd gain bAP50 / nAP50 sd gain 0 (budget w/o guidance) 75.8 / 14.7 3.1 −9.379.0 / 33.2 0.7 −4.1
+> 0.25 77.4 / 29.3 0.6 +6 .078.5 / 38.9 0.1 +1 .0
+> 0.5 (current setting) 77.6 / 30.1 0.7 +7 .078.2 / 41.8 0.5 +3 .5
+> 0.75 77.6 / 30.2 1.1 +7 .278.5 / 41.2 0.2 +3 .3
+> 177.3 / 30.9 1.2 +7 .678.5 / 42.1 0.4 +4 .2
+
+Table 18: Share of hard negatives on base objects (anchor centre inside a ground-truth base box), seed 0, on the K-shot images. Base boxes: number of ground-truth base boxes in these images (analysis only). No filter: without the exclusion of anchors scored as base; T : the score threshold of that exclusion. Chance: the share of all candidate anchors inside base boxes.                                      
+
+> base boxes no filter T=0 .25 (ours) T=0 .1T=0 .05 chance VOC split 1, K=1 00% 0% 0% 0% 0% VOC split 1, K=10 15 9.1% 7.7% 7.6% 7.5% 1.1% COCO K=1 15 19.8% 17.6% 17.2% 17.0% 6.9% COCO K=10 101 18.9% 15.6% 15.2% 15.0% 8.8%
+
+Table 19: Alternatives for the negative pool (Sec. C.9), seed-matched: every pool is trained at the μ that the budget search selected for our method in the same setting and seed. COCO: nAP on val2k, 2000 train2017 images held out from every K-shot list and from the test set val2017; VOC: nAP50 on VOC2007 test, split 1. 
+
+> ∗
+
+one seed, compared with the same seed of ours (VOC: 30.64 and 41.64); otherwise three seeds. Dash (–): no object to exclude, so the result is identical to ours.                         
+
+> Negatives COCO K=1 COCO K=10 VOC K=1 VOC K=10
+> Ours (background + other classes) 4.17 10.43 30.64 ∗41.55 (i) Complete labels for the novel objects 4.52 –––(ii) Complete labels for all objects 4.42 10.71 –41.08 (iii) Other classes only 4.27 10.71 28.29 ∗36.38 ∗
+
+31 the source detector scores ≥ 0.25 for a base class, together with the positives of the other novel classes. Because the K-shot lists label only novel objects, some of these anchors may still lie on real objects: novel objects that a list leaves unlabelled, and base objects that the source detector scores low. If such anchors were frequent, the loss would push novel features away from real objects. This section checks how often this happens and whether a different pool of negatives helps. It is an analysis of the method as published: the threshold 0.25 and the pool were not changed as a result. 
+
+What the negative pool contains. We first counted the unlabelled novel objects. In the K-shot images of a novel class, every object of that class is labelled, but an object of another novel class is labelled only if the image is also listed for that class. As a result, some novel objects in COCO have no label: 12 of the 32 novel objects in the K = 1 images and 24 of the 124 in the K = 5 images. Those unlabelled novel objects can therefore enter the negatives only on COCO at K = 1 and K = 5 . At every other K, no novel object lies among the negatives, so labelling the novel objects completely changes nothing there. Table 18 reports, for our trained model (seed 0), the percentage of hard negatives that lie on a base object, i.e., whose anchor centre falls inside a ground-truth base box. The negatives were collected on the K-shot images as they are, without the mosaic, scaling, translation and colour jitter applied to them in training (paragraph “Adaptation” in Sec. 5), and the base boxes come from the full annotations of these images, which DBOD itself never uses. On COCO about one negative in six is a base object, about twice the chance rate and twice the rate on VOC. A lower threshold would barely change this, because the source detector scores most anchors on base objects low. 
+
+Alternatives for the negative pool. We tested four alternatives for the negative pool. (i) Complete labels for the novel objects : every novel object in the K-shot images is labelled, so no unlabelled novel object can enter the pool. Since unlabelled novel objects exist only on COCO at K = 1 and K = 5 , (i) differs from ours only at COCO K = 1 among the settings of Table 19. (ii) Complete labels for all objects : like (i), but every base object in the K-shot images is also kept out of the pool. In both (i) and (ii), the labelled boxes added to the standard K-shot annotations are used only to remove negatives from the pool, never as positives, so each novel class still has K labelled examples. (iii) Other classes only drops the background negatives and keeps only the labelled objects of the other novel classes. (iv) Filtered pool : the negative pool used in our current implementation, minus the negatives that may be unlabelled novel objects. We tested two filters. The first removes every negative that the model being adapted scores at least 0.1 or 0.25 for some novel class. The second removes every negative whose feature has a cosine similarity of at least 0.2, 0.3 or 0.5 with some guided vector uc,k . Every pool in Table 19 is trained without a budget search, at the μ
+
+that the budget search selected for our method at ϵ = 0 .5 in the same setting and seed, so that the models differ only in their negatives: on VOC, μ = 1 at K = 1 and μ = 1 .33 at K = 10 ; on COCO, μ = 0 .504 , 0.67 and 0.67 for the three seeds at K = 1 , and μ = 1 .78 at K = 10 .Table 19 gives the results for (i)–(iii). The filters (iv) are not included in the table because they were tested only in a pilot on COCO, with one seed and five thresholds (two for the score filter and three for the similarity filter), whereas the other rows are evaluated on both benchmarks, mostly with three seeds. Compared with the same seed of ours, at the same μ (1.33 ), the filters changed COCO nAP by at most 0.3. Complete labels for the novel objects raises COCO nAP at K = 1 by 0.35 (4.17 to 4.52), and every seed improves: the unlabelled novel objects of the COCO K = 1 images cost novel AP when they enter the negatives. Complete labels for all objects raises COCO nAP by about 0.3 at both K, but costs 0.5 nAP50 on VOC at K = 10 , where base objects such as person, horse and sheep resemble the novel classes of split 1 (cow, bird). Other classes only raises COCO nAP by 0.1–0.3 but costs VOC up to 5.3 nAP50: with five novel classes and few objects, VOC has few object negatives, and telling objects from background is what the new class rows must learn first. Repeated runs of the same seed on VOC differ by up to 0.7 nAP50, so smaller differences on VOC need several seeds. Among the pools that use only the standard K-shot labels, none improves on ours on both COCO and VOC: (ii) and (iii) raise nAP on COCO but lower nAP50 on VOC. Labelling the novel objects completely, (i), helps where such objects are left unlabelled, at the cost of extra annotation. These results show that the negative pool used in our current implementation is the most consistent choice across the two benchmarks. 32 C.10 Ablation of the source–target term DG (S, T )
+
+Theorem 1 bounds forgetting by the drift on the K-shot images plus the source–target term DG (S, T ), and the budget controls only the first. DG can be assessed without source data under the assumption that the 
+
+K-shot images contain unlabelled base objects: the drift on these images then constrains the base outputs on base objects, and DG is expected to be small (Remark A1). To see what happens when the drift is measured on images that do not represent what the detector is trained on, we ran a copy-paste experiment. In particular, we collected 36 background images from Wikimedia Commons in which none of our source detectors finds an object of any COCO class. Every training image of the novel loss and the guidance was then replaced by a composite: the K-shot objects, cropped by their boxes and augmented (scale, rotation, perspective, occlusion, photometric jitter), and pasted onto one of these background images. The drift was still measured, and budgeted, on the original K-shot images ( ϵ = 0 .5, same search over μ), so the budget no longer sees the images the model is trained on. Table 20 compares training on the composites with training on the original images, for our method, the budget without guidance and LwF at every λ of Sec. 5. Every returned model of the two budgeted methods met the budget. On VOC, training on the composites costs base AP for every method: ours keeps 58.0, 74.2 and 75.8 bAP50 at K = 1 , 5 and 10, against 77.6, 77.6 and 78.2 with the original images, and LwF loses up to 20.9 points (at λ1, K = 1 ). The penalty, whether our drift or the LwF loss, is computed on the original 
+
+K-shot images, so it cannot see how the composites move the base outputs; this is what the source–target term accounts for. The guarantee is therefore only as good as the match between the images the model is trained on and the images on which the drift is measured. In DBOD both are the K-shot images, so the budget is measured on the training images themselves, and the remaining gap to the source data is DG . On COCO, the composites cost much less base AP: at K = 10 it is unchanged or higher for every method (ours: 39.3 against 39.2 bAP), and at K = 1 ours loses 1.7 bAP (34.8 against 36.5), the budget without guidance none, and LwF up to 6.4 (at λ1). Novel AP collapses for every method on both benchmarks, to at most 12.9 nAP50 on VOC and 0.5 nAP on COCO, so box crops pasted onto unrelated scenes are not a usable substitute for the K-shot images. LwF with a large λ keeps most of its base AP with the composites because it barely adapts: at λ4 it reaches at most 6.2 nAP50 on VOC. Table 20: Training on copy-paste composites (box crops of the K-shot objects pasted onto 36 photos without objects of any COCO class) against training on the original K-shot images, Sec. C.10. ϵ = 0 .5 for ours and the budget without guidance, with the drift measured on the original K-shot images in both cases; LwF at the four values of λ of Sec. 5 ( λ1, . . . , λ 4: 1, 10, 100, 1000 on VOC; 10, 100, 1000, 10 4 on COCO). Mean over three seeds; VOC split 1: bAP50 / nAP50 on VOC2007 test; COCO: bAP / nAP on val2017.                                                                              
+
+> VOC split 1 (bAP50 / nAP50) COCO (bAP / nAP) Method Training images K=1 K=5 K=10 K=1 K=10
+> Ours original 77.6 / 30.1 77.6 / 38.4 78.2 / 41.8 36.5 / 4.1 39.2 / 11.1 copy-paste 58.0 / 3.8 74.2 / 7.9 75.8 / 8.7 34.8 / 0.2 39.3 / 0.5 Budget w/o guidance original 75.8 / 14.7 77.2 / 23.8 79.0 / 33.2 35.9 / 4.4 37.2 / 11.3 copy-paste 53.5 / 4.9 74.0 / 8.6 75.4 / 9.6 36.2 / 0.2 40.5 / 0.3 LwF, λ1original 65.7 / 22.1 62.8 / 37.5 64.1 / 42.4 29.6 / 3.5 28.3 / 11.3 copy-paste 44.8 / 5.8 52.9 / 12.2 51.5 / 12.9 23.2 / 0.2 28.8 / 0.5 LwF, λ2original 72.0 / 24.7 67.5 / 37.7 68.7 / 42.9 35.4 / 4.1 35.7 / 12.0 copy-paste 54.4 / 5.4 60.1 / 10.6 62.6 / 11.2 31.2 / 0.2 37.0 / 0.4 LwF, λ3original 76.8 / 23.8 76.0 / 31.6 76.1 / 40.9 38.4 / 4.3 39.0 / 10.8 copy-paste 69.6 / 5.4 73.2 / 8.9 74.7 / 9.9 38.4 / 0.3 40.8 / 0.5 LwF, λ4original 79.3 / 21.5 79.1 / 22.9 79.5 / 36.6 37.1 / 3.4 37.7 / 7.3 copy-paste 75.9 / 5.2 78.2 / 5.5 78.5 / 6.2 41.1 / 0.5 41.5 / 0.4
+
+33 C.11 The penalty weight as a control of drift and forgetting 
+
+The outer search of Algorithm 1 assumes that the final drift falls as μ grows. Figure 3 plots every run of our method at a fixed μ, from all budget searches and seeds, with YOLO11s on VOC split 1 and COCO (top and middle rows). At every K the drift on the K-shot images falls steadily with μ (left), and the base AP on the test set rises as the drift falls (right), so a smaller budget gives a model that forgets less. The same ϵ needs a larger μ at larger K (on COCO, about 0.5 at K = 1 and 1.8 at K = 30 for ϵ = 0 .5), which is why μ is searched per setting rather than fixed. The bottom row shows Deformable DETR on VOC split 1, from the runs of Table 4 at the fixed weights μ ∈ { 0.1, 0.316 , 1, 3.16 , 10 } (three seeds each; Sec. 5). The same pattern holds: the drift falls as μ grows, and at μ = 10 the base AP is within 0.2 of the source detector at every K.
+
+# C.12 Published methods with their own base training 
+
+Our experiments (Secs. 5 and 6) compare every method from the same source model, so that differences in the results come from the methods alone. Published methods for incremental few-shot detection cannot be compared in this way, because each of them changes how the base model is trained: ONCE [1] and Sylph [27] meta-train their base models, iMTFA [10] modifies base training, Incremental-DETR [2] adds a self-supervised stage on the base data before any novel class is added, and NIFF [28] records statistics of the base features on the base data, from which it later generates base features. Each of them also uses its own detector. For completeness, Table 21 lists the COCO results that these methods report, next to ours. The numbers are copied from the papers, not reproduced, and are given for reference only: the rows differ in detector and in base model, and the base AP of the base model before adaptation sets an upper limit on bAP, so the rows should not be compared with each other. The table shows what the settings have in common and where they differ. None of these methods uses base images when the novel classes are learned, so working without old data is common to all of them. What separates them from ours is that each needs its own stage on the base data before adaptation, whereas DBOD adapts a released checkpoint as it is. For the same reason, the iDETR-KD baseline of Sec. 5, the incremental-stage distillation of Incremental-DETR [2], starts from the same plain checkpoint as every other method, without the self-supervised base stage. Our rows use unchanged base models, so a higher bAP partly reflects a stronger starting detector. Methods that fine-tune with the base data, such as TFA [6] and DeFRCN [20], and foundation-model detectors such as DE-ViT [23], which builds its class prototypes from the base data with a large self-supervised backbone, assume that the base data remain available (Sec. 2) and are therefore not listed. NIFF reports a higher novel AP than our rows. It builds on DeFRCN [20], a two-stage Faster R-CNN [42] detector designed for few-shot transfer. In NIFF’s own results, DeFRCN fine-tuned on the novel classes without base data already reaches 15.6 and 17.4 nAP at K = 5 and 10, while its bAP drops to 26.3 and 18.5; NIFF recovers the base AP. Its novel AP therefore mainly reflects the detector and its fine-tuning, not how forgetting is controlled. The comparison that isolates the latter is the one in Sec. 6, where every method starts from the same source model. The table therefore shows a trade-off rather than a ranking: when the base data are available for a base stage, methods that use them, such as NIFF, can reach a higher novel AP; when only a trained checkpoint is available, as in our setting, they do not apply, and DBOD does. 
+
+# C.13 Evaluation on various versions of YOLO11 
+
+In Sec. 6, we report the results of our method on YOLO11s. Here, we provide the results on other variants of YOLO11, including YOLO11n, YOLO11m, YOLO11l and YOLO11x. In this evaluation, we repeated the VOC split-1 experiments with YOLO11n, s, m, l and x (about 2.6, 9.4, 20.1, 25.3 and 56.9 M parameters), at 
+
+K ∈ { 1, 5, 10 } with three seeds. Each source detector was trained as the YOLO11s one (100 epochs, batch 16, 640 -pixel images, backbone initialised on ImageNet-1k) and reaches 76.3, 79.9, 81.2, 82.1 and 82.3 bAP. The adaptation, the guidance and the budget search were unchanged; only the width of the object feature followed the detector. Table 22 compares ours at ϵ ∈ { 0.5, 1} with Frozen and LwF at λ ∈ { 1, 10 , 100 , 1000 }.At equal base AP, ours is above the LwF curve in 27 of the 30 size, budget and K cells. The mean gain is +1.8 / +2.9 nAP50 (at ϵ = 1 / 0.5) for YOLO11n, +3.7 / +7.3 for YOLO11s, +5.0 / +5.6 for YOLO11m, 34 10 −1 10 0 10 1
+
+penalty weight μ
+
+0.5 1.0 1.5 2.0 2.5 drift  U on the  K-shot images   
+
+> ε= 0.25
+> ε= 0.5
+
+YOLO11s, PASCAL VOC split 1      
+
+> K= 1
+> K= 2
+> K= 3
+> K= 5
+> K= 10
+
+0.5 1.0 1.5 2.0 2.5 drift U
+
+65 70 75 80 bAP50 
+
+> source
+
+10 −1 10 0 10 1
+
+penalty weight μ
+
+0.5 1.0 1.5 drift  U on the  K-shot images 
+
+YOLO11s, COCO 60/20     
+
+> K= 1
+> K= 5
+> K= 10
+> K= 30
+
+0.25 0.50 0.75 1.00 1.25 1.50 1.75 drift U
+
+25 30 35 40 bAP    
+
+> ε= 0.25 ε= 0.5
+> source
+
+10 −1 10 0 10 1
+
+penalty weight μ
+
+0.1 0.2 0.3 0.4 0.5 0.6 drift  U on the  K-shot images 
+
+Deformable DETR, PASCAL VOC split 1    
+
+> K= 1
+> K= 5
+> K= 10
+
+0.1 0.2 0.3 0.4 0.5 0.6 drift U
+
+73.5 74.0 74.5 75.0 75.5 bAP50 
+
+> source
+
+Figure 3: Our method at fixed penalty weights μ (mean over the seeds run at each μ). Top and middle: YOLO11s; bottom: Deformable DETR. Left: drift on the K-shot images against μ. Right: base AP on the test set against that drift; dotted, the source detector. Dashed lines in both panels mark the budgets 
+
+ϵ = 0 .25 and 0.5 (YOLO11s only; Deformable DETR uses fixed μ without a budget). 35 Table 21: Published methods with their own base training: COCO results reported in the papers, for reference only (copied, not reproduced). The rows differ in detector and base model and should not be compared with each other; Sec. C.12. Ours: the models of Sec. 6. Dash (–): not reported (NIFF reports 
+
+K = 5 , 10 and 30 only).                                                     
+
+> Source data Base bAP / nAP Method Detector in adaptation training K=1 K=5 K=10
+> ONCE [1] CenterNet no meta-training 17.9 / 0.7 17.9 / 1.0 17.9 / 1.2 Sylph [27] FCOS no meta-training 29.8 / 0.9 35.5 / 1.4 35.8 / 1.6 iMTFA [10] Mask R-CNN no modified 27.8 / 3.2 24.1 / 6.1 23.4 / 7.0 Incremental-DETR [2] Def. DETR no + self-supervised stage 29.4 / 1.9 30.5 / 8.3 27.3 / 14.4 NIFF [28] Faster R-CNN no + feature statistics –36.3 / 15.7 36.6 / 19.1
+> Ours ,ϵ=0 .5YOLO11s no unchanged 36.5 / 4.1 38.3 / 9.6 39.2 / 11.1
+> Ours ,μ=1 Def. DETR no unchanged 34.3 / 1.5 34.2 / 4.6 34.0 / 6.4
+
++5.4 / +5.4 for YOLO11l and +1.3 / +3.3 for YOLO11x. The method therefore carries over to every variant of YOLO11, with the three exceptions below. The first exception is YOLO11n at ϵ = 1 , K = 10 (−0.1). The other two are YOLO11x at K = 1 , where ours is 3.5 ( ϵ = 1 ) and 2.5 ( ϵ = 0 .5) nAP50 below the LwF curve. The search explains why. It returns the smallest μ that meets the budget, on the premise that using more of the budget buys novel accuracy. For YOLO11x with one example per class, this premise fails: on seed 0, the model at μ = 1 (drift 0.31) reaches 80.0 / 26.3 bAP50 / nAP50, about 11 nAP50 above the LwF curve, while the models at μ = 0 .316 (drift 0.40) and μ = 0 .178 (drift 0.47) reach 78.7 / 19.2 and 76.6 / 17.6. Beyond a drift of about 0.3, this detector loses novel AP as well as base AP, so the budget ϵ = 0 .5 is too loose for it at K = 1 , and a tighter budget would avoid the loss. Larger detectors drift less for the same μ. For YOLO11m, YOLO11l and YOLO11x, the budget ϵ = 1 
+
+is not binding: even the smallest μ that the search can reach, μ = 0 .133 , meets it. The search therefore returns this μ, and the final drift stays below the budget (YOLO11l: 0.62–0.68 at K = 1 , 0.79–0.92 at K = 5 
+
+and 10). The guarantee holds, but these models do not use the whole budget; a search range that includes smaller values of μ would let them. At ϵ = 0 .5, two YOLO11l seeds and one YOLO11x seed end slightly over the budget after the extra search step (YOLO11l: drift 0.53 at K = 1 and 0.51 at K = 5 ; YOLO11x: 0.502 at K = 5 ); all other returned models meet their budgets. 36 Table 22: Evaluation on various versions of YOLO11. Results are on VOC split 1: bAP50 / nAP50, mean over three seeds, and the nAP50 gain of ours over the LwF curve at the same bAP50 (Sec. 5). YOLO11s: the split-1 models of Sec. 6. Frozen keeps the base outputs, so its bAP50 is the source detector’s, up to 0.1 from the novel rows. 
+
+bAP50 / nAP50 nAP50 gain over LwF Detector Method K=1 K=5 K=10 K=1 K=5 K=10 
+
+YOLO11n Frozen (iTFA) 76.3 / 12.1 76.3 / 6.7 76.3 / 6.4 LwF λ=1 57.8 / 16.3 55.1 / 30.8 57.1 / 35.6 LwF λ=10 65.9 / 19.6 59.8 / 31.8 65.0 / 38.1 LwF λ=100 71.4 / 16.8 71.2 / 29.9 72.4 / 38.4 LwF λ=1000 73.7 / 15.9 74.4 / 19.7 75.3 / 22.2 
+
+Ours , ϵ=1 69.2 / 21.7 70.2 / 31.7 70.7 / 38.3 +3 .8 +1 .6 −0.1
+
+Ours , ϵ=0 .5 72.8 / 19.8 73.1 / 24.2 74.0 / 34.3 +3 .6 +0 .4 +4 .9
+
+YOLO11s Frozen (iTFA) 79.9 / 13.6 79.9 / 6.8 79.9 / 11.6 LwF λ=1 65.7 / 22.1 62.8 / 37.5 64.1 / 42.4 LwF λ=10 72.0 / 24.7 67.5 / 37.7 68.7 / 42.9 LwF λ=100 76.8 / 23.8 76.0 / 31.6 76.1 / 40.9 LwF λ=1000 79.3 / 21.5 79.1 / 22.9 79.5 / 36.6 
+
+Ours , ϵ=1 71.8 / 26.9 71.5 / 40.2 74.2 / 44.9 +2 .2 +5 .3 +3 .5
+
+Ours , ϵ=0 .5 77.6 / 30.1 77.6 / 38.4 78.2 / 41.8 +7 .0 +11 .4 +3 .5
+
+YOLO11m Frozen (iTFA) 81.1 / 10.6 81.2 / 13.1 81.2 / 13.2 LwF λ=1 67.8 / 16.5 64.9 / 31.0 67.0 / 37.5 LwF λ=10 73.3 / 15.6 69.7 / 32.2 72.2 / 37.9 LwF λ=100 78.4 / 14.7 78.2 / 30.2 78.5 / 38.2 LwF λ=1000 80.5 / 26.6 80.7 / 28.3 80.7 / 40.9 
+
+Ours , ϵ=1 73.7 / 31.4 70.8 / 36.8 74.3 / 46.2 +4 .8 +4 .8 +5 .2
+
+Ours , ϵ=0 .5 75.5 / 32.7 78.0 / 35.3 79.0 / 46.7 +6 .1 +5 .1 +5 .7
+
+YOLO11l Frozen (iTFA) 82.1 / 6.5 82.1 / 5.9 82.1 / 6.0 LwF λ=1 65.6 / 13.0 63.6 / 35.8 64.3 / 35.4 LwF λ=10 73.0 / 13.0 69.3 / 33.9 71.3 / 36.6 LwF λ=100 78.8 / 17.3 78.9 / 34.2 79.8 / 37.6 LwF λ=1000 81.9 / 20.0 81.9 / 32.4 81.7 / 38.4 
+
+Ours , ϵ=1 69.9 / 24.8 71.9 / 39.7 74.8 / 44.9 +4 .9 +4 .8 +6 .5
+
+Ours , ϵ=0 .5 73.6 / 23.4 78.7 / 41.6 80.8 / 43.9 +3 .4 +7 .3 +5 .5
+
+YOLO11x Frozen (iTFA) 82.3 / 7.9 82.3 / 7.5 82.3 / 11.9 LwF λ=1 65.8 / 15.4 61.8 / 29.6 63.0 / 36.5 LwF λ=10 72.1 / 12.9 69.6 / 28.5 70.9 / 36.2 LwF λ=100 79.7 / 14.4 78.1 / 32.0 79.3 / 36.6 LwF λ=1000 82.1 / 22.5 81.7 / 31.2 81.8 / 39.3 
+
+Ours , ϵ=1 74.6 / 18.9 72.0 / 35.8 73.4 / 42.9 −3.5 +3 .8 +3 .6
+
+Ours , ϵ=0 .5 76.0 / 20.0 79.7 / 39.1 81.3 / 44.2 −2.5 +7 .4 +4 .9
+
+37

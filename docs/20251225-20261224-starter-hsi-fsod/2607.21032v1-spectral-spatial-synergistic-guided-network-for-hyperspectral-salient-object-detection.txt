@@ -1,0 +1,540 @@
+Title: Spectral-Spatial Synergistic Guided Network for Hyperspectral Salient Object Detection
+
+URL Source: https://arxiv.org/pdf/2607.21032v1
+
+Published Time: Fri, 11 Dec 2026 20:45:14 GMT
+
+Number of Pages: 12
+
+Markdown Content:
+> 1
+
+# Spectral-Spatial Synergistic Guided Network for Hyperspectral Salient Object Detection 
+
+Yanyan Peng, Tingfa Xu*, Yao Xiao, Peifu Liu, Shuyan Bai, Fengxiang Xu, and Jianan Li* 
+
+Abstract —Hyperspectral salient object detection aims to iden-tify visually salient regions from hyperspectral images. Existing methods often fail because they fundamentally misunderstand the data, confusing incidental spectral variations caused by external factors such as illumination with essential spectral differences caused by the intrinsic material properties of the object. This leads to fragile representations and noisy predictions. To this end, we propose a lightweight and efficient Spectral-Spatial Synergistic Guided Network (S3GNet), with structure perception as the core, to build a closed-loop information flow around spectrum robust modeling, cross-stream co-perception and multi-scale refinement decoding. S3GNet introduces a parameter-free Spectral Structure-Aware Module that leverages spectral derivatives and regional hierarchical modeling to extract in-trinsic features of robustness against illumination variations. Our Stream-Aware Attention Module achieves effective spectral-spatial collaboration through inter-stream global interaction and intra-stream spatial guidance. Furthermore, a Progressive Gated Refinement Decoder ensures precise object boundaries and detail recovery by optimally integrating multi-scale fea-tures. Experimental results show that S3GNet achieves superior performance in both computational efficiency and detection accuracy compared to existing methods. Code is available at https://github.com/pppyy0799/S3GNet. 
+
+Index Terms —Hyperspectral salient object detection (HSOD), Spectral derivative, Attention mechanism. 
+
+I. I NTRODUCTION 
+
+Salient object detection (SOD) aims to identify the most visually salient regions in an image [1], [2], [3]. Early methods [4], [5], relying mainly on RGB features, struggled to handle challenging scenes. In contrast, hyperspectral salient object detection (HSOD) utilizes the rich spectral information in hyperspectral images (HSIs) to distinguish objects based on their intrinsic material properties [6], [7], greatly improving the detection accuracy in complex scenes, with a wide range of applications [8], [9], [10]. Despite this potential, current methods [6], [11] often fail to fully utilize HSI, as shown in Fig. 1 (a). The core challenge lies in a fundamental ambiguity: a failure to effectively distinguish 
+
+(Corresponding authors: Tingfa Xu; Jianan Li.) 
+
+Yanyan Peng and Yao Xiao are with Chongqing Innovation Center, Beijing Institute of Technology, Chongqing 401120, China, and also with the School of Optics and Photonics, Beijing Institute of Technology, Beijing 100081, China (e-mail: 3220230741@bit.edu.cn; nuliweixiao0717@163.com). Peifu Liu, Shuyan Bai, and Fengxiang Xu are with the School of Optics and Photonics, Beijing Institute of Technology, Beijing 100081, China (e-mail: 3120245389@bit.edu.cn; 3120230552@bit.edu.cn; elibest@163.com). Tingfa Xu and Jianan Li are with Chongqing Innovation Center, Beijing Institute of Technology, Chongqing 401120, China, and with the School of Optics and Photonics, Beijing Institute of Technology, Beijing 100081, China, and also with the Key Laboratory of Photoelectronic Imaging Technology and System, Ministry of Education of China, Beijing 100081, China (e-mail: ciom xtf1@bit.edu.cn; lijianan@bit.edu.cn). Band Selection Progressive Gated Refinement Decoder Spectral Aware 
+
+> HSI
+> Ground Truth
+
+Feature Extraction Feature Integration Decoder 
+
+> Prediction HSI
+
+(a) (b) 
+
+> Intra-stream Enhancement
+> Inter-stream Interaction
+
+Feature Extraction & Integration  
+
+> Spatial Structure Prediction
+> Spectral Saliency Regional Construction Hybrid Feature
+
+Fig. 1. Existing methods (a) are difficult to effectively distinguish between essential and incidental spectral differences, resulting in poor performance. Our method (b) extracts robust spectral representations and spatial structural features, and combines collaboration fusion and detail refinement strategies to achieve accurate and robust detection. 
+
+essential spectral differences, which arise from an object’s in-trinsic material properties, from incidental spectral differences, caused by external factors like illumination variance. This core challenge manifests in three critical limitations: (i) Fragile Feature Representation : Models [12], [13] relying on original spectral features exhibit severe vulnerability to illumination variations, easily mistaking incidental disturbances as intrinsic material differences, leading to unstable and inaccurate pre-dictions. (ii) Ambiguous Cross-Stream Fusion : Ineffective fusion strategies [6], [14] fail to use spatial context to eliminate spectral ambiguities and ignore the intrinsic differences be-tween the two streams, resulting in confusing representations and increased artefacts. (iii) Lossy Information Aggrega-tion : Naive aggregation techniques [14], [15] tend to over-smooth features, treating subtle but critical essential spectral differences in small objects as incidental noise, significantly weakening the detection of small or structurally complex targets. To address these limitations, we propose the Spectral-Spatial Synergistic Guided Network (S3GNet), an end-to-end frame-work integrating spectral awareness, cross-stream synergism, and refined decoding. Its dual-branch encoder extracts spatial features through band selection and robust spectral features via our Spectral Structure-Aware Module. These parallel features are then progressively fused by a Stream-Aware Attention Module and refined by a Progressive Gated Refinement De-coder to produce a precise saliency map, as shown in Fig. 1 (b). arXiv:2607.21032v1 [cs.CV] 23 Jul 2026 2
+
+To overcome the sensitivity to illumination and enhance spectral discriminability, we introduce the Spectral Structure-Aware Module (SSAM). Instead of using original reflectance values, SSAM computes spectral derivatives to capture in-trinsic spectral trends that are more indicative of material composition and less affected by lighting variations. This strat-egy effectively suppresses background noise. On this basis, it applies a parameter-free superpixel clustering strategy to aggregate these derivative features into regionally coherent representations, effectively preventing false negatives in ho-mogeneous regions. For effective cross-stream collaboration, we introduce Stream-Aware Attention Module (SAAM) as the core fusion unit. SAAM promotes synergy between the spectral and spatial streams through two specialized submodules. First, Weighted Correlation Attention (WCA) dynamically adjusts the contri-bution of features from both spectral and spatial streams by capturing the statistical correlation between the two streams, thus realizing the adaptive selection of each stream during the fusion process. Concurrently, Coupled Enhancement Attention (CEA) performs intra-stream spatial refinement, leveraging contextual cues from one stream to guide and enhance target features in the other, thus ensuring stronger complementarity and discriminative power of the fused features. To enhance edge localization and detail recovery, we pro-pose the Progressive Gated Refinement Decoder (PGRD). This decoder is architected around a Gated Refinement Module (GRM), which adaptively controls the information flow from shallow, high-resolution feature maps to deep, semantic ones. GRM is embedded within a progressive, bottom-up refinement strategy, allowing the network to incrementally restore intricate details and sharpen object boundaries at each stage of upsam-pling, yielding superior performance in localizing edges and detecting small targets. In summary, S3GNet effectively solves the limitations of existing methods by introducing a branching feature extraction and fusion strategy of structure awareness and cross-stream alignment, combined with progressive refinement decoding, which significantly improves the model’s detection perfor-mance in challenging scenarios such as light changes, complex backgrounds, and small targets. Extensive experiments on benchmark datasets demonstrate that S3GNet sets a new state-of-the-art. Compared to the leading Hyper-HRNet [13], S3GNet increases Fβ by 10.8%, all using only 33.0% of the parameters and 48.0% of the FLOPs. Furthermore, its strong performance on the RGB-T SOD task validates its cross-modal generalization capabilities. Our contributions can be summarized as follows:  
+
+> •
+
+We propose a novel HSOD network, S3GNet, which significantly enhances detection performance by collabo-ratively leveraging spectral and spatial information.  
+
+> •
+
+We design a Spectral Structure-Aware Module to mine spectral derivatives and regional hierarchical cues to enhance the perception of intrinsic material properties.  
+
+> •
+
+We introduce a Stream-Aware Attention Module, which achieves collaborative fusion through inter-stream global correlation and intra-stream spatial guidance.  
+
+> •
+
+We construct a Progressive Gated Refinement Decoder that enhances the perception of small objects and edge regions by aggregating features at different levels. II. R ELATED WORK 
+
+A. Salient Object Detection 
+
+Traditional SOD methods mainly rely on artificially con-structed low-level visual features such as edges, colors, and spatial layout for salient region identification [16], [17], [18]. For example, Rosin et al. [17] performed pixel-level analysis through edge detection with threshold segmentation. Achanta 
+
+et al. [18] proposed a frequency domain tuning model to enhance contrast sensitivity. Although these methods have some real-time performance in simple backgrounds, they often suffer from problems such as inaccurate target localization and blurred boundaries in complex backgrounds due to the lack of effective utilization of high-level semantic and structural information. With the development of deep learning, CNN-based SOD methods have made significant progress [19], [20], [21]. Pang 
+
+et al. [22] proposed a multi-scale self-interaction module to enhance context-awareness. Zhang et al. [23] used a residual pyramid structure to obtain rich semantics. In recent years, Sun et al. [24] proposed a cascade aggregation transformer to alleviate the background interference problem to some extent. Unfortunately, these RGB methods are difficult to capture the spectral properties of HSI and have poor adaptability when migrating to HSOD, especially in complex materials and lighting environments with limited effects. 
+
+B. Hyperspectral Salient Object Detection 
+
+Although SOD has made significant progress in the field of RGB images, its research on HSI is still in the exploratory stage. Early HSOD methods were mostly inspired by Itti’s model of visual attention [25]. Liang et al. [26] used three-color combination to enhance spectral contrast. Moan et al. 
+
+[27] extracted representative features by sub-band segmenta-tion and PCA. However, these methods rely on downscaling and manual design, which are difficult to fully exploit the rich semantic information in HSI, resulting in poor performance. Recently, deep learning methods have been gradually intro-duced to the HSOD task to improve the detection performance. Huang et al. [12] pioneered the construction of a dual-channel CNN to extract spatial and spectral features respectively to enhance the saliency expression. Liu et al. [6] combined the spectral saliency with the edge features to alleviate the problem of missing information. Qin et al. [14] introduced the knowledge distillation for dimensionality reduction. Qiu et al. 
+
+[13] used CNN and Transformer to extract and reconstruct spectral features. Although some progress has been made, challenges remain in capturing essential spectral differences, achieving cross-stream synergistic fusion, and restoring edge details. To this end, we propose a lightweight end-to-end network integrating spectral awareness, cross-stream synergy and refined decoding for more robust and accurate saliency detection. 3Spectral Derivative Regional Construction Saliency Mapping 
+
+> Cluster Update
+
+(b) Spectral Structure-Aware Module (SSAM) 
+
+GRM  
+
+> Gated 1-BConv
+> GRM GRM GRM GRM GRM GRM
+
+(d) Progressive Gated Refinement Decoder (PGRD) (c) Stream-Aware Attention Module (SAAM) WCA CEA     
+
+> AVP hAVP w
+> Conv Split GConv GConv C×H×1C×H×1C×1×WC×1×WC×(H+W) ×1
+> C×H×WC×H×WC×H×WStack Reshape 2×(C ×H×W) Correlation Guidance  ··
+> ··
+> MLP Softmax
+> CC
+> SAAM SwinT Block SSAM Band Selection
+> SwinT Block SwinT Block SwinT Block SAAM SAAM SAAM
+> Progressive Gated Refinement Decoder
+
+(a) S3GNet    
+
+> 3×3 Conv + 1 ×1 Conv Element-wise Addition Element-wise Product Concatenation Supervise
+> Ground Truth BConv 3×3 Conv + BN + Sigmoid GConv AVP Average Pooling C
+> Fig. 2. (a) presents the overall architecture of the proposed S3GNet. It begins by leveraging (b) SSAM to extract spectral derivative information and hierarchical regional cues, while integrating band selection to capture spatial structural features. Subsequently, (c) SAAM performs deep fusion of multi-source representations by modeling global inter-stream correlations and intra-stream spatial guidance. Finally, (d) PGRD progressively aggregates multi-level features to generate high-quality saliency maps.
+
+C. Attention Mechanism in Salient Object Detection 
+
+In recent years, the introduction of attention mechanisms in SOD [28], [29], [30] has significantly improved the robustness and localization accuracy of the model, including spatial-channel attention [28] and Transformer-based self-attention [29]. Subsequent studies have evolved around multi-scale fusion and cross-layer semantic enhancement [31]. In the field of HSOD, Liu et al. [6] first introduced a mixed-frequency attention to improve spectral discrimination, and Qiu et al. [13] constructed a spectral attention reconstruction module to suppress redundancy. However, existing methods still exhibit limitations in capturing cross-stream complemen-tary information. In contrast, we propose a novel attention mechanism to achieve more discriminative spectral-spatial feature fusion through inter-stream global interaction and intra-stream spatial guidance. III. M ETHOD 
+
+Given an HSI I ∈ RH×W ×C , the objective of HSOD is to generate the corresponding saliency map S ∈ RH×W ×1 using the mapping function Φ(·), highlighting objects or regions with saliency. This process can be expressed as: 
+
+S = Φ(I). (1) To implement the mapping function Φ(·), we propose a Spectral-Spatial Synergistic Guided Network (S3GNet). As shown in Fig. 2, S3GNet consists of three main parts: the Spectral Structure-Aware Module (SSAM), the Stream-Aware Attention Module (SAAM), and the Progressive Gated Re-finement Decoder (PGRD). Firstly, band selection and SSAM are used to extract the specialized spatial and spectral structure streams. Subsequently, SAAM intelligently fuses these streams and inputs them as prompts together with the spatial streams into the encoder to extract multi-scale features F u = {F u 
+
+> i
+
+}4
+
+> i=1
+
+.Notably, subsequent levels of SAAM are guided by low-level semantics to generate more complementary cross-stream representations. Ultimately, PGRD integrates the multi-scale features step by step to generate a clearly bounded and semantically consistent saliency map. 
+
+A. Spectral Structure-Aware Module 
+
+Since the original spectral features in HSI are easily affected by illumination variations, it is difficult to stably reflect the intrinsic material properties of objects. Therefore, we pro-pose the Spectral Structure-Aware Module (SSAM), which utilizes spectral derivative features to replace the original reflectance and further combines the region-level aggregated contrast modeling, thereby enhancing the structural perception of salient targets. SSAM, as a plug-and-play standalone layer, is responsible for generating the spectral saliency a priori map as an input to S3GNet. It is shown in Fig. 2 (b). 
+
+Spectral Derivative Calculations. Derivatives of different orders exhibit different stability and noise properties [32], [33]. The first-order derivative emphasizes the monotonic absorption trend and slope change in the reflectance curve, which is closely related to the inherent properties of the ma-terial. Although higher-order derivatives can capture curvature information, they are extremely sensitive to high-frequency noise. Therefore, we adopt the first-order spectral derivative to establish the spectral derivative feature map. We denote the spectral features as I = {vi}Ci=1 , where vi
+
+is the reflectance matrix of the i-th band. The derivative of the 
+
+i-th band can be defined as: 
+
+gi = vi+1 − vi
+
+∆λ , (2) 4
+
+where ∆λ denotes the wavelength difference between two ad-jacent bands, which normalizes the derivative to a wavelength-invariant reflectance slope, thus improving the robustness of the cross-sensor. By calculating the difference in spectral derivatives between all bands, a spectral derivative map can be constructed: G = {gi}C−1 
+
+> i=1
+
+∈ RH×W ×(C−1) .
+
+Regional Hierarchical Construction. Pixel-level saliency often lacks global consistency and is difficult to support the overall structure perception of the target. To improve structural consistency and accelerate processing, we introduce an improved CUDA-accelerated SLIC [34] superpixel method to construct regional hierarchies based on the integration of spectral and spatial structures. The feature vector of each pixel is defined as: fp = Gp, xp 
+
+> m
+
+, yp
+
+> m
+
+, where (xp, y p) denotes the positional coordinates of the pixel, and m is a spatial weighting factor controlling the tightness of the clustering. In each iteration, we assign pixels to the nearest cluster centers based on the weighted Euclidean distance: 
+
+d(p, i ) = ∥Gp − Gi∥2 + 1
+
+m ∥(xp, y p) − (xi, y i)∥2 , (3) where Gi denotes the center feature vector. Then each super-pixel center is updated and finally the image is divided into 
+
+N superpixel regions {s1, s 2, ...s N }. For each superpixel si,its region is represented as the average of all internal pixel spectral derivatives: 
+
+μi = 1
+
+|si|
+
+X
+
+> p∈si
+
+Gp, (4) where |si| denotes the number of pixels in that region. 
+
+Spectral Saliency Mapping. To evaluate the spectral saliency difference between superpixel regions, the Euclidean distance between region average features is used as the contrast mea-sure: 
+
+Dij = ∥μi − μj ∥2 , (5) Furthermore, the saliency score of the superpixel is defined as the weighted average of the contrast between the area and all other areas: 
+
+Si = X 
+
+> j̸=i
+
+ωj Dij , ω j = |sj |
+
+P  
+
+> k̸=i
+
+|sk| (6) Finally, the saliency score of each superpixel Si is mapped back to the pixels it contains to obtain the pixel-level spectral saliency map Sm ∈ RH×W ×1.
+
+B. Band Selection Strategy 
+
+Due to the high spectral similarity of HSI between neigh-boring bands, significant redundant information is usually generated. To this end, we introduce an optimal neighbor-hood reconstruction (ONR) [35] method to retain its most discriminative spatial cues. The ONR screen out the key bands with the highest information content by evaluating the ability of candidate bands to reconstruct the entire spectral response. On this basis, we further employ a color mapping strategy to convert these representative bands into pseudo-color representations, resulting in spatial feature maps with clear edge and texture details. 
+
+C. Stream-Aware Attention Module 
+
+We design a Stream-Aware Attention Module (SAAM) that combines Weighted Correlation Attention and Coupled Enhancement Attention. Starting from the inter-stream global correlation and the intra-stream response respectively, it flexi-bly regulates the complementary relationship between spatial and spectral features, thereby enhancing the accuracy and robustness of salient target perception. 
+
+Weighted Correlation Attention. Weighted Correlation At-tention (WCA) captures inter-stream statistical correlations by constructing correlation matrices, and combines with multi-layer perceptron (MLP) to adaptively regulate feature contri-butions, effectively mitigating heterogeneous redundancies and differences, and enhancing feature complementarity and fusion accuracy. Specifically, for the input features F p 
+
+> i
+
+, F s
+
+> i
+> 4
+> i=1
+
+:
+
+F p 
+
+> 1
+
+= Ip, F p 
+
+> i+1
+
+= F u 
+
+> i
+
+, i = 1 , 2, 3, (7) 
+
+F s 
+
+> 1
+
+= Sm, F s 
+
+> i+1
+
+= F m 
+
+> i
+
+, i = 1 , 2, 3, (8) where Ip and Sm respectively represent the pseudo-color image feature and the spectral saliency image feature, F u
+
+> i
+
+represents the output feature from the i-th encoder layer, and 
+
+F m 
+
+> i
+
+represents the output feature from the i-th SAAM block. We first stack and reshape F p 
+
+> i
+
+and F s 
+
+> i
+
+into a compact two-stream matrix F Ri :
+
+F Ri = Reshape(Stack(F p 
+
+> i
+
+, Fs 
+
+> i
+
+)) ∈ R2×D, (9) where D = C×H×W denotes the flattened spatial dimension. Correlation Guidance: To eliminate the influence of scale differences across bands and streams, we perform feature-wise normalization on F Ri :
+
+ˆF Ri = F Ri − μi
+
+pσ2 
+
+> i
+
++ ε , (10) where μi and σ2 
+
+> i
+
+denote the mean and variance computed across the feature dimension D, and ε is a small constant for numerical stability. Next, we measure the global statistical relationship between the two streams using a correlation matrix Ri:
+
+Ri = ˆF Ri · ( ˆF Ri )T ∈ R2×2, (11) the diagonal entries of Ri quantify the internal consistency within each stream, whereas the off-diagonal entries reflect the degree of linear dependence between spectral and spatial features. Feature Aggregation: To dynamically regulate the contribu-tion of each stream, we use a lightweight MLP to map Ri
+
+nonlinearly and apply a softmax layer to obtain the fusion weights ωi = ( ωp 
+
+> i
+
+, ω s 
+
+> i
+
+). The final fused feature is as follows: 
+
+F W CA i = ωp 
+
+> i
+
+· F p 
+
+> i
+
++ ωs 
+
+> i
+
+· F s 
+
+> i
+
+. (12) WCA can dynamically adjust the feature fusion strategy based on the global statistical relationship between streams, effectively suppressing redundant noise while retaining dis-criminative information. 
+
+Coupled Enhancement Attention. To further enhance the response ability of the fused features to multi-scale salient objects in complex scenes, we input the output feature of WCA 5
+
+into Coupled Enhancement Attention (CEA). CEA combines Coordinate Attention [36] with cross-dimensional direction guidance mechanism to extract multi-scale spatial context and direction dependency. Specifically, we first downsample 
+
+F W CA i to generate contextual features at different scales: 
+
+Fi1, Fi2, Fi3 = Down n(F W CA i ), n = 1 , 2, 4, (13) where Down n(x) indicates performing n downsampling op-erations on x. At each scale, global average pooling is per-formed along the horizontal and vertical directions to extract orientation-aware features, respectively. We then concatenate these features and compress the channel dimensions. Next, the compressed features are reduced to horizontal and vertical attentional feature maps: 
+
+ajh/w = Th/w(C(AVP h(Fij ), AVP w(Fij ))) , j = 1 , 2, 3,
+
+(14) where AVP x(·) denotes average pooling along the x direction, 
+
+C(x, y ) denotes concatenate x and y, and performs convolu-tion, batch normalization, and activation function operation. 
+
+Tx(·) means split in the x-direction. We connect the features in each direction. To further enhance the information interaction and feature alignment between directions, we introduce group convolution for coupling processing and generate normalized direction attention weights: 
+
+αh/w = δ(GConv(Cat( 
+
+n
+
+ajh/w 
+
+o
+
+))) , (15) where Cat( ·) denotes concatenation, GConv( ·) includes a 3×
+
+3 and a 1 × 1 convolution, δ represents the Sigmoid activation function. Finally, multiply them by the input feature F W CA i
+
+to obtain the final enhanced feature F m 
+
+> i
+
+:
+
+F m 
+
+> i
+
+= F W CA i × αh × αw. (16) CEA effectively enhances the network’s expressive ability in complex backgrounds and multi-scale targets by introducing long-range dependencies in spatial directions. 
+
+D. Progressive Gated Refinement Decoder 
+
+To improve the boundary clarity and detail integrity of the objects, We propose a Progressive Gated Refinement Decoder (PGRD). It is built around a Gated Refinement Module (GRM) embedded in a progressive refinement strategy. 
+
+Gated Refinement Module. GRM adaptively controls the fusion strength of shallow spectral texture and deep semantic response by introducing a dynamic gating mechanism, thereby suppressing redundant information interference. As shown in Fig. 2 (d), the high-level feature Fh is first upsampled to match the spatial resolution of the low-level features Fl, and the channel dimension is adjusted by convolution to obtain the intermediate feature representation Fh′ :
+
+Fh′ = BConv(Up( Fh)) , (17) where BConv( ·) denotes 3 × 3 convolution, batch normal-ization and activation function. Then, we introduce a gating mechanism, which adaptively adjusts the fusion ratio of deep and shallow features by Sigmoid function, to obtain aggregated features with both global semantics and local details. Finally, in order to strengthen the salient objects and suppress the redundant information, the multiplicative interaction term is introduced to realize bidirectional enhancement. The whole process is as follows: 
+
+αg = δ(Fh′ + Fl), (18) 
+
+Ff use = αg × Fh′ + (1 − αg ) × Fl + Fh′ × Fl. (19) 
+
+Progressive Refinement Strategy. To further mitigate the feature loss problem during upsampling, we introduce abottom-up progressive refinement strategy. By gradually fusing the saliency maps of the middle layers, we guide the high-level features to recover spatial details and realise salient target reconstruction from coarse to fine. Finally, high-quality prediction maps are generated. 
+
+E. Learning Objective 
+
+We use a hybrid loss function consisting of a binary cross-entropy (BCE) loss function and an intersection over union (IoU) loss function to supervise the saliency prediction maps 
+
+{Si}3 
+
+> i=1
+
+generated at each stage. The total loss is defined as: 
+
+L =
+
+> 3
+
+X
+
+> i=1
+
+Li
+
+> BCE
+
+(Si, G) + Li
+
+> IoU
+
+(Si, G) , (20) where G denotes the ground-truth saliency map. IV. E XPERIMENTS 
+
+A. Implementation Details 
+
+To fully evaluate the saliency detection capabilities of S3GNet, we conduct experiments on HS-SOD [45] and HSOD-BIT-V2 [13] datasets and compare them with a variety of representative methods, including baseline models in the HSOD domain, traditional methods, and current open-source state-of-the-art methods. Our model is implemented based on the PyTorch framework and trained in an environment equipped with a single NVIDIA GeForce RTX 4090 GPU. All input HSIs are uniformly scaled to a spatial resolution of 224 × 224, and data enhancement strategies such as random horizontal flipping and random cropping are used to effec-tively mitigate the overfitting problem. The backbone network parameters of the model are initialized from the pre-trained weights on the ImageNet-1k dataset. We measure the performance of our S3GNet using the following commonly used evaluation metrics [16], [46]: mean absolute error (MAE), precision (PRE), recall (REC), E-measure ( Eξ ), adaptive F-measure ( Fβ ), and S-measure ( Sα). Together, these metrics constitute a comprehensive evaluation system of the performance of S3GNet, allowing us to make quantitative comparisons with existing HSOD methods and validate their effectiveness in HSOD. 
+
+B. Results on HSOD-BIT-V2 Dataset 1) Data and Setups: The HSOD-BIT-V2 dataset contains 500 high-quality HSIs with a spatial resolution of 1240 × 1680 pixels and a band spacing of 3 nm, covering the spectral range from 400 to 1000 nm. Among them, 406 HSIs are used for 6
+
+TABLE I QUANTITATIVE RESULTS ON HSOD-BIT-V2 D ATASET 
+
+Method MAE ↓ PRE ↑ REC ↑ Eξ ↑ Fβ ↑ Sα ↑ #Params FLOPs FPS 
+
+RGB-based SOD Methods 
+
+Itti [25] 0.230 0.280 0.419 0.606 0.245 0.449 - - -BASNet [37] 0.049 0.638 0.634 0.751 0.557 0.635 87.06 M 127.56 G 106.06 U2Net [38] 0.046 0.649 0.597 0.749 0.507 0.582 44.01 M 47.65 G 130.95 ICON [39] 0.051 0.662 0.574 0.782 0.532 0.524 33.09 M 8.49 G 118.72 MDSAM [40] 0.047 0.641 0.587 0.768 0.544 0.620 100.21 M 66.23 G 69.25 SelfReformer [41] 0.031 0.657 0.628 0.802 0.635 0.779 90.70 M 12.82 G 99.24 ADMNet [42] 0.040 0.625 0.634 0.798 0.586 0.736 0.84 M 0.82 G 166.08 SDNet-A [43] 0.042 0.620 0.577 0.756 0.602 0.731 0.82 M 5.12 G 276.07 TIGAN [44] 0.026 0.706 0.676 0.834 0.671 0.783 87.32 M 46.54 G 125.03 
+
+HSI-based HSOD Methods 
+
+SAD [26] 0.180 0.355 0.372 0.559 0.251 0.447 - - -SED [26] 0.112 0.356 0.185 0.573 0.232 0.452 - - -SG [26] 0.177 0.342 0.350 0.548 0.240 0.451 - - -SUDF [15] 0.166 0.382 0.622 0.590 0.364 0.589 0.10 M 82.90 G 0.24 SMN [6] 0.039 0.607 0.713 0.747 0.573 0.706 10.23 M 14.76 G 89.18 DMSSN [14] 0.072 0.635 0.602 0.625 0.550 0.673 1.76 M 10.89 G 139.80 Hyper-HRNet [13] 0.028 0.653 0.764 0.806 0.591 0.784 29.57 M 18.96 G 58.52 S3GNet (Ours) 0.021 0.710 0.768 0.859 0.699 0.801 9.74 M 9.12 G 137.26 SMN DMSSN False-color Itti U2Net Ground Truth Hyper-HRNet S3GNet(Ours) Complex Background Light Variation Color Similarity Material Similarity General Object 
+
+Fig. 3. Qualitative results on HSOD-BIT-V2 dataset. S3GNet has the best detection performance, especially in challenging scenarios. 
+
+training and 94 for testing. During the training process, we use an Adam optimizer [47] with an initial learning rate of 
+
+5 × 10 −5 and a batch size of 8, and train for a total of 200 epochs. To achieve more stable convergence, the learning rate is automatically decayed to 1/10 of the original rate after every 100 epochs. 
+
+2) Quantitative Results: As shown in the results of Table I, S3GNet achieves leading scores in all evaluation metrics on HSOD-BIT-V2 dataset. Specifically, it outperforms Hyper-HRNet in MAE, PRE, REC, Eξ , Fβ and Sα by 0.7%, 5.7%, 0.4%, 5.3%, 10.8% and 1.7%, respectively, which demon-strates a significant performance advantage. Compared to the RGB-based method, which only relies on color cues, and the HSI-based method, which directly utilizes the original spectrum, S3GNet greatly improves detection accuracy and stability in complex scenes by distinguishing the essential spectral differences of objects from incidental spectral distur-bances. 
+
+3) Efficiency Analysis: We evaluated the efficiency of S3GNet with several representative methods, as shown in Ta-ble I. RGB-based methods usually employ complex structures to enhance expressive power, resulting in larger parameter sizes. Although the lightweight models ADMNet and SDNet-A have small parameter sizes, their performance on HSI is sig-nificantly limited by the lack of spectral modeling. HSI-based methods focus more on efficiency and have relatively fewer 7False-color Spectral SaliencyGround Truth False-color Spectral Saliency Ground Truth   
+
+> Fig. 4. Spectral saliency map visual of SSAM output. The module effectively highlights spectrally salient regions based on spectral derivative features, providing a high quality spectral prior for the model. False-color Ground Truth Predictions
+> Fig. 5. Visualization of the feature refinement process in PGRD.
+
+parameters. Among them, SUDF has the fewest parameters but is computationally intensive with 82.9G FLOPs due to the introduction of flow learning, while DMSSN compresses the model through knowledge distillation, which is lightweight but not directly comparable. In contrast, S3GNet achieves 137.26 FPS with only 9.74M parameters and 9.12G FLOPs, which achieves the best accuracy while maintaining real-time perfor-mance, showing an excellent efficiency-performance balance. 
+
+4) Qualitative Results: It can be clearly seen from Fig. 3 that the existing methods often encounter problems such as blurred boundaries and missed or false detections in complex scenarios. In rows 3 and 5, where colors and materials are highly similar or the target is small, the detection model struggles to effectively distinguish between the target and the background due to ignoring subtle essential spectral differ-ences. In row 4, under strong lighting conditions, incidental illumination changes are mistakenly interpreted as saliency loss. In contrast, S3GNet effectively suppresses incidental disturbances by capturing essential spectral differences, while retaining key details and boundary information, achieving stable and accurate detection. 
+
+5) Visualization of Spectral Saliency Maps: As shown in Fig. 4, the spectral feature maps generated by our proposed SSAM effectively highlight the spectrally salient object re-gions in the HSI. It not only improves the spectral contrast between foreground and background, but also preserves the key structural information, which provides strong feature sup-port for subsequent salient region extraction. 
+
+6) Visualization of PGRD: Fig. 5 shows the visualized feature maps of PGRD. It can be found that the low-level feature map Fl retains the edge and texture information but is more noisy, and the high-level feature Fh focuses on the semantic region and spectral response but lacks details. The GRM fused feature Ff use enhances semantic expressiveness (a) Initial Feature Distribution (b) Result after Incorporating WCA (c) Result after Incorporating SAAM (d) Result after Incorporating PGRD Color legends                                                           
+
+> Fig. 6. Visualization of feature distribution via t-SNE. Red indicates salient objects, blue indicates background. TABLE II QUANTITATIVE RESULTS ON HS-SOD D ATASET
+> Method MAE ↓PRE ↑REC ↑Eξ↑Sα↑
+> Itti [25] 0.245 0.367 0.332 0.570 0.545 SAD [26] 0.236 0.353 0.311 0.583 0.537 SED [26] 0.185 0.268 0.281 0.521 0.462 SG [26] 0.218 0.323 0.343 0.588 0.549 SUDF [15] 0.242 0.265 0.338 0.561 0.468 SMN [6] 0.069 0.624 0.767 0.810 0.757 DMSSN [14] 0.068 0.694 0.764 0.832 0.758 Hyper-HRNet [13] 0.056 0.702 0.779 0.861 0.771 S3GNet (Ours) 0.051 0.715 0.787 0.882 0.773
+
+and edge clarity while suppressing redundant interference. Combined with the progressive refinement strategy, the salient map output from PGRD achieves local structure recovery and global consistency, effectively improving the target localiza-tion accuracy. 
+
+7) Visualization of Feature Distribution: We use t-SNE to visualize the changes in feature distribution at each stage. As shown in Fig. 6, the initial features (a) are severely mixed with foreground and background, reflecting the confusion between essential spectral differences and incidental spectral disturbances. As each module acts sequentially, the features gradually aggregate in an orderly manner, ultimately achieving clear inter-class separation in (d). 
+
+C. Results on HS-SOD Dataset 1) Data and Setups: The HS-SOD dataset contains 60 HSIs with a spatial resolution of 768 × 1024 pixels and a spectral sampling interval of 5 nm, covering the spectral range from 380 to 780 nm. According to the standard division strategy, 48 of the images are used for training and the remaining 12 are used for testing. We train a total of 100 epochs using the Adam optimizer with an initial learning rate of 5e-5 and a batch size of 4. 8S3GNet(Ours) False-color Hyper-HRNet Ground Truth SMN DMSSN                                                                 
+
+> Fig. 7. Qualitative results on HS-SOD dataset. S3GNet can identify salient regions more efficiently. TABLE III ABLATION STUDY OF KEY COMPONENTS
+> Baseline SSAM SAAM PGRD MAE ↓Eξ↑Fβ↑Sα↑
+> ✓✗✗✗0.076 0.734 0.523 0.680
+> ✓✓✗✗0.059 0.771 0.528 0.695
+> ✓✓✓✗0.045 0.780 0.533 0.701
+> ✓✓✓✓0.021 0.859 0.699 0.801
+> TABLE IV ABLATION STUDY OF INPUT DATA
+> False-color Spec. Sal. MAE ↓Eξ↑Fβ↑Sα↑
+> ✓✗0.026 0.816 0.634 0.764
+> ✓✓0.021 0.859 0.699 0.801
+
+2) Quantitative Results: The quantitative comparison re-sults on HS-SOD dataset are shown in Table II. Our pro-posed S3GNet outperforms existing RGB-based and HSI-based methods in all evaluation metrics, demonstrating supe-rior detection capabilities. Specifically, S3GNet obtains 0.051, 0.715, 0.787, 0.882, and 0.773 in MAE, PRE, REC, Eξ , and 
+
+Sα, respectively. Compared to the second-best Hyper-HRNet, S3GNet achieves a small but stable performance improvement in several key metrics, including a 0.5% reduction in MAE (the lower the better), a 1.3% improvement in PRE, and a 2.1% improvement in Eξ . These results fully demonstrate the stable performance and strong competitiveness of our S3GNet on the HS-SOD dataset, further proving its potential application in HSOD tasks. 
+
+3) Qualitative Results: Fig. 7 shows the qualitative com-parison results on HS-SOD dataset. It can be observed that multiple existing methods are prone to problems such as blurred edges, incomplete detection of salient objects, or misdetection, especially in the large object scene in the fourth row. Although S3GNet has not yet achieved complete detec-tion in this scene, it still demonstrates stronger foreground and background differentiation ability by virtue of the joint utilization of spectral and spatial features, and has higher completeness and clarity in the overall detection effect, further reflecting its robustness and effectiveness. False-color Ground Truth No-SSAM S3GNet(Ours)                                                                   
+
+> Fig. 8. Results with and without spectral features. TABLE V IMPACT OF THE ORDER OF SPECTRAL DERIVATIVES
+> Method MAE ↓Eξ↑Fβ↑Sα↑
+> Raw Spectrum 0.025 0.850 0.675 0.788 First-order 0.021 0.859 0.699 0.801
+> Second-order 0.024 0.861 0.684 0.793 Mixed-order 0.023 0.863 0.694 0.798 TABLE VI ABLATION STUDY OF DIFFERENT FUSION STRATEGIES
+> Method Depth MAE ↓Eξ↑Fβ↑Sα↑
+> Baseline -0.026 0.816 0.634 0.764 +Spectral 10.026 0.796 0.606 0.756 +Spectral 40.025 0.828 0.619 0.761 +SAAM 10.023 0.843 0.674 0.783 +SAAM 40.021 0.859 0.699 0.801
+
+D. Ablation Studies 
+
+To evaluate the effectiveness of each key module, we performed ablation experiments on HSOD-BIT-V2 dataset. 
+
+1) Effect of Key Components: To evaluate the contribution of each component in the proposed method, we conducted the experiments shown in Table III, using only the input spatial information map as a baseline and extending it gradually by introducing different components. The experimental results show that the addition of SSAM, SAAM, and PGRD results in a significant improvement in several metrics of the model, while the best performance is achieved by combining all three. This incremental trend fully validates the effectiveness of each component. 
+
+2) Effect of Spectral Structure-Aware Module: To verify the importance of the spectral dimension, we remove the spectral branch and input only pseudo-color images for comparison experiments. As shown in Table IV, the missing spectral information leads to 0.5%, 4.3%, 6.5%, and 3.7% reduction in MAE, Eξ , Fβ , and Sα, respectively, which significantly weak-ens the detection performance. Fig. 8 further demonstrates the critical role of SSAM. 
+
+3) Effect of Different Spectral Derivatives: To evaluate the effect of different orders of spectral derivatives, we per-formed comparative experiments as shown in Table V. The results show that directly using the original spectrum will lead to a decline in detection performance because it is highly sensitive to illumination changes and baseline shifts, making it difficult to provide stable saliency clues. The second-9                                                                                                                                                                                         
+
+> TABLE VII QUANTITATIVE RESULTS ON RGB-T SOD DATASETS
+> Methods VT821 VT1000 VT5000
+> Fβ↑Eξ↑Sα↑MAE ↓Fβ↑Eξ↑Sα↑MAE ↓Fβ↑Eξ↑Sα↑MAE ↓
+> MTMR [48] 0.662 0.815 0.725 0.108 0.715 0.836 0.706 0.119 0.595 0.795 0.680 0.114 CPD [1] 0.710 0.837 0.827 0.057 0.834 0.902 0.906 0.032 0.741 0.867 0.848 0.050 DCNet [49] 0.823 0.912 0.876 0.033 0.902 0.948 0.922 0.021 0.819 0.920 0.871 0.035 CAVER [50] 0.835 0.919 0.891 0.033 0.909 0.945 0.936 0.017 0.835 0.924 0.892 0.032 LSNet [4] 0.809 0.911 0.878 0.033 0.887 0.935 0.925 0.023 0.806 0.915 0.877 0.037 LAFB [51] 0.831 0.910 -0.034 0.902 0.944 -0.019 0.847 0.925 -0.032 SACNet [5] 0.817 0.917 0.883 0.033 0.907 0.949 0.932 0.018 0.838 0.933 0.892 0.030
+> S3GNet (Ours) 0.846 0.921 0.874 0.032 0.923 0.955 0.922 0.021 0.857 0.938 0.876 0.034 TABLE VIII EFFECTIVENESS EXPERIMENTS OF SAAM Method MAE ↓Eξ↑Fβ↑Sα↑
+> Add 0.025 0.828 0.619 0.761 CBAM 0.025 0.824 0.653 0.776 WCA 0.023 0.830 0.650 0.778 CEA 0.025 0.848 0.660 0.770 SAAM 0.021 0.859 0.699 0.801
+> TABLE IX EFFECTIVENESS EXPERIMENTS OF PGRD Baseline GRM PGRD MAE ↓Eξ↑Fβ↑Sα↑
+> ✓✗✗0.045 0.780 0.533 0.701
+> ✓✓✗0.026 0.836 0.672 0.776
+> ✓✗✓0.021 0.859 0.699 0.801
+
+order derivative, although it highlights curvature changes, also amplifies spectral noise and introduces spurious peaks, resulting in limited performance improvement. The mixed derivative improves robustness to some extent, but still suffers from noise amplification. In contrast, the first-order derivative, while suppressing the interference of light, can better capture the inherent spectral change trend of the material, thereby achieving the best detection effect. Therefore, we ultimately choose to use the first-order spectral derivative. 
+
+4) Effect of Spatial-Spectral Feature Fusion Strategies: 
+
+To validate the effectiveness of different spatial and spectral feature fusion strategies, we take the model with the spectral dimension removed as the baseline, and evaluate the introduc-tion of spectral maps or fusion features in only the first layer or in each layer. Table VI shows that direct incorporation of spec-tral maps instead leads to performance degradation, while the introduction of fusion feature output from SAAM significantly improves detection, especially performing best when fusion features are incorporated in each layer. The analysis concludes that simple splicing is prone to introduce redundancy and lack of semantic alignment, while SAAM realizes spatial-spectral complementarity and multilevel fusion, which improves the model accuracy and robustness. Thus, we finally adopt the introduction of fusion features at each layer as the default strategy. 
+
+5) Effect of Stream-Aware Attention Module: To further verify the effectiveness of SAAM, we conducted the exper-RGB Thermal Ground Truth MTMR LSNet SACNet S3GNet(Ours) 
+
+> Fig. 9. Qualitative results on RGB-T SOD datasets. S3GNet exhibits excellent significance detection results.
+
+iments shown in Table VIII to evaluate direct fusion without attention, using CBAM [52] to replace SAAM, and using WCA or CEA alone. The results show that the introduction of the attention mechanism is helpful for capturing cross-stream semantic relations and improving detection perfor-mance. Compared to a single module, the combination of WCA and CEA has more advantages. WCA focuses on global dependency between streams, while CEA enhances the perception of spatial structure. The two complement and collaborate, enabling SAAM to exhibit stronger robustness and discriminative ability. 
+
+6) Effect of Progressive Gated Refinement Decoder: To verify the efficiency of PGRD, we remove the module as a baseline and add GRM and PGRD sequentially. Table IX shows that the addition of GRM improves MAE, Eξ , Fβ ,and Sα by 1.9%, 5.6%, 13.9%, and 7.5%, respectively. On this basis, PGRD introduces a progressive fusion strategy to achieve optimal performance, further validating its crucial role. 
+
+E. Extended Experiments on RGB-T SOD 1) Data and Setups: To further validate the generality and cross-modal adaptation of S3GNet, we extend it to the RGB-T SOD task. The experiments follow the setup of Tu et al. [53] with the same training set and are evaluated on the VT821, VT1000 and VT5000 test sets. We take Fβ , Eξ , Sα and MAE as the main evaluation metrics, and compare with a variety of advanced methods, systematically verify the robustness and generalization ability of S3GNet in cross-modal saliency detection task. 10 S3GNet(Ours) False-color Hyper-HRNet Ground Truth SMN DMSSN 
+
+Fig. 10. Visualization results of S3GNet and other advanced methods in some typical failure cases. 
+
+2) Quantitative Results: As shown in the results of Ta-ble VII, S3GNet achieves the highest Fβ and Eξ scores on all datasets, significantly outperforming other methods. Although the MAE and Sα on VT1000 and VT5000 are slightly behind, it still maintains leading performance in the RGB-T task without the introduction of SSAM, a key spectral saliency module, verifying the stability and adaptability of S3GNet in cross-modal detection. 
+
+3) Qualitative Results: Fig. 9 shows the qualitative results on RGB-T SOD dataset. Regardless of low illumination or complex background scenes, S3GNet generates remarkable maps with complete targets and clear boundaries, which significantly outperforms other methods and demonstrates its stability and robustness across scenes. 
+
+F. Failure Cases and Future Work 
+
+Although S3GNet demonstrates superior performance in the HSOD task by modelling spectral-spatial synergy, it still has limitations in some extremely complex scenarios. As shown in Fig. 10, compared to other methods, our model still suffers from detection incompleteness although it exhibits stronger target integrity. According to our analysis, there are two possi-ble reasons for this limitation: (1) When the salient objects are hollow or have fine structures, the foreground and background regions of the image are highly intertwined, which makes it difficult for existing methods including S3GNet to accurately distinguish and predict them. (2) The training samples for such extreme scenarios are small, making it difficult for the model to learn discriminative features robust enough to cope with the challenge. These failures illustrate that our method is still deficient in fine-grained region understanding. To this end, we plan to introduce a multi-scale structure-aware module capable of adaptively switching between pixel-level and region-level in subsequent studies. This will allow the model to utilize regional information to resist noise and illumination variations, while also focusing on pixel-level details to inscribe complex boundaries when necessary. We will continue to explore this direction in depth in the future to improve the robustness and generalization of the model in extreme scenarios. V. C ONCLUSION 
+
+In this work, we addressed a fundamental challenge in HSOD: the inability of existing models to distinguish essen-tial material properties from incidental spectral noise. Our proposed network, S3GNet, resolves this ambiguity through three synergistic modules. Among them, SSAM builds a robust representation immune to lighting changes. SAAM leverages spatial context to resolve spectral ambiguity, achieving cross-stream complementarity. PGRD preserves critical object de-tails. By tackling the core problem of spectral ambiguity, S3GNet not only sets a new state-of-the-art across multiple benchmarks, but also demonstrates remarkable cross-modal generalization, laying the foundation for more robust saliency detection methods in applications such as remote sensing, precision agriculture and medical imaging. REFERENCES [1] Z. Wu, L. Su, and Q. Huang, “Cascaded partial decoder for fast and accurate salient object detection,” in Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , 2019, pp. 3907– 3916. [2] H. Zhou, C. Tian, Z. Zhang, Q. Huo, Y. Xie, and Z. Li, “Multispectral fusion transformer network for rgb-thermal urban scene semantic seg-mentation,” IEEE Geoscience and Remote Sensing Letters , vol. 19, pp. 1–5, 2022. [3] H. Zhou, C. Tian, Z. Zhang, C. Li, Y. Ding, Y. Xie, and Z. Li, “Position-aware relation learning for rgb-thermal salient object detection,” IEEE Transactions on Image Processing , vol. 32, pp. 2593–2607, 2023. [4] W. Zhou, Y. Zhu, J. Lei, R. Yang, and L. Yu, “Lsnet: Lightweight spatial boosting network for detecting salient objects in rgb-thermal images,” 
+
+IEEE Transactions on Image Processing , vol. 32, pp. 1329–1340, 2023. [5] K. Wang, D. Lin, C. Li, Z. Tu, and B. Luo, “Alignment-free rgbt salient object detection: Semantics-guided asymmetric correlation network and a unified benchmark,” IEEE Transactions on Multimedia , 2024. [6] P. Liu, T. Xu, H. Chen, S. Zhou, H. Qin, and J. Li, “Spectrum-driven mixed-frequency network for hyperspectral salient object detection,” 
+
+IEEE Transactions on Multimedia , vol. 26, pp. 5296–5310, 2023. [7] H. Chen, W. Zhao, T. Xu, G. Shi, S. Zhou, P. Liu, and J. Li, “Spectral-wise implicit neural representation for hyperspectral image reconstruction,” IEEE Transactions on Circuits and Systems for Video Technology , vol. 34, no. 5, pp. 3714–3727, 2024. [8] P. Liu, H. Bai, T. Xu, J. Wang, H. Chen, and J. Li, “Hyperspectral remote sensing images salient object detection: The first benchmark dataset and baseline,” IEEE Transactions on Geoscience and Remote Sensing , vol. 63, pp. 1–14, 2025. [9] Y. Xiao, T. Xu, X. Yu, Y. Fang, and J. Li, “A lightweight fusion strategy with enhanced inter-layer feature correlation for small object detection,” 
+
+IEEE Transactions on Geoscience and Remote Sensing , 2024. [10] C. Tian, M. Zheng, B. Li, Y. Zhang, S. Zhang, and D. Zhang, “Perceptive self-supervised learning network for noisy image watermark removal,” 
+
+IEEE Transactions on Circuits and Systems for Video Technology ,vol. 34, no. 8, pp. 7069–7079, 2024. [11] P. Liu, T. Xu, G. Shi, J. Xu, H. Chen, and J. Li, “Spectrum-oriented point-supervised saliency detector for hyperspectral images,” IEEE Transactions on Instrumentation and Measurement , vol. 74, pp. 1–15, 2025. [12] C. Huang, T. Xu, Y. Zhang, C. Pan, J. Hao, and X. Li, “Salient object detection on hyperspectral images in wireless network using cnn and saliency optimization,” Ad Hoc Networks , vol. 112, p. 102369, 2021. [13] Y. Qiu, S. Bai, T. Xu, P. Liu, H. Qin, and J. Li, “Hsod-bit-v2: A challenging benchmark for hyperspectral salient object detection,” in 
+
+Proceedings of the AAAI Conference on Artificial Intelligence , 2025, pp. 6630–6638. [14] H. Qin, T. Xu, P. Liu, J. Xu, and J. Li, “Dmssn: Distilled mixed spectral–spatial network for hyperspectral salient object detection,” IEEE Transactions on Geoscience and Remote Sensing , vol. 62, pp. 1–18, 2024. [15] N. ˙Imamo˘ glu, G. Ding, Y. Fang, A. Kanezaki, T. Kouyama, and R. Nakamura, “Salient object detection on hyperspectral images using features learned from unsupervised segmentation task,” in Proc. IEEE Int. Conf. Acoust., Speech Signal Process. , 2019, pp. 2192–2196. [16] H. Jiang, J. Wang, Z. Yuan, Y. Wu, N. Zheng, and S. Li, “Salient object detection: A discriminative regional feature integration approach,” in 
+
+Proceedings of the IEEE conference on computer vision and pattern recognition , 2013, pp. 2083–2090. 11 
+
+[17] P. L. Rosin, “A simple method for detecting salient regions,” Pattern recognition , vol. 42, no. 11, pp. 2363–2371, 2009. [18] R. Achanta, S. Hemami, F. Estrada, and S. Susstrunk, “Frequency-tuned salient region detection,” in 2009 IEEE conference on computer vision and pattern recognition . IEEE, 2009, pp. 1597–1604. [19] H. Zhou, C. Tian, Z. Zhang, C. Li, Y. Xie, and Z. Li, “Frequency-aware feature aggregation network with dual-task consistency for rgb-t salient object detection,” Pattern Recognition , vol. 146, p. 110043, 2024. [20] C. Tian, T. Cheng, Z. Peng, W. Zuo, Y. Tian, Q. Zhang, F.-Y. Wang, and D. Zhang, “A survey on deep learning fundamentals,” Artificial Intelligence Review , vol. 58, no. 12, p. 381, 2025. [21] C. Tian, M. Song, X. Fan, X. Zheng, B. Zhang, and D. Zhang, “A tree-guided cnn for image super-resolution,” IEEE Transactions on Consumer Electronics , 2025. [22] Y. Pang, X. Zhao, L. Zhang, and H. Lu, “Multi-scale interactive network for salient object detection,” in Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , 2020, pp. 9413–9422. [23] J. Zhang, Q. Liang, Q. Guo, J. Yang, Q. Zhang, and Y. Shi, “R2net: Residual refinement network for salient object detection,” Image and Vision Computing , vol. 120, p. 104423, 2022. [24] F. Sun, P. Ren, B. Yin, F. Wang, and H. Li, “Catnet: A cascaded and aggregated transformer network for rgb-d salient object detection,” IEEE Transactions on Multimedia , vol. 26, pp. 2249–2262, 2023. [25] L. Itti, C. Koch, and E. Niebur, “A model of saliency-based visual at-tention for rapid scene analysis,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 20, no. 11, pp. 1254–1259, 1998. [26] J. Liang, J. Zhou, X. Bai, and Y. Qian, “Salient object detection in hyperspectral imagery,” in 2013 IEEE International Conference on Image Processing , 2013, pp. 2393–2397. [27] S. Le Moan, A. Mansouri, J. Y. Hardeberg, and Y. Voisin, “Saliency for spectral image analysis,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , vol. 6, no. 6, pp. 2472–2479, 2013. [28] X. Zhang, T. Wang, J. Qi, H. Lu, and G. Wang, “Progressive attention guided recurrent network for salient object detection,” in Proceedings of the IEEE conference on computer vision and pattern recognition , 2018, pp. 714–722. [29] N. Liu, N. Zhang, K. Wan, L. Shao, and J. Han, “Visual saliency transformer,” in Proceedings of the IEEE/CVF international conference on computer vision , 2021, pp. 4722–4732. [30] C. Tian, M. Zheng, C.-W. Lin, Z. Li, and D. Zhang, “Heterogeneous window transformer for image denoising,” IEEE Transactions on Sys-tems, Man, and Cybernetics: Systems , 2024. [31] Y. Yang, Q. Qin, Y. Luo, Y. Liu, Q. Zhang, and J. Han, “Bi-directional progressive guidance network for rgb-d salient object detection,” IEEE Transactions on Circuits and Systems for Video Technology , vol. 32, no. 8, pp. 5346–5360, 2022. [32] F. Tsai and W. Philpot, “Derivative analysis of hyperspectral data,” 
+
+Remote sensing of environment , vol. 66, no. 1, pp. 41–51, 1998. [33] L. M. Bruce and J. Li, “Wavelets for computationally efficient hy-perspectral derivative analysis,” IEEE Transactions on Geoscience and Remote Sensing , vol. 39, no. 7, pp. 1540–1546, 2001. [34] R. Achanta, A. Shaji, K. Smith, A. Lucchi, P. Fua, and S. S¨ usstrunk, “Slic superpixels compared to state-of-the-art superpixel methods,” IEEE transactions on pattern analysis and machine intelligence , vol. 34, no. 11, pp. 2274–2282, 2012. [35] Q. Wang, F. Zhang, and X. Li, “Hyperspectral band selection via optimal neighborhood reconstruction,” IEEE Transactions on Geoscience and Remote Sensing , vol. 58, no. 12, pp. 8465–8476, 2020. [36] Q. Hou, D. Zhou, and J. Feng, “Coordinate attention for efficient mobile network design,” in Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , 2021, pp. 13 713–13 722. [37] X. Qin, Z. Zhang, C. Huang, C. Gao, M. Dehghan, and M. Jagersand, “Basnet: Boundary-aware salient object detection,” in Proceedings of the IEEE/CVF conference on computer vision and pattern recognition ,2019, pp. 7479–7489. [38] X. Qin, Z. Zhang, C. Huang, M. Dehghan, O. R. Zaiane, and M. Jager-sand, “U2-net: Going deeper with nested u-structure for salient object detection,” Pattern recognition , vol. 106, p. 107404, 2020. [39] M. Zhuge, D.-P. Fan, N. Liu, D. Zhang, D. Xu, and L. Shao, “Salient object detection via integrity learning,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 45, no. 3, pp. 3738–3752, 2022. [40] S. Gao, P. Zhang, T. Yan, and H. Lu, “Multi-scale and detail-enhanced segment anything model for salient object detection,” 2024. [Online]. Available: https://arxiv.org/abs/2408.04326 [41] Y. K. Yun and W. Lin, “Towards a complete and detail-preserved salient object detection,” IEEE Transactions on Multimedia , vol. 26, pp. 4667– 4680, 2024. [42] X. Zhou, K. Shen, and Z. Liu, “Admnet: Attention-guided densely multi-scale network for lightweight salient object detection,” IEEE Transactions on Multimedia , vol. 26, pp. 10 828–10 841, 2024. [43] Z. Su, L. Liu, M. M¨ uller, J. Zhang, D. Wofk, M.-M. Cheng, and M. Pietik¨ ainen, “Rapid salient object detection with difference convo-lutional neural networks,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 47, no. 10, pp. 9061–9077, 2025. [44] Y. Mao, J. Zhang, Z. Wan, X. Tian, A. Li, Y. Lv, and Y. Dai, “Generative transformer for accurate and reliable salient object detection,” IEEE Transactions on Circuits and Systems for Video Technology , vol. 35, no. 2, pp. 1041–1054, 2025. [45] N. Imamoglu, Y. Oishi, X. Zhang, G. Ding, Y. Fang, T. Kouyama, and R. Nakamura, “Hyperspectral image dataset for benchmarking on salient object detection,” in 2018 Tenth international conference on quality of multimedia experience (qoMEX) . IEEE, 2018, pp. 1–3. [46] J. Li, W. Ji, M. Zhang, Y. Piao, H. Lu, and L. Cheng, “Delving into cal-ibrated depth for accurate rgb-d salient object detection,” International Journal of Computer Vision , vol. 131, no. 4, pp. 855–876, 2023. [47] D. P. Kingma and J. Ba, “Adam: A method for stochastic optimization,” 
+
+arXiv preprint arXiv:1412.6980 , 2014. [48] G. Wang, C. Li, Y. Ma, A. Zheng, J. Tang, and B. Luo, “Rgb-t saliency detection benchmark: Dataset, baselines, analysis and a novel approach,” in Proc. 13th Image Graph. Technol. Appl. , 2018, pp. 359–369. [49] Z. Tu, Z. Li, C. Li, and J. Tang, “Weakly alignment-free rgbt salient object detection with deep correlation network,” IEEE Transactions on Image Processing , vol. 31, pp. 3752–3764, 2022. [50] Y. Pang, X. Zhao, L. Zhang, and H. Lu, “Caver: Cross-modal view-mixed transformer for bi-modal salient object detection,” IEEE Trans-actions on Image Processing , vol. 32, pp. 892–904, 2023. [51] K. Wang, Z. Tu, C. Li, C. Zhang, and B. Luo, “Learning adaptive fusion bank for multi-modal salient object detection,” IEEE Transactions on Circuits and Systems for Video Technology , vol. 34, no. 8, pp. 7344– 7358, 2024. [52] S. Woo, J. Park, J.-Y. Lee, and I. S. Kweon, “Cbam: Convolutional block attention module,” in Proceedings of the European conference on computer vision (ECCV) , 2018, pp. 3–19. [53] R. Cong, K. Zhang, C. Zhang, F. Zheng, Y. Zhao, Q. Huang, and S. Kwong, “Does thermal really always matter for rgb-t salient object detection?” IEEE Transactions on Multimedia , vol. 25, pp. 6971–6982, 2022. 
+
+Yanyan Peng received the B.S. degree from the School of Physics, Northeast Normal University, Changchun, Jilin, China, in 2023. She is currently working toward the M.S. degree with the School of Optics and Photonics, Beijing Institute of Technol-ogy, Beijing, China. Her research interests include hyperspectral image processing and deep learning. 
+
+Tingfa Xu received the Ph.D. degree from the Changchun Institute of Optics, Fine Mechanics and Physics, Changchun, China, in 2004. He is currently a Professor with the School of Optoelectronics, Beijing Institute of Technology, Beijing, China. His research interests include optoelectronic imaging and detection and hyperspectral remote sensing image processing. 12 
+
+Yao Xiao received the M.S. degree in optical en-gineering with the School of Optics and Photonics, Beijing Institute of Technology, Beijing, China, in 2025. He is currently pursuing the Ph.D. degree in control science and engineering with the Col-lege of Control Science and Engineering, Zhejiang University, Hangzhou, China. His research interests include object detection and related computer vision problems. 
+
+Peifu Liu received his B.S. and M.S. degree in engineering from Beijing Institute of Technology in 2021 and 2024, respectively. He is currently pursu-ing his Ph.D. degree in the School of Optics and Photonics at Beijing Institute of Technology under the supervision of Prof. Xu. His current research interests include hyperspectral image processing and deep learning. 
+
+Shuyan Bai received the B.S. degree from Beijing Institute of Technology, Beijing, China, in 2023. She is currently working toward the M.S. degree with the School of Optics and Photonics, Beijing Institute of Technology, Beijing, China. Her research interests include hyperspectral camouflaged target detection and deep learning. 
+
+Fengxiang Xu is currently pursuing the Ph.D. de-gree in Electronics and Information at Beijing In-stitute of Technology. He received the bachelor’s degree and master’s degree from Beijing Institute of Technology in 2013 and 2017, respectively. His research interests include computer vision, deep learning, and remote sensing image processing. 
+
+Jianan Li is currently an associate professor at Beijing Institute of Technology, where he received his B.S. and Ph.D. degree in 2013 and 2019, respec-tively. From July 2015 to July 2017, he worked as a joint training Ph.D. student at National University of Singapore. From October 2017 to April 2018, he worked as an intern at Adobe Research. His research interests mainly include computer vision and real-time image/video processing.

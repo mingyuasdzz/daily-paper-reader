@@ -1,0 +1,375 @@
+Title: Associate, Match, and Propagate: Full-Spectrum Guidance for Training-free Zero-Shot Hyperspectral Classification
+
+URL Source: https://arxiv.org/pdf/2612.19830v1
+
+Published Time: Wed, 16 Dec 2026 18:24:36 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# Associate, Match, and Propagate: Full-Spectrum Guidance for Training-free Zero-Shot Hyperspectral Classification 
+
+## Zhiyu Wang Wang Liu Puhong Duan Bin Sun Xudong Kang Shutao Li School of Artificial Intelligence and Robotics, Hunan University, China  
+
+> {zhiyuwang, liuwa, puhong_duan, sunbin611, xudong_kang, shutao_li}@hnu.edu.cn https://github.com/wangzhiyu918/AMP
+
+## Abstract 
+
+Zero-shot hyperspectral image classification aims to rec-ognize land-cover categories without labeled training ex-amples. Vision–language models (VLMs) provide trans-ferable semantic knowledge, but their predictions on RGB proxies do not directly exploit the full spectral measure-ments. We present Associate, Match, and Propagate (AMP), a training-free framework that incorporates full-spectrum information into frozen VLM inference. Associate con-structs class-agnostic spectral prototypes and models pixel– prototype and prototype–prototype associations. Match then projects these associations onto visual patches to mod-ulate CLIP attention, producing spectrally guided seman-tic predictions. Finally, Propagate refines these predic-tions through global prototype propagation and local pixel propagation, followed by class-score calibration. We con-duct extensive experiments on 10 hyperspectral datasets spanning various environments, with diverse sensors and spatial resolutions. Experimental results show that AMP achieves the highest average OA, AA, and κ among all compared methods, outperforming previous state-of-the-art RGB-proxy methods by +14 .8, +13 .3, and +17 .6 points in average OA, AA, and κ × 100 , respectively. 
+
+## 1. Introduction 
+
+Hyperspectral image (HSI) classification [29] enables fine-grained land-cover mapping, supporting applications such as environmental monitoring [17, 28] and precision agri-culture [3, 8]. The rich spectral information captured by HSIs provides discriminative cues for distinguishing ma-terials with similar visual appearances. However, conven-tional methods [6, 15, 35] typically rely on extensive pixel-level annotations to learn the mapping from these spectral cues to land-cover categories, incurring substantial man-ual labeling costs that limit their scalability across diverse scenes. Recent advancements in vision-language models (VLMs), such as CLIP [34], offer a promising alterna-HSI Classification results (a) Previous RGB-proxy method 
+
+> RGB-only attention Visual-text matching Frozen CLIP Class names
+> Spectral associations
+> HSI Classification results
+> Spectrally modulated attention Visual-text matching Frozen CLIP Class names
+> OA = 71.9% Global-local semantic propagation OA = 80.1%
+> (b) Our proposed method
+> R1 R2 R3
+> RGB proxy RGB proxy
+
+Figure 1. Comparison of RGB-proxy methods and our pro-posed method for zero-shot HSI classification. (a) Existing RGB-proxy methods convert HSIs into RGB images for CLIP-based prediction, so spectral cues beyond RGB do not directly guide CLIP’s visual feature interactions. (b) Our method con-structs spectral associations from the full HSI to modulate CLIP attention and guide global–local semantic propagation, producing more accurate classification results. The classification maps are from the QUH-Pingan dataset. 
+
+tive by transferring pretrained semantic knowledge through natural-language descriptions. This opens new opportuni-ties for zero-shot HSI classification without requiring labor-intensive manual annotation. However, transferring RGB-pretrained VLMs to hyper-spectral imagery remains challenging. These models are designed for three-channel inputs, whereas HSIs typically contain hundreds of spectral bands [1, 12]. A practical ap-proach is to convert HSIs into pseudo-RGB images, en-abling pretrained VLMs to generate semantic predictions (see Fig. 1 (a)). For example, SPECIAL [32] converts HSIs into RGB images through spectral interpolation, upsam-ples CLIP visual features to pixel resolution under RGB guidance, and matches these features with class-name em-beddings to obtain CLIP-based classification results. This 1arXiv:2612.19830v1 [cs.CV] 12 Dec 2026 strategy leverages the semantic knowledge of pretrained VLMs, but the RGB conversion cannot preserve the full spectral information. SPECIAL further trains a spectral classifier through noisy-label learning to refine CLIP pre-dictions using hyperspectral information. However, since full-spectrum information is incorporated after CLIP infer-ence, it does not directly guide CLIP’s visual feature in-teractions, potentially limiting CLIP’s ability to distinguish materials with similar RGB appearances but different spec-tral signatures. This raises a fundamental challenge: how to incorporate full-spectrum information into the semantic in-ference of RGB-pretrained VLMs to better distinguish land-cover classes? 
+
+To address this challenge, we seek to incorporate full-spectrum information into VLM inference while retaining the RGB input interface. Our key insight is that spectral similarities reveal material-related relationships among pix-els that complement the semantic knowledge of pretrained VLMs and can be used to guide both semantic matching and prediction refinement. To realize this insight, we iden-tify three design requirements: R1 establishing spectral as-sociations across the image; R2 introducing spectral guid-ance into visual feature interactions for semantic match-ing; and R3 refining semantic predictions using both global and local spectral structure. These requirements motivate a training-free design that integrates full-spectrum informa-tion into semantic inference and prediction refinement with-out updating pretrained VLM parameters or training a sep-arate spectral classifier. Building on this insight, we propose Associate, Match, and Propagate (AMP), a training-free framework that in-corporates full-spectrum information into the inference of frozen VLMs for zero-shot HSI classification (as shown in Fig. 1 (b)). Specifically, R1 Associate constructs class-agnostic spectral prototypes and models pixel–prototype and prototype–prototype associations across the image.  
+
+> R2
+
+Match then projects these associations onto visual patches and combines them with local spectral relations to modulate CLIP’s attention, producing pixel-wise se-mantic predictions through visual–text matching. Finally,  
+
+> R3
+
+Propagate refines these predictions by combining global semantic propagation over the prototype graph with local propagation among spectrally related pixels. We conduct extensive experiments on 10 hyperspectral datasets span-ning urban, agricultural, and coastal environments, with di-verse sensors and spatial resolutions. Experimental results show that AMP achieves the highest average OA, AA, and 
+
+κ × 100 among all compared methods, outperforming the SPECIAL (PLG) [32] baseline by +14 .8, +13 .3, and +17 .6
+
+points in average OA, AA, and κ × 100 , respectively. Our main contributions are summarized as follows: • We propose AMP, a training-free framework for zero-shot HSI classification that integrates full-spectrum infor-mation into semantic inference and prediction refinement while retaining the RGB input interface and keeping the pretrained VLM frozen. • We develop three complementary components: Associate models class-agnostic spectral relationships; Match uses these relationships to modulate CLIP attention for seman-tic matching; and Propagate transfers semantic evidence globally and locally to refine pixel-wise predictions. • We evaluate AMP on 10 hyperspectral datasets spanning diverse environments. AMP achieves the highest average OA, AA, and κ × 100 among the compared methods and improves average OA, AA, and κ × 100 over SPECIAL by +14 .8, +13 .3, and +17 .6 points, respectively. 
+
+## 2. Related work 
+
+2.1. Hyperspectral Image Classification 
+
+Supervised methods for hyperspectral image classification learn to distinguish land-cover classes from labeled train-ing samples. Early deep models exploit hyperspectral struc-ture through convolution. SSRN [48] sequentially extracts spectral and spatial features using three-dimensional resid-ual blocks. Subsequent architectures model spectral–spatial dependencies through different mechanisms. Spectral-Former [16] adopts a Transformer architecture with group-wise spectral embeddings and cross-layer adaptive fusion, whereas MambaHSI [26] employs spatial and spectral state-space modules for joint feature learning. Despite their ex-pressive performance, these methods remain dependent on labeled training samples, motivating approaches with lower annotation requirements. Few-shot methods alleviate this dependence by trans-ferring knowledge from source tasks to new scenes with limited labeled support. MSSPN [40] constructs class prototypes from multiscale spectral–spatial features, while DeepEMD [39] uses an optimal-transport-based distance to compare local feature representations across hyperspec-tral scenes. Moving beyond task-specific few-shot mod-els, HyperFree [23] and HyperSAM [31] develop prompt-able hyperspectral foundation models. Although these mod-els enable prompt-based one-shot classification, their devel-opment requires computationally intensive pretraining on large-scale hyperspectral datasets. Vision-language models offer a promising alternative for zero-shot HSI classification by leveraging pretrained semantic knowledge without pretraining a dedicated hy-perspectral foundation model. Following this direction, SPECIAL [32] generates CLIP-based pseudo-labels from RGB proxies and subsequently trains a spectral classifier through noisy-label learning. Although its downstream classifier exploits spectral information, the VLM’s seman-tic inference remains based on RGB proxies without ex-plicit full-spectrum guidance. In contrast, our training-free 2framework introduces measured full-spectrum relations into frozen CLIP’s visual attention and further uses these rela-tions to guide global–local semantic propagation. 
+
+2.2. Open-Vocabulary Semantic Segmentation 
+
+Open-vocabulary semantic segmentation (OVSS) assigns pixel-level labels from text-specified categories, extending segmentation beyond a fixed training vocabulary. Vision– language models such as CLIP [34] provide transferable im-age–text representations, but their image-level contrastive objective does not explicitly establish region–text align-ment. To bridge this gap, OVSeg [27] adapts CLIP to masked regions, whereas SAN [43] learns a side network for mask proposals and region recognition. However, these approaches rely on additional task-specific training to adapt pretrained representations for dense prediction. Training-free approaches instead modify the infer-ence process to improve dense visual representations. SCLIP [41] and ClearCLIP [21] revisit the internal oper-ations of CLIP to improve dense visual representations, while GLA-CLIP [22] aligns global and local views to incorporate context across windows. Other methods ex-ploit spatial priors from additional foundation models. Tri-dent [37] combines CLIP and DINO features with SAM-based aggregation and refinement, and TextRegion [42] uses masks to extract text-aligned region representations from frozen image–text models. In remote sensing, OVSS methods further address varia-tions in object scale and complex spatial layouts. SegEarth-OV [24] improves dense prediction through feature upsam-pling and global-bias correction, while ReAttnCLIP [30] reconstructs CLIP’s attention using intermediate-layer fea-tures and attention maps. SegEarth-OV3 [25] fuses SAM3’s semantic and instance predictions and uses class-presence scores to suppress absent categories. These approaches improve dense recognition primarily through RGB-derived features and spatial priors. Our training-free framework complements these cues with prototype relations derived from full-spectrum measurements, guiding frozen CLIP’s visual attention and global–local semantic propagation. 
+
+## 3. Method 
+
+The overall framework of Associate, Match, and Propa-gate (AMP) is illustrated in Fig. 2. Given a hyperspectral image X ∈ RH×W ×B and a vocabulary of K land-cover classes C = {c1, . . . , c K }, AMP predicts a class for each of the N = HW pixels. To incorporate full-spectrum infor-mation into the inference of RGB-pretrained VLMs, AMP combines spectral associations with the semantic knowl-edge of frozen CLIP. It consists of three stages: Asso-ciate, Match, and Propagate. Specifically, Associate con-structs class-agnostic spectral prototypes and models pixel– prototype memberships U and a prototype graph A. Match projects these associations onto visual patches to modu-late CLIP attention, producing pixel-wise semantic predic-tions through visual–text matching. Propagate refines these predictions through global prototype propagation and local pixel propagation, followed by class-score calibration. Note that AMP is training-free, with all pretrained model weights kept frozen during inference. The following subsections de-scribe the design principles and key mechanisms of each stage. 
+
+3.1. Associate: Class-Agnostic Spectral Associations 
+
+RGB-pretrained vision–language models such as CLIP ac-cept three-channel inputs, whereas hyperspectral images contain hundreds of spectral bands. Converting an HSI into an RGB proxy enables CLIP-based inference but cannot preserve the full spectral information. The original spec-tra provide critical cues for characterizing material-related relationships among pixels. Associate captures these rela-tionships through class-agnostic spectral prototypes, estab-lishing a shared spectral reference across the image. Unlike class prototypes formed from labeled examples, our proto-types capture spectral modes without class labels. Asso-ciate connects pixels to these prototypes through a sparse pixel–prototype membership matrix U ∈ RN ×M and mod-els relations among prototypes with a graph A ∈ RM ×M ,where N and M denote the numbers of pixels and spec-tral prototypes, respectively. These associations support the modulation of CLIP attention in the Match stage and the propagation of semantic evidence in the Propagate stage. 
+
+Class-agnostic spectral prototypes. We represent each pixel with two complementary spectral views. The first ap-plies PCA to L2-normalized spectra to emphasize spectral shape. The second applies PCA to band-standardized spec-tra with shrinkage whitening to capture magnitude-aware spectral variation. Each view retains 12 components, giv-ing a concatenated descriptor ϕi ∈ R24 . For prototype construction, we apply mini-batch k-means [36] to a uni-form sample of descriptors, yielding M spectral prototypes 
+
+{μm}Mm=1 . The number of prototypes is determined by the image size as M = clip(round √N , 64 , 512) .
+
+Pixel–prototype relationships. To relate each pixel to the image-wide spectral modes, we construct a sparse pixel– prototype membership matrix. Soft memberships allow each pixel to draw on multiple spectral modes, while spar-sity keeps the association structure compact. Let ∆im =
+
+∥ϕi − μm∥22 denote the squared distance from pixel descrip-tor ϕi to prototype m. Denoting the ku = 3 nearest proto-types of pixel i by Ki and the j-th smallest squared distance by ∆i, (j), we define the adaptive width for each pixel as 
+
+si = ∆ i, (ku) − ∆i, (1) . For each pixel i, we compute mem-bership weights for its ku nearest prototypes as follows and 3A photo of a {class name }
+
+…   
+
+> Pixel-prototype associations 𝑼
+> Prototype-prototype associations 𝑨
+> CLIP Text Encoder Text embeddings
+> Visual-text matching
+
+𝑼 𝑨  
+
+> Patch pooling Patch affinity 𝑹
+
++ Softmax +  
+
+> 𝑺 𝒖,𝒑𝒑 𝑻 𝒖 𝑹
+> Spectral shape Spectral variation
+> CSpectral prototypes
+> k-means
+> Class-Agnostic descriptors
+> CLIP Visual Encoder
+> attention modulation
+> × 𝑽
+> Visual embeddings
+> HSI
+> 𝑷 !"#$%
+> 𝑷 !"#$%
+> 𝑼
+> 𝑷 &'𝒐𝒃
+> Spectral descriptors
+> Spectral superpixels Local affinity 𝑳
+> Global prototype propagation Prototype semantic distribution Local pixel propagation
+> 𝑷 '*$
+
++
+
+> Class-score calibration
+> 𝑷
+
+Figure 2. Overview of Associate, Match, and Propagate (AMP). Associate constructs spectral prototypes, pixel–prototype memberships 
+
+U, and a prototype graph A from the HSI. Match uses patch affinities derived from these associations to modulate frozen CLIP attention and generates pixel-wise predictions through visual–text matching. Propagate refines the predictions through global prototype propagation and local pixel propagation. 
+
+set the remaining entries to zero: 
+
+Ui, Ki = softmax m∈K i(︃ − ∆im − ∆i, (1) 
+
+si)︃ . (1) The adaptive width scales the distance differences by the spread of each pixel’s neighboring prototypes. The result-ing membership matrix U ∈ RN ×M has unit row sums and links pixels to the shared spectral prototypes for subsequent attention modulation and semantic propagation. 
+
+Prototype–prototype relationships. To enable informa-tion transfer among related spectral modes across the im-age, we construct a sparse graph over the spectral proto-types. We connect each prototype μm to its ka = 12 nearest neighbors. Let δmn = ∥μm − μn∥22 denote the squared Eu-clidean distance between prototypes μm and μn, and let σm
+
+denote the mean squared distance from μm to its ka nearest neighbors. Following the local-scaling principle [45], we compute the affinity of connected prototypes and normalize the resulting graph as 
+
+Wmn = exp (︃ − δmn 
+
+√σmσn)︃ , (2) 
+
+A = (1 − λproto ) RowNorm( W) + λproto IM . (3) Here, IM ∈ RM ×M denotes the identity matrix. The co-efficient λproto = 0 .1 balances each prototype’s own con-tribution with those of its neighbors. Entries of W outside the neighborhood and on the diagonal are zero. Local scal-ing adapts prototype affinities to the spectral density of their neighborhoods, while the self-connection retains each pro-totype’s own contribution during information transfer. The resulting graph A ∈ RM ×M captures image-wide relation-ships among spectral prototypes, complementing the pixel– prototype memberships U.
+
+3.2. Match: Spectral-Guided Semantic Matching 
+
+Associate establishes class-agnostic spectral associations but does not assign semantic labels to pixels. Frozen CLIP supplies visual–language semantics from an RGB proxy, while its visual feature interactions do not directly incorpo-rate full-spectrum information. Match bridges these com-plementary cues by projecting spectral associations onto vi-sual patches to modulate CLIP attention. The resulting vi-sual features are matched with class-name embeddings to produce pixel-wise semantic predictions, which provide the initial semantic evidence for the Propagate stage. 
+
+Prototype-guided patch affinity. CLIP operates on vi-sual patches, whereas Associate establishes spectral asso-ciations at the pixel and prototype levels. To establish spec-tral relationships among visual patches, we transform these associations through the following sequence: 
+
+U⏞⏟⏟⏞ 
+
+> pixel–prototype
+
+−−−→ 
+
+> Eq. (4)
+
+B⏞⏟⏟⏞ 
+
+> patch–prototype
+> A
+
+−−−→ 
+
+> Eq. (5)
+
+R⏞⏟⏟⏞ 
+
+> patch–patch
+
+.
+
+We first average the pixel–prototype memberships within each patch: 
+
+Bpm = 1
+
+|Ωp|∑︂ j∈Ωp
+
+Ujm . (4) Here, Ωp denotes the set of pixel indices in patch p, and |Ωp|
+
+is the number of pixels in the patch. The resulting matrix 
+
+B ∈ RT ×M describes the associations between T visual 4patches and M spectral prototypes, where Bpm measures the association of patch p with prototype m.We then measure spectral affinities between patches by aggregating the affinities in the prototype graph A,weighted by their patch–prototype associations: 
+
+R = N(︁ BAB ⊤)︁ . (5) Here, N normalizes the projected affinities. The resulting matrix R ∈ RT ×T captures spectral relationships among visual patches, connecting pixel- and prototype-level asso-ciations to visual feature interactions. 
+
+Spectral-guided attention modulation. We incorporate 
+
+R into the visual-attention block of frozen CLIP so that patch feature aggregation can account for spectral relation-ships. Given the RGB proxy I and class vocabulary C, the visual and text encoders produce visual tokens and class embeddings. Following SPECIAL, we form three self-similarity branches Su = ZuZ⊤ 
+
+> u
+
+/√d, where Zu contains the query, key, or value features for u ∈ { q, k, v }, and d
+
+is the head dimension. Let Su, pp denote the patch–patch block. We modulate its conditional patch attention as 
+
+Tu = (1 − λatt ) softmax( Su, pp + log R) + λatt R. (6) Here, Tu ∈ RT ×T denotes the spectrally modulated condi-tional patch-to-patch attention matrix for branch u. The first term uses R to bias visual attention toward spectrally re-lated patches, and the second directly incorporates the spec-tral relationships. The coefficient λatt ∈ [0 , 1] balances the two terms. For each branch, we retain the original attention weights involving the CLS token and rescale the modulated patch-to-patch weights to preserve their original sum. The modulated attention then aggregates the frozen value fea-tures and passes them through the original output projec-tion. Thus, spectral information guides visual feature ex-change without updating CLIP’s weights. 
+
+Dense semantic matching. To translate the spectral-guided visual features into pixel-wise semantic predictions, we upsample them using the frozen SimFeatUp module and match them with CLIP’s class-name embeddings. Follow-ing SPECIAL’s dense prediction procedure, we aggregate and normalize these predictions to obtain the full-resolution class distribution Pmatch ∈ RN ×K , which provides the se-mantic input to the Propagate stage. Here, N is the num-ber of pixels, K is the number of land-cover classes, and 
+
+Pmatch ,ik denotes the probability of pixel i belonging to class k.
+
+3.3. Propagate: Global–Local Semantic Propagation 
+
+Match produces a class prediction for each pixel from its visual–text matching scores. However, the same material may be recognized with different confidence across the im-age. Propagate refines these predictions by sharing seman-tic evidence among spectrally related pixels, so that pixels with uncertain predictions can benefit from stronger seman-tic evidence elsewhere. Global prototype propagation trans-fers this evidence across the image, while local pixel prop-agation incorporates complementary spatial context from nearby pixels and regions. The resulting predictions are cal-ibrated to produce the final class distribution. 
+
+Global prototype propagation. Spectrally related pixels may occur in different parts of an image. To share their semantic evidence, we initialize the semantic distribution 
+
+Q(0)  
+
+> m
+
+of each prototype m by aggregating the Match predic-tions according to their prototype memberships and predic-tion confidence. A prototype without pixel support receives a uniform class distribution. We propagate prototype-level semantic evidence over the graph A, then project it back to pixels through U:
+
+Q(ℓglob +1) = λglob Q(0) + (1 − λglob )AQ(ℓglob ), (7) 
+
+Pglob = N(︂ Pmatch + UQ(Lglob ))︂ . (8) Here, ℓglob = 0 , . . . , L glob − 1 indexes the global prop-agation step, Lglob = 3 is the number of global propa-gation steps, and Q(ℓglob ) ∈ RM ×K contains the seman-tic scores of all prototypes at that step. The restart coef-ficient λglob ∈ (0 , 1) balances the initial prototype distri-bution Q(0) with evidence from connected prototypes. The resulting class distribution Pglob ∈ RN ×K combines the Match predictions with image-wide semantic evidence from the prototype graph. 
+
+Local pixel propagation. To incorporate local spatial context, we construct spectral superpixels with SLIC [2] on the spectral-shape features. Within each region, we ag-gregate the global predictions according to their prediction confidence and combine the region distribution with each pixel’s prediction. The contribution of the region is guided by the pixel’s prediction confidence and the region’s spec-tral consistency, yielding a region-supported semantic an-chor S. Here, S ∈ RN ×K contains the region-supported class distributions of all N pixels over K classes and serves as a fixed reference during local propagation. We then con-struct a pixel affinity graph L from the two spectral views, following the local affinity principle of PAMR [4]. Here, 
+
+L ∈ RN ×N is sparse, with Lij denoting the normalized spectral affinity that weights the contribution of neighbor-ing pixel j to pixel i. Starting from Y (0) = S, we propagate semantic evidence through local neighborhoods as 
+
+Y (ℓloc +1) = λloc S + (1 − λloc )LY (ℓloc ), (9) 
+
+Ploc = N(︂ Y (Lloc ))︂ . (10) 5Table 1. Classification results on five urban and campus datasets: Houston 2013, QUH-Qingyun, Pavia University, Pavia Centre, and MUUFL Gulfport. Bold indicates the best performance, and underlined denotes the second-best.                                                                                                                                                                                                                                                                                                                   
+
+> Method Houston 2013 QUH-Qingyun Pavia University Pavia Centre MUUFL Gulfport OA AA κ×100 OA AA κ×100 OA AA κ×100 OA AA κ×100 OA AA κ×100
+> Zero-shot general-domain open-vocabulary segmentation
+> GEM [5] CVPR 2024 21.7 17.1 14.4 57.6 47.0 47.1 44.6 39.5 34.6 56.2 44.9 44.7 35.0 18.2 22.2 SCLIP [41] ECCV 2024 21.5 19.3 14.3 58.4 45.2 46.5 37.6 29.9 26.5 63.4 35.9 50.5 32.8 14.2 17.7 ClearCLIP [21] ECCV 2024 26.1 21.2 19.0 63.4 42.2 51.3 29.8 33.6 21.0 83.0 43.3 75.1 45.5 16.9 26.8 CDAM [19] ICLR 2025 21.8 18.3 14.5 64.9 42.2 53.2 42.1 37.2 32.4 83.1 49.7 75.8 51.0 19.4 31.9 CASS [20] CVPR 2025 31.1 27.0 25.1 58.5 41.1 45.5 64.9 38.6 54.0 81.6 46.7 73.8 55.6 19.6 32.1 LPOSS [38] CVPR 2025 19.8 19.9 12.7 52.7 49.1 42.1 58.1 32.1 37.5 76.8 33.0 64.8 58.9 22.3 43.6 Trident [37] ICCV 2025 15.3 12.3 7.4 67.2 47.9 56.5 58.1 32.0 45.7 87.0 50.6 81.2 53.1 17.5 26.3 CorrCLIP [46] ICCV 2025 29.7 27.7 23.5 69.6 49.3 59.5 61.6 29.4 45.6 59.5 36.2 46.2 54.0 18.3 32.7 SFP [18] ICCV 2025 27.6 23.8 20.9 60.2 51.5 49.2 56.6 32.6 45.0 83.4 43.8 75.9 42.5 19.8 28.0 GLA-CLIP [22] CVPR 2026 40.1 33.6 34.5 56.7 48.5 44.1 60.6 40.9 49.8 86.1 52.5 80.1 63.2 28.0 47.6 PEARL [33] CVPR 2026 17.0 13.4 9.1 57.7 43.0 44.3 63.7 36.1 52.4 79.2 41.3 70.7 57.5 22.6 39.2 VIP [49] ICML 2026 38.0 35.3 32.2 67.4 71.2 61.6 36.4 36.4 26.4 87.9 60.7 82.6 49.2 19.7 32.8
+> Zero-shot remote-sensing open-vocabulary segmentation
+> SegEarth-OV [24] CVPR 2025 45.0 39.6 39.9 61.0 50.7 49.2 70.1 47.6 60.7 85.5 50.9 79.0 65.5 31.0 51.5 SegEarth-OV3 [25] arXiv 2026 50.3 46.2 46.0 71.4 61.2 61.7 37.6 44.7 29.4 77.6 62.4 69.5 75.3 48.2 67.4
+> One-shot hyperspectral image classification
+> HyperFree [23] CVPR 2025 34.9 43.9 30.1 52.2 53.6 41.4 50.0 46.6 40.5 76.9 46.3 67.7 14.1 29.6 10.3
+> Zero-shot hyperspectral image classification
+> SPECIAL (PLG) [32] TGRS 2026 55.6 51.6 51.4 56.5 47.5 43.7 65.4 46.4 55.7 87.6 56.1 82.0 69.4 35.2 57.4 SPECIAL (full) [32] TGRS 2026 47.9 42.8 43.1 60.6 51.5 50.1 60.3 52.5 50.2 90.3 71.5 86.3 62.8 38.2 52.2
+> AMP (Ours) 71.3 70.4 68.9 75.8 60.1 68.6 70.1 56.2 61.1 91.4 61.7 87.7 79.7 59.6 73.6
+
+where ℓloc = 0 , . . . , L loc − 1 indexes the local propagation step, Lloc = 3 is the number of local propagation steps, and 
+
+λloc ∈ (0 , 1) is the restart coefficient. The resulting class distribution Ploc ∈ RN ×K contains the pixel-wise class probabilities refined using local spectral and spatial infor-mation. We then average the global and local predictions to produce the final propagated class probabilities P .
+
+Class-score calibration. To account for differences in class response distributions, we calibrate the propagated predictions P using image-wide prediction statistics. We first standardize transformed scores within each class and combine their sigmoid responses with the propagated pre-dictions. We then adjust each class using its mean and max-imum predicted scores over the image, and normalize the results to obtain the final class distribution. The predicted class for each pixel is the one with the highest score. 
+
+## 4. Experiments 
+
+4.1. Experimental Setup 
+
+Datasets. We evaluate on 10 hyperspectral datasets grouped by their predominant land-cover context: urban and campus scenes (Houston 2013 [7], QUH-Qingyun [9], Pavia University [13], Pavia Centre [13] and MUUFL Gulf-port [10]); agricultural and rural mixed scenes (Chiku-sei [44], Trento [11], and WHU-Hi-HanChuan [47]); and coastal wetland and port scenes (KSC [14] and QUH-Pingan [9]). These scenes span different spatial resolutions, sensors, and land-cover categories. 
+
+Evaluation metrics. Classification performance is evalu-ated using overall accuracy (OA), average accuracy (AA), and the Kappa coefficient ( κ). OA measures the propor-tion of correctly classified test pixels, while AA averages per-class accuracies with equal weight across classes. The Kappa coefficient quantifies agreement between predicted and reference labels beyond chance. OA and AA are re-ported as percentages, and κ is multiplied by 100. 
+
+Compared Methods. We compare against 16 meth-ods in four categories: (1) zero-shot general-domain open-vocabulary segmentation : GEM [5], SCLIP [41], ClearCLIP [21], CDAM [19], CASS [20], LPOSS [38], Trident [37], CorrCLIP [46], SFP [18], GLA-CLIP [22], PEARL [33] and VIP [49]; (2) zero-shot remote-sensing open-vocabulary segmentation : SegEarth-OV [24] and SegEarth-OV3 [25]; (3) one-shot hyperspectral image clas-sification : HyperFree [23]; and (4) zero-shot hyperspec-tral image classification : SPECIAL [32]. The segmentation methods use RGB proxies. 
+
+Implementation details. We implement AMP in PyTorch using a frozen CLIP ViT-B/16 [34] and the frozen SimFea-tUp module from SPECIAL [32]. Following SPECIAL, we construct class embeddings using 80 ImageNet prompt tem-plates. For each hyperspectral image, we construct a fixed RGB proxy from selected bands. We apply sliding window 6Table 2. Classification results on agricultural and rural mixed scenes (Chikusei, WHU-Hi-HanChuan, and Trento) and coastal wetland and port scenes (KSC and QUH-Pingan). Bold indicates the best performance, and underlined denotes the second-best. 
+
+Method Agricultural and rural mixed scenes Coastal wetland and port scenes Chikusei WHU-Hi-HanChuan Trento KSC QUH-Pingan OA AA κ×100 OA AA κ×100 OA AA κ×100 OA AA κ×100 OA AA κ×100 
+
+Zero-shot general-domain open-vocabulary segmentation 
+
+GEM [5] CVPR 2024 29.4 21.6 23.7 25.5 19.4 19.1 71.1 51.6 60.4 42.1 31.7 28.5 54.3 47.7 42.0 SCLIP [41] ECCV 2024 36.3 20.0 25.8 24.0 16.7 18.1 66.2 57.3 56.5 42.8 33.1 29.0 53.8 29.6 35.5 ClearCLIP [21] ECCV 2024 45.0 28.4 34.2 25.5 18.3 18.9 72.1 49.9 60.7 40.9 19.8 12.8 62.9 46.7 46.5 CDAM [19] ICLR 2025 46.4 27.5 35.7 37.2 24.8 30.1 74.4 49.4 63.8 53.0 29.8 32.0 60.7 51.3 47.8 CASS [20] CVPR 2025 51.0 22.2 41.3 35.9 24.3 29.2 76.0 54.7 66.6 51.8 28.6 30.0 72.4 52.0 60.5 LPOSS [38] CVPR 2025 17.7 7.2 4.0 8.7 11.7 4.6 54.0 60.0 43.4 27.4 28.6 18.4 53.4 36.4 38.2 Trident [37] ICCV 2025 49.3 26.4 40.3 29.1 19.0 22.9 79.8 58.3 71.8 51.8 28.6 30.0 71.2 59.8 60.0 CorrCLIP [46] ICCV 2025 49.9 25.8 41.4 14.0 14.4 10.7 78.8 66.7 71.8 62.5 39.0 48.1 67.6 49.6 53.8 SFP [18] ICCV 2025 53.9 31.6 45.1 28.8 19.9 22.1 72.4 53.1 62.5 46.2 26.2 26.1 72.0 52.4 60.2 GLA-CLIP [22] CVPR 2026 57.6 39.1 49.2 45.0 28.0 37.6 80.0 59.0 72.1 50.6 28.0 28.8 76.1 61.0 64.8 PEARL [33] CVPR 2026 37.2 25.1 27.5 20.0 18.7 15.2 60.9 51.2 50.5 51.8 28.6 30.0 71.3 43.7 57.5 VIP [49] ICML 2026 41.6 25.9 29.3 48.7 29.3 41.9 49.3 41.1 34.1 51.1 28.3 31.2 55.3 59.3 43.6 
+
+Zero-shot remote-sensing open-vocabulary segmentation 
+
+SegEarth-OV [24] CVPR 2025 47.7 40.8 39.9 22.7 22.2 18.0 55.8 59.7 47.1 50.9 28.6 30.9 67.8 54.8 54.5 SegEarth-OV3 [25] arXiv 2026 43.3 33.2 35.2 53.7 39.7 47.7 84.7 79.2 78.8 17.8 14.3 0.0 78.3 74.9 69.0 
+
+One-shot hyperspectral image classification 
+
+HyperFree [23] CVPR 2025 58.8 63.0 52.5 55.5 40.0 48.8 86.8 71.0 82.1 45.8 58.3 37.2 67.1 61.0 54.5 
+
+Zero-shot hyperspectral image classification 
+
+SPECIAL (PLG) [32] TGRS 2026 50.6 43.6 43.2 21.9 21.8 17.4 57.5 60.7 48.2 59.7 37.4 45.0 71.9 56.7 59.2 SPECIAL (full) [32] TGRS 2026 64.4 50.8 58.7 45.8 29.4 39.1 44.0 44.6 36.5 33.0 29.4 20.5 73.2 64.2 62.5 
+
+AMP (Ours) 65.3 54.7 59.8 55.7 41.2 49.9 78.5 72.0 70.4 70.9 50.0 62.0 84.9 64.4 77.4 
+
+inference using 224 × 224 sliding windows with a stride of 112. Experiments are conducted on one NVIDIA GeForce RTX 4090 GPU. 
+
+4.2. Main Results 
+
+Quantitative Results. Tables 1 and 2 report classification results on 10 datasets. We highlight three observations. (1) Our training-free AMP achieves the highest average OA, AA, and κ × 100 among all compared methods, with scores of 74.4, 59.0, and 67.9, respectively. Compared with the SPECIAL (PLG) baseline, AMP improves these metrics by +14 .8, +13 .3, and +17 .6 points. (2) Using the same CLIP backbone, AMP outperforms GLA-CLIP, the RGB-proxy segmentation method with the highest average OA, by +12 .8, +17 .2, and +17 .1 points in OA, AA, and κ×100 .(3) Without additional hyperspectral pretraining, AMP also outperforms the one-shot method HyperFree, with gains of 
+
++20 .2, +7 .7, and +21 .4 points across the three metrics. 
+
+Qualitative Results. Figure 3 presents qualitative com-parisons on QUH-Pingan. In the yellow-boxed region, VIP misclassifies substantial portions of seawater as ships, while SegEarth-OV and SPECIAL (PLG) confuse seawater with floating piers. In the red-boxed region, SegEarth-OV and SPECIAL (full) misclassify parts of the road as ships. In contrast, AMP better preserves the seawater and road re-gions, producing predictions that more closely match the ground truth.  "$ '!" "              
+
+> %"#  " %$"%$
+>                 
+> (e) SPECIAL (PLG) (f) SPECIAL (full)
+> (a) RGB proxy (b) VIP
+
+Figure 3. Qualitative comparison results on the QUH-Pingan dataset. 
+
+4.3. Ablation Study and Analysis 
+
+Overall Framework Ablation. Table 3 reports the over-all component comparison. Associate is not listed sepa-rately because it constructs class-agnostic spectral associ-ations for Match and Propagate without producing stan-dalone class predictions. Table 3 shows that, compared with the SPECIAL (PLG) baseline, spectral-guided Match-ing achieves gains of +5 .7, +5 .2, and +6 .9 points in aver-age OA, AA, and κ×100 . Global–local propagation further improve these metrics by +9 .1, +8 .1, and +10 .7 points. The consistent gains across all three metrics support the ef-7Table 3. Stepwise component ablation: average OA/AA/ κ × 100 
+
+over 10 datasets. 
+
+Method OA AA κ × 100 
+
+SPECIAL (PLG) [32] (baseline) 59.6 45.7 50.3 + Spectral-guided Matching §3.2 65.3 (+5.7 ) 50.9 (+5.2 ) 57.2 (+6.9 )
+
++ Global–local Propagation §3.3 74.4 (+9.1 ) 59.0 (+8.1 ) 67.9 (+10.7 )
+
+Table 4. Associate ablation: average OA/AA/ κ × 100 over 10 datasets. When Dual view, Matrix U, and Graph A are all unchecked, Associate uses the shape view, hard assignment, and an identity graph. 
+
+Dual view Matrix U Graph A OA AA κ × 100 
+
+✗ ✗ ✗ 66.3 52.3 57.8 
+
+✓ ✗ ✗ 70.3 54.5 62.7 
+
+✓ ✓ ✗ 71.2 55.3 63.8 
+
+✓ ✓ ✓ 74.4 59.0 67.9 
+
+Table 5. Match ablation: average OA/AA/ κ×100 over 10 datasets. When Proto. affinity and Spectral attn. are both unchecked, Match uses RGB-only attention. When only Spectral attn. is checked, attention is guided by patch affinities obtained by fusing the two spectral views within each window. 
+
+Proto. affinity Spectral attn. OA AA κ × 100 
+
+✗ ✗ 67.2 51.3 60.2 
+
+✗ ✓ 72.1 57.6 65.3 
+
+✓ ✓ 74.4 59.0 67.9 
+
+fectiveness of both stages. 
+
+Associate Component Analysis. Table 4 shows that se-quentially introducing dual views, soft pixel–prototype memberships U, and a prototype graph A improves OA by 
+
++3 .9, +0 .9, and +3 .2 points, respectively. Combining all three components achieves OA, AA, and κ × 100 scores of 74.4, 59.0, and 67.9, with gains of +8 .0, +6 .7, and +10 .2
+
+points over the baseline. These results highlight the bene-fit of combining dual-view spectral representations with the joint modeling of pixel–prototype and prototype–prototype associations. 
+
+Match Component Analysis. Table 5 shows that local spectral attention alone improves OA, AA, and κ × 100 by 
+
++4 .9, +6 .3, and +5 .1 points over the RGB-only baseline. Incorporating prototype-guided patch affinity further im-proves these metrics by +2 .3, +1 .4, and +2 .6 points over the local-only configuration, achieving scores of 74.4, 59.0, and 67.9. These results highlight the benefit of prototype-guided patch affinity for spectral attention modulation. 
+
+Table 6. Propagate ablation: average OA/AA/ κ × 100 over 10 datasets. When Global, Local, and Calibration are all unchecked, the prediction comes directly from the Match stage. 
+
+Global Local Calibration OA AA κ × 100 
+
+✗ ✗ ✗ 65.3 50.9 57.2 
+
+✓ ✗ ✗ 68.6 53.8 60.4 
+
+✓ ✓ ✗ 72.2 57.7 64.5 
+
+✓ ✓ ✓ 74.4 59.0 67.9 
+
+Table 7. Comparison of inference latency, peak allocated GPU memory, and OA on Houston 2013 using one NVIDIA RTX 4090 GPU. Results are averaged over 10 runs.   
+
+> Method Latency (s) Memory (GB) OA (%)
+
+GLA-CLIP [22] CVPR 2026 9.67 1.34 40.14 SegEarth-OV [24] CVPR 2025 8.52 1.21 44.95 SegEarth-OV3 [25] arXiv 2026 24.88 5.84 50.28 HyperFree [23] CVPR 2025 13.61 4.19 35.32 SPECIAL ( PLG ) [32] TGRS 2026 28.37 1.33 55.57 SPECIAL (full) [32] TGRS 2026 289.22 2.01 46.70 
+
+AMP (Ours) 49.94 1.39 71.34 
+
+Propagate Component Analysis. Table 6 shows that global prototype propagation improves OA by +3 .3 points over the Match-only baseline, while subsequent local pixel propagation further improves OA by +3 .6 points. Ap-plying final class-score calibration improves OA, AA, and 
+
+κ × 100 by +2 .2, +1 .3, and +3 .4 points over the uncali-brated global–local output. The complete pipeline achieves scores of 74.4, 59.0, and 67.9, with gains of +9 .1, +8 .1, and 
+
++10 .7 points over the Match-only baseline. These results highlight the benefit of combining global–local propagation with class-score calibration. 
+
+Complexity Analysis. Table 7 compares end-to-end in-ference latency, peak allocated GPU memory, and OA on Houston 2013. AMP achieves the highest reported OA of 71.34 %, with an end-to-end latency of 49.94s and peak allocated GPU memory of 1.39 GB. Compared with SPE-CIAL (PLG), AMP improves OA by 15.77%, with an addi-tional 21.57 s of latency and 0.06 GB of peak memory. 
+
+## 5. Conclusion 
+
+In this paper, we present Associate, Match, and Propa-gate (AMP), a training-free framework that incorporates full-spectrum information into frozen VLMs for zero-shot hyperspectral image classification. AMP constructs class-agnostic spectral prototypes to model pixel–prototype and prototype–prototype associations. These associations mod-ulate CLIP’s visual attention, bringing spectral information into visual–text matching. AMP then refines the predic-tions through global prototype propagation and local pixel 8propagation. Experiments on 10 datasets spanning various scenes show that AMP improves performance over the previous methods, highlighting the value of full-spectrum guidance for zero-shot hyperspectral classification. 
+
+## References 
+
+[1] Nour Aburaed, Mohammed Q. Alkhatib, Stephen Marshall, Jaime Zabalza, and Hussain Al Ahmad. A review of spatial enhancement of hyperspectral remote sensing imaging tech-niques. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , 16:2275–2300, 2023. 1 [2] R. Achanta, A. Shaji, K. Smith, A. Lucchi, P. Fua, and S. S¨ usstrunk. SLIC superpixels compared to state-of-the-art su-perpixel methods. IEEE Transactions on Pattern Analysis and Machine Intelligence , 34(11):2274–2282, 2012. 5 [3] Itiya P. Aneece, Daniel Foley, Prasad Thenkabail, Adam Oliphant, and Pardhasaradhi G. Teluguntla. New genera-tion hyperspectral data from DESIS compared to high spa-tial resolution PlanetScope data for crop type classification. 
+
+IEEE Journal of Selected Topics in Applied Earth Observa-tions and Remote Sensing , 15:7846–7858, 2022. 1 [4] Nikita Araslanov and Stefan Roth. Single-stage seman-tic segmentation from image labels. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2020. 5 [5] Walid Bousselham, Felix Petersen, Vittorio Ferrari, and Hilde Kuehne. Grounding everything: Emerging localiza-tion properties in vision-language transformers. In Proceed-ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 3828–3837, 2024. 6, 7 [6] Yushi Chen, Hanlu Jiang, Chunyang Li, Xiuping Jia, and Pe-dram Ghamisi. Deep feature extraction and classification of hyperspectral images based on convolutional neural net-works. IEEE Transactions on Geoscience and Remote Sens-ing , 54(10):6232–6251, 2016. 1 [7] Christian Debes, Andreas Merentitis, Roel Heremans, Jur-gen Hahn, Nikolaos Frangiadakis, Tim van Kasteren, Wen-zhi Liao, Rik Bellens, Aleksandra Pizurica, Sidharta Gau-tama, Wilfried Philips, Saurabh Prasad, Qian Du, and Fabio Pacifici. Hyperspectral and LiDAR data fusion: Outcome of the 2013 GRSS data fusion contest. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing ,7(6):2405–2418, 2014. 6 [8] Nizom Farmonov, Khilola Amankulova, J´ ozsef Szatm´ ari, Alireza Sharifi, Dariush Abbasi-Moghadam, Seyed Mahdi Mirhoseini Nejad, and L´ aszl´ o Mucsi. Crop type classifi-cation by DESIS hyperspectral imagery and machine learn-ing algorithms. IEEE Journal of Selected Topics in Ap-plied Earth Observations and Remote Sensing , 16:1576– 1588, 2023. 1 [9] Hang Fu, Genyun Sun, Li Zhang, Aizhu Zhang, Jinchang Ren, Xiuping Jia, and Feng Li. Three-dimensional singular spectrum analysis for precise land cover classification from UAV-borne hyperspectral benchmark datasets. ISPRS Jour-nal of Photogrammetry and Remote Sensing , 203:115–134, 2023. 6 [10] P. Gader, A. Zare, R. Close, J. Aitken, and G. Tuell. MUUFL Gulfport hyperspectral and LiDAR airborne data set. Technical Report REP-2013-570, University of Florida, Gainesville, FL, 2013. 6 [11] Pedram Ghamisi, Bernhard H¨ ofle, and Xiao Xiang Zhu. Hy-perspectral and LiDAR data fusion using extinction profiles and deep convolutional neural network. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , 10(6):3011–3024, 2017. 6 [12] Pedram Ghamisi, Naoto Yokoya, Jun Li, Wenzhi Liao, Sicong Liu, Javier Plaza, Behnood Rasti, and Antonio Plaza. Advances in hyperspectral image and signal processing: A comprehensive overview of the state of the art. IEEE Geo-science and Remote Sensing Magazine , 5(4):37–78, 2017. 1 [13] Grupo de Inteligencia Computacional. Hyperspectral remote sensing scenes: Pavia Centre and Pavia University. Univer-sity of the Basque Country, n.d. Accessed: 2026-10-29. 6 [14] JiSoo Ham, Yangchi Chen, Melba M. Crawford, and Joydeep Ghosh. Investigation of the random forest framework for classification of hyperspectral data. IEEE Transactions on Geoscience and Remote Sensing , 43(3):492–501, 2005. 6 [15] Renlong Hang, Zhu Li, Qingshan Liu, Pedram Ghamisi, and Shuvra S. Bhattacharyya. Hyperspectral image classifica-tion with attention-aided CNNs. IEEE Transactions on Geo-science and Remote Sensing , 59(3):2281–2293, 2021. 1 [16] Danfeng Hong, Zhu Han, Jing Yao, Lianru Gao, Bing Zhang, Antonio Plaza, and Jocelyn Chanussot. SpectralFormer: Re-thinking hyperspectral image classification with transform-ers. IEEE Transactions on Geoscience and Remote Sensing ,60:1–15, 2022. 2 [17] Yi Huang, Jiangtao Peng, Na Chen, Weiwei Sun, Qian Du, Kai Ren, and Ke Huang. Cross-scene wetland mapping on hyperspectral remote sensing images using adversarial do-main adaptation network. ISPRS Journal of Photogrammetry and Remote Sensing , 203:37–54, 2023. 1 [18] Shuo Jin, Siyue Yu, Bingfeng Zhang, Mingjie Sun, Yi Dong, and Jimin Xiao. Feature purification matters: Suppressing outlier propagation for training-free open-vocabulary seman-tic segmentation. In Proceedings of the IEEE/CVF Interna-tional Conference on Computer Vision , pages 20291–20300, 2025. 6, 7 [19] Dong Un Kang, Hayeon Kim, and Se Young Chun. Class distribution-induced attention map for open-vocabulary se-mantic segmentations. In International Conference on Learning Representations , 2025. 6, 7 [20] Chanyoung Kim, Dayun Ju, Woojung Han, Ming-Hsuan Yang, and Seong Jae Hwang. Distilling spectral graph for object-context aware open-vocabulary semantic segmenta-tion. In Proceedings of the IEEE/CVF Conference on Com-puter Vision and Pattern Recognition , pages 15033–15042, 2025. 6, 7 [21] Mengcheng Lan, Chaofeng Chen, Yiping Ke, Xinjiang Wang, Litong Feng, and Wayne Zhang. ClearCLIP: Decom-posing CLIP representations for dense vision-language infer-ence. In European Conference on Computer Vision , 2024. 3, 6, 7 [22] ByeongCheol Lee, Hyun Seok Seong, Sangeek Hyun, Gilhan Park, WonJun Moon, and Jae-Pil Heo. Looking be-
+
+9yond the window: Global-local aligned CLIP for training-free open-vocabulary semantic segmentation. In Proceed-ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 27686–27696, 2026. 3, 6, 7, 8 [23] Jingtao Li, Yingyi Liu, Xinyu Wang, Yunning Peng, Chen Sun, Shaoyu Wang, Zhendong Sun, Tian Ke, Xiao Jiang, Tangwei Lu, Anran Zhao, and Yanfei Zhong. HyperFree: A channel-adaptive and tuning-free foundation model for hyperspectral remote sensing imagery. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 23048–23058, 2025. 2, 6, 7, 8 [24] Kaiyu Li, Ruixun Liu, Xiangyong Cao, Xueru Bai, Feng Zhou, Deyu Meng, and Zhi Wang. SegEarth-OV: Towards training-free open-vocabulary segmentation for remote sens-ing images. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 10545– 10556, 2025. 3, 6, 7, 8 [25] Kaiyu Li, Shengqi Zhang, Yujie Wang, Yupeng Deng, Zhi Wang, Deyu Meng, and Xiangyong Cao. SegEarth-OV3: Exploring SAM 3 for open-vocabulary semantic segmentation in remote sensing images. arXiv preprint arXiv:2512.08730v2 , 2026. 3, 6, 7, 8 [26] Yapeng Li, Yong Luo, Lefei Zhang, Zengmao Wang, and Bo Du. MambaHSI: Spatial–spectral mamba for hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing , 62:1–16, 2024. 2 [27] Feng Liang, Bichen Wu, Xiaoliang Dai, Kunpeng Li, Yinan Zhao, Hang Zhang, Peizhao Zhang, Peter Vajda, and Diana Marculescu. Open-vocabulary semantic segmentation with mask-adapted CLIP. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition , pages 7061–7070, 2023. 3 [28] Sergio Marconi, Ben G. Weinstein, Sheng Zou, Stephanie A. Bohlman, Alina Zare, Aditya Singh, Dylan Stewart, Ira Har-mon, Ashley Steinkraus, and Ethan P. White. Continental-scale hyperspectral tree species classification in the United States National Ecological Observatory Network. Remote Sensing of Environment , 282:113264, 2022. 1 [29] Mohammed Abdulmajeed Moharram and Divya Meena Sun-daram. Land use and land cover classification with hyper-spectral data: A comprehensive review of methods, chal-lenges and future directions. Neurocomputing , 536:90–113, 2023. 1 [30] Xin Niu, Manqi Zhao, Dongsheng Jiang, Yingying Wu, and Bing Su. ReAttnCLIP: Training-free open-vocabulary re-mote sensing image segmentation via re-defined attention in CLIP. In Proceedings of the IEEE/CVF Conference on Com-puter Vision and Pattern Recognition , pages 24980–24989, 2026. 3 [31] Li Pang, Xinqiao Wu, Jing Yao, Pedram Ghamisi, Jun Zhou, Zhengchao Chen, Deyu Meng, and Xiangyong Cao. Hy-perSAM: A promptable foundation model for hyperspectral remote sensing. IEEE Geoscience and Remote Sensing Mag-azine , 2026. Accepted. 2 [32] Li Pang, Jing Yao, Kaiyu Li, Jun Zhou, Deyu Meng, and Xiangyong Cao. SPECIAL: Zero-shot hyperspectral image classification with CLIP. IEEE Transactions on Geoscience and Remote Sensing , 64, 2026. 1, 2, 6, 7, 8 [33] Gensheng Pei, Xiruo Jiang, Xinhao Cai, Tao Chen, Yazhou Yao, and Byeungwoo Jeon. PEARL: Geometry aligns se-mantics for training-free open-vocabulary semantic segmen-tation. In Proceedings of the IEEE/CVF Conference on Com-puter Vision and Pattern Recognition , pages 17927–17937, 2026. 6, 7 [34] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever. Learning transferable visual models from natural language supervision. In Proceedings of the 38th International Conference on Machine Learning ,pages 8748–8763. PMLR, 2021. 1, 3, 6 [35] Swalpa Kumar Roy, Gopal Krishna, Shiv Ram Dubey, and Bidyut B. Chaudhuri. HybridSN: Exploring 3-D–2-D CNN feature hierarchy for hyperspectral image classifica-tion. IEEE Geoscience and Remote Sensing Letters , 17(2): 277–281, 2020. 1 [36] D. Sculley. Web-scale k-means clustering. In Proceedings of the 19th International Conference on World Wide Web , pages 1177–1178, 2010. 3 [37] Yuheng Shi, Minjing Dong, and Chang Xu. Harnessing vision foundation models for high-performance, training-free open vocabulary segmentation. In Proceedings of the IEEE/CVF International Conference on Computer Vision ,pages 23487–23497, 2025. 3, 6, 7 [38] Vladan Stojni´ c, Yannis Kalantidis, Jiˇ r´ ı Matas, and Giorgos Tolias. LPOSS: Label propagation over patches and pixels for open-vocabulary semantic segmentation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pat-tern Recognition (CVPR) , pages 9794–9803, 2025. 6, 7 [39] Jiaxing Sun, Xiaobo Shen, and Quansen Sun. Hyperspec-tral image few-shot classification network based on the Earth Mover’s Distance. IEEE Transactions on Geoscience and Remote Sensing , 60:1–14, 2022. 2 [40] Haojin Tang, Zhiquan Huang, Yanshan Li, Li Zhang, and Weixin Xie. A multiscale spatial–spectral prototypical net-work for hyperspectral image few-shot classification. IEEE Geoscience and Remote Sensing Letters , 19:1–5, 2022. 2 [41] Feng Wang, Jieru Mei, and Alan Yuille. SCLIP: Rethinking self-attention for dense vision-language inference. In Euro-pean Conference on Computer Vision , 2024. 3, 6, 7 [42] Yao Xiao, Qiqian Fu, Heyi Tao, Yuqun Wu, Zhen Zhu, and Derek Hoiem. TextRegion: Text-aligned region tokens from frozen image-text models. Transactions on Machine Learn-ing Research , 2025. 3 [43] Mengde Xu, Zheng Zhang, Fangyun Wei, Han Hu, and Xi-ang Bai. Side adapter network for open-vocabulary semantic segmentation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 2945– 2954, 2023. 3 [44] Naoto Yokoya and Akira Iwasaki. Airborne hyperspec-tral data over Chikusei. Technical Report SAL-2016-05-27, Space Application Laboratory, University of Tokyo, Japan, 2016. 6 [45] Lihi Zelnik-Manor and Pietro Perona. Self-tuning spectral clustering. In Advances in Neural Information Processing Systems , 2004. 4 
+
+10 [46] Dengke Zhang, Fagui Liu, and Quan Tang. CorrCLIP: Re-constructing patch correlations in CLIP for open-vocabulary semantic segmentation. In Proceedings of the IEEE/CVF In-ternational Conference on Computer Vision , pages 24677– 24687, 2025. 6, 7 [47] Yanfei Zhong, Xin Hu, Chang Luo, Xinyu Wang, Ji Zhao, and Liangpei Zhang. WHU-Hi: UAV-borne hyperspectral with high spatial resolution (H 2) benchmark datasets and classifier for precise crop identification based on deep con-volutional neural network with CRF. Remote Sensing of En-vironment , 250:112012, 2020. 6 [48] Zilong Zhong, Jonathan Li, Zhiming Luo, and Michael Chapman. Spectral–spatial residual network for hyperspec-tral image classification: A 3-D deep learning framework. 
+
+IEEE Transactions on Geoscience and Remote Sensing , 56 (2):847–858, 2018. 2 [49] Hao Zhu, Shuo Jin, Wenbin Liao, Jiayu Xiao, Yan Zhu, Siyue Yu, and Feng Dai. VIP: Visual-guided prompt evo-lution for efficient dense vision-language inference. In Pro-ceedings of the 43rd International Conference on Machine Learning , pages 167200–167219. PMLR, 2026. 6, 7 
+
+11

@@ -1,0 +1,230 @@
+Title: Practical Insights into Semi-Supervised Object Detection Approaches
+
+URL Source: https://arxiv.org/pdf/2601.13380v2
+
+Published Time: Fri, 11 Dec 2026 22:50:23 GMT
+
+Number of Pages: 16
+
+Markdown Content:
+# Practical Insights into Semi-Supervised Object Detection Approaches 
+
+Chaoxin Wang 1,3,† , Bharaneeshwar Balasubramaniyam 2, Anurag Sangem 3,Nicolais Guevara 3, and Doina Caragea 2 
+
+> 1
+
+Department of Computer Science, Dominican University, River Forest, IL 60305 
+
+{cwang}@dom.edu  
+
+> 2
+
+Department of Computer Science, Kansas State University, Manhattan, KS 66506 
+
+{bharanibala,dcaragea}@ksu.edu  
+
+> 3
+
+Peak Technologies, Littleton, MA 01460 
+
+{anurag.sangem,nicolais.guevara}@peaktech.com 
+
+Abstract. Learning in data-scarce settings has recently gained signifi-cant attention in the research community. Semi-supervised object detec-tion (SSOD) aims to improve detection performance by leveraging a large number of unlabeled images alongside a limited number of labeled im-ages (a.k.a., few-shot learning). In this paper, we present a comprehensive comparison of three state-of-the-art SSOD approaches, including MixPL, Semi-DETR and Consistent-Teacher, with the goal of understanding how performance varies with the number of labeled images. We conduct ex-periments using the MS-COCO and Pascal VOC datasets, two popular object detection benchmarks which allow for standardized evaluation. In addition, we evaluate the SSOD approaches on a custom Beetle dataset which enables us to gain insights into their performance on specialized datasets with a smaller number of object categories. Our findings high-light the trade-offs between accuracy, model size, and latency, providing insights into which methods are best suited for low-data regimes. 
+
+Keywords: Semi-Supervised Object Detection · Few-Shot Learning · Computational Cost · Inference Time · Model Size. 
+
+# 1 Introduction 
+
+In many contemporary real-world applications, such as manufacturing, supply chain, agriculture or robotics, object detectors (e.g., YOLOv13 [12], Faster R-CNN [17] or DETR [3]) must be used to recognize dozens or even hundreds of categories of objects in complex scenes. Accurate object detectors rely heavily on annotated image datasets [20,4]. Yet fully annotating images with high-quality bounding boxes for training accurate detectors is prohibitively expensive, requir-ing significant human effort and tens of thousands of dollars for relatively small  
+
+> †
+
+This work was done while the author was at Peak Technologies.  
+
+> arXiv:2601.13380v2 [cs.CV] 29 Jan 2026 2C. Wang et al.
+
+datasets [20]. For large-scale vision datasets such as MS-COCO [14], manual labeling is not only costly but also prone to human errors and noise [15]. More-over, supervised learning models trained from large amounts of labeled data tend to overfit to training distributions, weakening their generalization capabilities, especially when faced with distribution shifts or novel classes [5]. SSOD addresses these challenges by leveraging large sets of easily-collected, unlabeled images alongside a small set of annotated images, dramatically cutting annotation cost while still learning robust models [27,20]. SSOD methods typi-cally rely on an iterative process which includes: 1) generating pseudo-labels from a teacher model, 2) retraining a student model on a mix of labeled and pseudo-labeled data, 3) repeating these steps over several rounds. In this study, we evaluate three recent state-of-the-art SSOD approaches with publicly available implementations [18,20]: MixPL [6], Semi-DETR [30], and Consistent-Teacher [26]. We note that while Sparse Semi-DETR [19] and STEP-DETR [18] repre-sent promising recent directions, they were excluded from this analysis as their implementations were not publicly available at the onset of our study. While prior work often reports performance using a certain percentage (e.g., 1% or 10%) of MS-COCO dataset, the specific number of labeled images or object instances needed for satisfactory performance remains unclear. Therefore, we investigate how these methods perform under explicitly defined, limited numbers of labeled images or object instances per category. Some recent studies, such as SoftER Teacher [28] and APLDet [21] have explored SSOD in the context of Few-Shot Object Detection (FSOD). However, the focus of these works is on identifying novel classes with a few annotated images, and they follow a Two-stage Fine-tuning Approach (TFA) [25], where a detector is first trained on base classes for which annotated images are abundant, and subsequently fine-tuned on novel classes with a small number of annotated images. As opposed to aiming to identify novel classes as in FSOD, our focus is on training SSOD detectors to identify all classes pertaining to a task in a low-data regime, with a small number of annotated images per each category. We should also note that most of the prior works in SSOD/FSOD focus on performance, but do not report key information such as model size and inference time, which are especially important in real-world applications where resources are generally limited and inference speed is critical. To account for this limitation, in this work, in addition to studying state-of-the-art SSOD approaches in a low-data regime to gain insights into the number of images per category needed for satisfactory performance, we also aim to understand the trade-off between performance and inference time and computation requirements. More specifically, we investigate the aforementioned methods, MixPL [6], Semi-DETR [30], and Consistent-Teacher [26], using the popular MS-COCO [14] and Pascal VOC [8] datasets, which contain images with a variety of common (e.g., person, car, truck) objects in 80 and 20 categories, respectively, as well as a custom Beetle dataset [24], consisting of images with objects in one of 7 beetle categories. Some images in the MS-COCO/Pascal VOC datasets include a diverse set of object categories that co-occur together, and some categories Practical Insights into Semi-Supervised Object Detection Approaches 3
+
+appear in a large number of images (e.g., person). As opposed to that, images in the Beetle dataset contain one or more beetles of the same type (in the same category). We experiment with SSOD models trained from a specific number 
+
+k of labeled images selected for each category. This ensures that each category appears in at least k images. However, due to the fact that the MS-COCO and Pascal VOC datasets contain objects that co-occur together, some categories appear in more than k images. Our goal is to gain insights into how performance varies with the number of labeled images. The lessons learned can lead to recommendations regarding the number of images needed to achieve the desired performance on a new dataset. In addition to the focus on high-performing, effective SSOD models trained with a small number of annotated images, we also aim to identify models that provide a good balance between performance, robustness, as well as inference time/latency. To the best of our knowledge, this is one of the first empirical studies to analyze the behavior of leading SSOD models in this challenging regime. Our goal is to provide insights into their limitations and capabilities when labeled data is extremely limited. To summarize, we seek to answer the following key research questions: 
+
+– RQ1: What is the best SSOD when the number k of labeled images selected for each category varies between 1 and 150? 
+
+– RQ2: What are the trade-offs between low-regime data training and overall object detection performance? 
+
+– RQ3: What are the trade-offs between performance, model size and latency? 
+
+# 2 Background and Related Work 
+
+2.1 Semi-Supervised Object Detection 
+
+SSOD methods such as MixPL [6], Semi-DETR [30] and Consistent-Teacher [26] typically incorporate self-training, pseudo-labeling, consistency regularization or a combination of these techniques along with data augmentation strategies. In most of the semi-supervised tasks, the student model is trained and used for the inference [20]. Unlike prior works [6,30,26] that report results based on dataset percentages (e.g., 1% or 10% of COCO), our study standardizes evaluation by fixing the number of labeled images per class in a few-shot manner. 
+
+2.2 Few-Shot Object Detection 
+
+FSOD approaches are categorized into four main paradigms: (1) Data Augmenta-tion, (2) Transfer Learning, (3) Distance Metric Learning, and (4) Meta-Learning [1]. Our work intersects with this taxonomy by evaluating SSOD methods un-der a fixed few-shot regime, although we do not build directly on FSOD-specific approaches. Most FSOD methods rely on meta-learning or transfer learning, and assume novel-class detection [7], unlike our setting which aims to detect all categories pertaining to a task of interest in a low-data regime, closely aligned 4 C. Wang et al. 
+
+with many practical applications. Leading FSOD models include CD-ViTO [9], hANMCL [16], UniFS [10], De-ViT [31], and DETReg [2]. 
+
+2.3 Semi-Supervised Few-Shot Object Detection 
+
+While recent efforts, APLDet [21], SoftER Teacher [23] and work of Xiong et al. [28] have attempted similar few-shot settings in the context of SSOD, they rely on pseudo-labeling [11] and consistency regularization to identify novel categories rather than all classes that appear in a task. For instance, Xiong et al. [28] build upon prior work in meta-learning-based SSOD to improve robustness in a few-shot setting [28], while APLDet [21] uses class-adaptive thresholding to improve pseudo-label quality, achieving SOTA performance under few-shot settings. 
+
+# 3 Problem Statement 
+
+Training object detectors typically requires large-scale annotated datasets with thousands of labeled instances per class. However, this requirement is impractical in many real-world scenarios, especially in industry applications where only a small number of labeled images per class may be available. In such data-scarce settings, SSOD methods aim to reduce annotation costs by leveraging large sets of unlabeled data. Existing SSOD models, however, are benchmarked predominantly using fixed percentages of labeled data from standard datasets like MS-COCO. These per-centages often correspond to large absolute numbers of object annotations, which is not reflective of true few-shot constraints in terms of images or annotated ob-ject instances. Moreover, recent methods that explore SSOD in few-shot regimes generally focus on novel class detection and do not disclose inference-time and resource requirements, hindering their practical applicability. Our goal is to investigate how state-of-the-art SSOD models—MixPL, Semi-DETR, and Consistent-Teacher—perform under few-shot constraints with a fixed number of randomly sampled labeled images per category. We also an-alyze inference latency in relation to the model size. 
+
+# 4 Methodology 
+
+We propose an empirical benchmarking framework for evaluating SSOD models in realistic few-shot settings, as described in what follows. 
+
+4.1 Few-Shot Sampling Strategy 
+
+Instead of using a fixed percentage of labeled data, we define a fixed number of la-beled instances per object category ( k-shot ) and vary k ∈ { 1, 5, 10 , 20 , 50 , 100 , 150 }.We apply this to the MS-COCO dataset (with complex multi-object scenes), Pas-cal VOC and Beetle datasets. We should note that all object instances from the Practical Insights into Semi-Supervised Object Detection Approaches 5
+
+set of k × c images included in the few-shot setting are used for training. As each image can include several object instances from the same or different categories, especially in the case of MS-COCO and PASCAL VOC datasets, the total num-ber of object instances included in the labeled set is generally much larger than 
+
+k × c, and exhibits class imbalance. 
+
+4.2 SSOD Approaches 
+
+We select three state-of-the-art SSOD methods—MixPL, Consistent-Teacher, and Semi-DETR—from the previous research [20,18]. These methods span differ-ent learning paradigms like augmentation-based, meta-consistent, and transformer-based, offering a broad lens for evaluation under few-shot manner. 
+
+MixPL [6] builds on the Detection Mean Teacher framework [22] and intro-duces two key augmentations - pseudo-Mixup and pseudo-Mosaic - to address challenges in detecting small and tail-class objects. Pseudo-Mixup overlays low-confidence (negative) and high-confidence (positive) pseudo-labels to regularize learning, while pseudo-Mosaic combines four pseudo-labeled samples into a sin-gle training instance to enrich supervision. A confidence threshold filters noisy labels, and extensive evaluations across multiple detector backbones confirm its agnostic property. We select MixPL for its strong performance across labeled data regimes and its robustness to noise. 
+
+Semi-DETR [30] is the first transformer-based SSOD framework, designed to address pseudo-label instability in DETR-style architectures. It introduces Stage-wise Hybrid Matching (SHM) to switch from one-to-many assignment (early stage) to one-to-one matching (late stage), improving pseudo-label quality and training stability. Cross-view Query Consistency (CQC) enforces semantic feature invariance across augmented views without requiring exact object query matching. Additionally, the Cost-based Pseudo Label Mining (CPM) module uses matching costs and Gaussian modeling to filter high-confidence pseudo-boxes. This transformer design provides a strong baseline for evaluating SSOD performance in data-scarce scenarios. 
+
+Consistent-Teacher [26] is a meta-consistency-based SSOD framework that addresses the instability of pseudo-labels through three key modules: Adaptive Sample Assignment (ASA) for better anchor matching, 3D Feature Alignment Module (FAM-3D) to reduce spatial misalignment, and a Gaussian Mixture Model (GMM) for dynamic confidence thresholding. Together, these components mitigate overfitting caused by noisy pseudo-boxes and improve the reliability of supervision signals during training. Its design makes it particularly suitable for few-shot regimes where label quality is paramount. Table 1 provides additional information about the architectures used in the three approaches - MixPL, Semi-DETR and Consistent-Teacher. All three ap-proaches use a pre-trained ResNet-50 network as backbone. MixPL and Semi-DETR have a DETR-style transformer architecture as the detector, specifically, DINO [29], while Consistent-Teacher employs a lighter-weight RetinaNet [13] architecture. This choice of models allows us to gain insights into the use of transformer-based architectures (MixPL/Semi-DETR) versus a lighter-weight 6 C. Wang et al.      
+
+> Table 1. Architecture details and backbones for the SSOD approaches - MixPL, Semi-DETR and Consistent-Teacher Approach Detector Architecture Backbone Additional Component MixPL DINO (DETR-style transformer detector) ResNet-50 N/A Semi-DETR DINO (DETR-style transformer detector) ResNet-50 Semi-supervised wrapper (DinoDetrSSOD) Consistent Teacher RetinaNet (single-stage) ResNet-50 Feature Pyramid Network (FPN), Mean Teacher framework
+
+architecture (Consistent-Teacher) for SSOD, while also allowing for a compari-son of two transformer-based SSOD architectures (MixPL versus Semi-DETR). 
+
+# 5 Experimental Setup 
+
+5.1 Model Training 
+
+We evaluate and compare three state-of-the-art SSOD approaches: MixPL ,
+
+Semi-DETR , and Consistent-Teacher , selected for their complementary ar-chitectural designs and prior strong performance in data-limited settings. All models are trained on top of pre-trained ResNet-50 models. The training config-urations (batch size, optimizer, learning rate, augmentation) follow the official default settings. We use exactly the same splits/instances for all the models to ensure that any performance changes come only from the model itself, not from different data. For each approach, the evaluation is done using the student model. The models were trained on a system with 4 NVIDIA GPUs A100, 80GB, PCIe and 64 CPU, although not all 4 GPUs were used in each experiment. 
+
+5.2 Datasets 
+
+For the MS-COCO dataset [14], each k few-shot experiment setting contains 
+
+k × 80 images. Similarly, for Pascal VOC [8] and Beetle datasets [24], each k
+
+few-shot experiment setting contains k×20 images and k×7 images, respectively. Each larger subset, corresponding to a larger k, is built on top of the previous one. In terms of object instances, each k few-shot experiment contain a variable number of object instances, due to object co-occurrences in the datasets consid-ered. For example, in the case of MS-COCO, the total number of instances is 324 for the 1-shot experiment, 1,512 for the 5-shot experiment, etc. Common cate-gories such as person , chair , and cup dominate due to their over-representation in the dataset. This structure highlights how the annotations capture greater diversity and better simulate noisy real-world distributions. The exact counts of images and object instances, for each k-shot experi-ment are shown in Table 2, specifically, the columns labeled #Total Images and #Annotated Instances, respectively. All models are evaluated on the MS-COCO, Practical Insights into Semi-Supervised Object Detection Approaches 7
+
+Pascal VOC and Beetle respective test subsets. This allows for relative compar-isons with fully supervised results on the three datasets, as well as prior SSOD results available for MS-COCO and Pascal VOC datasets. Statistics about the train/validation/test splits of the three datasets and percentages of data used in prior works for MS-COCO are shown in Table 3. A comparison between our few-shot subsets (Table 2) and subsets used in prior SSOD works on MS-COCO (top panel in Table 3), shows that the number of images in the COCO 10% subset (specifically, 11,828) is comparable to the total number of images in our 150-shot per class experiment (which is 12,000). However, in terms of instances, COCO 10% has almost twice as many object instances as compared to the 150-shot per class experiment, while the number of instances in COCO 5% (42,962) is comparable with the number of instances in the 150-shot experiment (45,984) and allows for a more direct comparison.                                               
+
+> Table 2. Few shot information on MS-COCO, Pascal VOC and Beetle datasets: For each k-shot, the total number of images (#Total Images) and the number of annotated instances (#Annot. Inst.) used for each experiment are shown.
+> MS-COCO Pascal VOC Beetle #Shots/ class #Total Images #Annot. Inst. #Total Images #Annot. Inst. #Total Images #Annot. Inst.
+> 180 324 20 73 785400 1,512 100 311 35 38 10 800 3,057 200 722 70 76 20 1,600 6,184 400 1,517 140 147 50 4,000 15,423 1,000 3,503 350 716 100 8,000 30,852 2,000 6,903 700 746 150 12,000 45,984 3,000 10,104 1,050 1,112
+
+5.3 Evaluation Metrics 
+
+Experimental results are reported in terms of standard object detection met-rics, such as mean Average Precision (mAP) averaged over all thresholds from [0.5:0.95] with an increment of 0.5. We also report approximate inference time (ms/image), as well as average model size (in MB). This systematic evaluation highlights trade-offs between detection quality and deployment efficiency. Each model is tested across the three datasets, enabling us to assess how they respond to data scarcity. Our setup allows for robust comparison of: 
+
+– The model’s inference latency for models trained in a SSOD low-data regime. 
+
+– The generalization capacity as the number of annotations k increases. 
+
+# 6 Results & Discussion 
+
+Fully supervised and previously reported SSOD baseline results are summarized in Table 4 for MS-COCO, Pascal VOC, and the Beetle dataset. The results 8 C. Wang et al.                             
+
+> Table 3. Data statistics for the Train/Val/Test subsets of the MS-COCO, Pascal VOC and Beetle datasets, respectively. Statistics for the percentage of data used in prior SSOD works are also shown for the MS-COCO dataset. The statistics are shown both in terms of number of total images in a subset, as well as the total number of annotated instances in the subset. Dataset #Total Images #Annotated Instances
+> MS-COCO
+> COCO 1% 1,182 8,762 COCO 2% 2,366 16,751 COCO 5% 5,914 42,962 COCO 10% 11,828 86,066 COCO 100% 118,287 860,001 Val 5,000 36,781 Test 40,670 N/A
+> Pascal VOC
+> VOC07 train/val 5,011 12,608 VOC12 train/val 11,540 31,561 VOC07 test 4,952 12,032
+> Beetle
+> Train 3,053 3,232 Val 1,113 1,176 Test 699 734
+
+of our few-shot SSOD experiments, obtained under explicitly controlled k-shot-per-class supervision, are reported in Table 5. In contrast to prior SSOD studies that define supervision using coarse dataset percentages (e.g., COCO 1%, 5%, or 10%), our evaluation protocol enforces balanced per-class coverage, ensuring that each object category appears in at least k labeled images. This setting more closely reflects realistic data-scarce scenarios encountered in practice and enables a more fine-grained analysis of label efficiency. Following prior SSOD works, the results are obtained with the student model, which is trained on both labeled and pseudo-labeled data. In addition to mAP performance, we also report in Table 5, approximate inference time and model size for each model on each dataset. Fig. 1 shows the variation of performance with the number of shots/images used for training for visual analysis. 
+
+6.1 Performance Analysis Across Datasets 
+
+MS-COCO. On the MS-COCO dataset, all three SSOD approaches exhibit con-sistent performance improvements as the number of labeled images per class increases. Among the evaluated methods, MixPL achieves the strongest overall performance across all k-shot regimes, reaching 41.6 mAP at 150 shots per class. Notably, this performance exceeds the COCO 5% SSOD baseline reported in Ta-ble 4 (40.1 mAP), despite using fewer total labeled images. Importantly, the 150-shot setting contains a comparable number of annotated object instances (ap-Practical Insights into Semi-Supervised Object Detection Approaches 9
+
+Table 4. Fully Supervised and SSOD baselines from prior works. SSOD base-line results for the MS-COCO dataset are based on different percentages of labeled data, specifically 1%, 2%, 5%, 10% and 100%. SSOD baseline results for Pascal VOC use a subset of the VOC07 set as labeled data, VOC12 as unlabeled data and a subset of VOC07 as test data. No prior SSOD results are available for the Beetle dataset. Supervised baseline results are also reported for all three datasets. Performance is re-ported in terms of mAP[0.50:0.95] (mAP).                                                                               
+
+> MS-COCO
+> % of MS-COCO 1% 2% 5% 10% 100% SSOD Consistent-Teacher [26] 25.30 30.40 36.10 40.00 47.70 Semi-DETR DINO [30] 30.50 ±0.30 -40.10 ±0.15 43.50 ±0.10 50.40 MixPL DINO [6] 31.70 34.70 40.10 44.60 55.20
+> Sparse Semi-DETR [19] 30.90 ±0.23 -40.80 ±0.12 44.3 ±0.01 51.30 STEP-DETR [18] 31.70 ±0.30 -41.10 ±0.11 45.40 ±0.10 52.10 Fully Supervised OD YOLOv13-X [12] 54.80 Faster RCNN [17] 21.90 DETR [3] 44.90
+> Pascal VOC
+> VOC07 train/val mAP.50 100% SSOD Consistent-Teacher [26] 81.00 59.00 Semi-DETR Def-DETR [30] 83.50 57.20 Semi-DETR DINO [30] 86.10 65.20 MixPL Faster R-CNN [6] 85.80 56.10 MixPL FCOS [6] 84.70 59.00 Sparse Semi-DETR [19] 86.30 65.51 STEP-DETR [18] 86.85 65.87
+> Fully Supervised OD Faster RCNN [17] 59.90
+> Beetle
+> mAP mAP.50 mAP.75 100% Fully Supervised OD Faster-R101-GIoU [24] 93.7 75.60 65.60 YOLOv5x [24] 95.9 85.6 73.80 YOLOv7 [24] 97.3 86.2 74.60
+
+proximately 46k) to COCO 5% (approximately 43k), indicating that structured per-class supervision yields stronger performance than percentage-based sampling at similar annotation cost .While performance at 150 shots remains below the COCO 10% baseline (44.6 mAP for MixPL), the gap is modest given the substantially smaller labeled im-age pool and the stricter supervision constraints. Semi-DETR follows a similar trend, reaching 42.2 mAP at 150 shots, demonstrating competitive perfor-mance relative to several COCO 5%–10% SSOD baselines. Consistent-Teacher, while lagging in absolute accuracy, still shows steady gains with increasing k,confirming its robustness in low-data regimes. Across all models, the most pronounced improvements occur in the low-shot range (1–50 shots), with diminishing returns observed beyond 100 shots. This behavior suggests that, for complex multi-object datasets such as MS-COCO, early gains are driven primarily by achieving minimal class coverage, while later improvements require disproportionately more labeled data. 
+
+Pascal VOC. On Pascal VOC, performance improves rapidly with relatively few labeled images per class, reflecting the dataset’s lower visual complexity and 10 C. Wang et al.                                                                             
+
+> Table 5. SSOD results of MixPL, Semi-DETR and Consistent-Teacher models for different k-shots per class for the three datasets used (MS-COCO, Pascal VOC, and Beetle). Results are reported in terms of mAP (mAP[0.50:0.95]). In addition, approxi-mate inference time (milliseconds per image, ms/img) and model size (MB) are shown for the three models and the three datasets.
+> Model #Shots/ class MS-COCO Pascal VOC Beetle mAP Time Size mAP Time Size mAP Time Size MixPL
+> 18.80 37.20 920 9.00 36.02 830 6.00 34.97 919 523.30 31.40 45.30 10 26.10 40.40 63.50 20 30.80 51.60 65.00 50 35.80 58.10 69.30 100 40.00 61.00 71.10
+> 150 41.60 63.10 71.10 Semi-DETR
+> 16.00 43.00 885 1.00 42.40 884 0.80 40.00 884 520.20 29.90 6.20 10 24.60 38.30 13.80 20 30.30 47.30 45.40 50 37.10 50.40 61.60 100 35.40 55.30 66.70
+> 150 42.20 55.90 65.10
+> Consistent-Teacher
+> 16.13 9.80 372 1.40 10.40 387.5 13.08 15.30 370 516.27 10.60 31.65 10 20.18 28.00 47.33 20 24.34 35.60 60.07 50 29.14 45.20 58.66 100 32.39 51.50 66.27 150 33.42 52.00 68.70
+
+smaller number of categories. MixPL reaches 63.1 mAP at 150 shots per class, closely matching prior SSOD results obtained using significantly larger labeled subsets (Table 4). Semi-DETR and Consistent-Teacher exhibit similar saturation behavior, with gains tapering beyond 100 shots. These results indicate that, for moderately complex datasets, SSOD models can achieve near-saturated performance with far fewer labeled images than typ-ically assumed in percentage-based supervision protocols. The early saturation further highlights the efficiency of balanced per-class annotation strategies. 
+
+Beetle Dataset. The Beetle dataset exhibits the strongest few-shot learning be-havior across all models. With only seven object categories and visually homo-geneous scenes, MixPL achieves 71.1 mAP by 100 shots per class, after which performance plateaus. Additional labeled data did not yield further improve-ments, suggesting that the model reaches its representational capacity for this task early. Practical Insights into Semi-Supervised Object Detection Approaches 11   
+
+> Fig. 1. Performance comparisons with the number of k-shots across MixPL, Semi-DETR, and Consistent-Teacher on MS-COCO, Pascal VOC and Beetle datasets.
+
+Consistent-Teacher demonstrates the strongest 1-shot performance on this dataset, indicating that lighter-weight, anchor-based architectures may be ad-vantageous in extremely low-data, low-diversity settings. Semi-DETR shows de-layed but substantial gains, particularly between 10 and 20 shots, underscoring the sensitivity of transformer-based SSOD methods to minimal supervision in specialized domains. 
+
+6.2 Key Observations and Implications 
+
+When interpreted jointly, Tables 4 and 5 reveal several important insights. First, enforcing more balanced per-class supervision enables SSOD models to match or exceed traditional percentage-based baselines at comparable anno-tation cost. Second, the marginal benefit of additional labeled data depends strongly on dataset complexity: simpler datasets saturate quickly, while com-plex datasets such as MS-COCO continue to benefit from increased supervision. Finally, although transformer-based methods achieve superior peak accuracy, lighter-weight architectures remain competitive in extremely low-shot regimes and offer favorable trade-offs for resource-constrained deployments. Overall, these findings demonstrate that k-shot per-class evaluation provides a more realistic and informative lens for assessing SSOD performance in data-scarce scenarios, offering practical guidance for annotation strategy design in real-world applications. 
+
+6.3 Inference Time 
+
+Across all datasets, Consistent-Teacher consistently achieves the lowest inference latency, processing images in approximately 9–15 ms per image, while MixPL and Semi-DETR require approximately 35–43 ms per image. These differences align with architectural choices: Consistent-Teacher relies on a single-stage CNN-based detector, whereas MixPL and Semi-DETR employ transformer-based architec-tures with substantially higher computational overhead. Importantly, inference time remains stable across k-shot settings, confirming that latency is dominated by model architecture rather than training data volume. When considered jointly 12 C. Wang et al. 
+
+with the accuracy results in Table 5, these findings reveal a clear performance– latency trade-off: transformer-based SSOD models deliver higher peak accuracy, particularly in mid-to-high data regimes, at the cost of approximately 3–4 ×
+
+higher inference latency compared to Consistent-Teacher. 
+
+6.4 Model Footprint 
+
+When considered alongside the inference time and accuracy results (Tables 5 and 4), model footprint further clarifies the trade-offs among SSOD approaches. The larger memory footprint of MixPL and Semi-DETR reflects the cost of transformer-based architectures, which consistently achieve higher peak accu-racy in mid-to-high data regimes. In contrast, Consistent-Teacher maintains a substantially smaller size, enabling faster inference and lower memory require-ments, but with reduced performance. These results indicate that model size, latency, and accuracy form a coupled design space, and that architecture choice should be guided by deployment constraints as much as by accuracy targets. 
+
+6.5 Research Questions and Practical Recommendations 
+
+The above analysis allows us to answer the questions raised in the Introduction. 
+
+RQ1: What is the best SSOD when the number k of labeled images per cat-egory varies between 1 and 150? Overall, the MixPL model has superior per-formance compared to the other models across different k-shot settings. The Semi-DETR model is closely behind, and sometimes slightly better than the MixPL model, while the Consistent-Teacher generally has lower performance. This is not surprising given that the base model for MixPL and Semi-DETR is DINO - a transformer-based model, while the base model for Consistent-Teacher is a CNN model. This is also reflected in the size of the models. 
+
+RQ2: What are the trade-offs between low-regime data training and overall object detection performance? Analyzing the variations in mAP across increas-ing numbers of k-shots, as illustrated in Fig. 1 and detailed in Table 5, clearly demonstrates a positive correlation between labeled data availability and detec-tion performance, although there are some cases where performance decreases with the number of labeled instances possibly due to noise in labeled or pseudo-labeled data. Performance gains are most significant when transitioning from extremely low data regimes (1-shot, 5-shot) towards intermediate levels (50-shot, 100-shot), with incremental gains beyond 100-shot settings. Notably, in low-data regimes, Consistent-Teacher achieves accuracy closer to MixPL and Semi-DETR, whereas the performance gap widens significantly with more labeled data. Thus, Consistent-Teacher provides a reasonable alternative in extremely limited la-beled data scenarios, but transformer-based architectures yield notably higher returns in detection accuracy as labeled data availability increases. 
+
+RQ3: What are the trade-offs between performance, model size and latency? 
+
+The experimental results reveal clear trade-offs between detection accuracy, model size, and latency (inference time) as inferred from Table 5. MixPL and Semi-DETR deliver superior accuracy, particularly in mid-to-high data regimes, Practical Insights into Semi-Supervised Object Detection Approaches 13 
+
+but incur greater computational overhead (due to larger size) and higher latency during inference (MixPL: 37.2 ms/image, Semi-DETR: 43 ms/image). This la-tency could be prohibitive for real-time or edge-device deployments. In con-trast, Consistent-Teacher exhibits significantly lower latency (9.8 ms/image), making it highly attractive for applications with real-time constraints or lim-ited computational resources, despite its comparatively lower accuracy. There-fore, selecting the appropriate model depends critically on practical constraints: for high-accuracy demands with sufficient computational resources, MixPL or Semi-DETR are optimal choices; for latency-sensitive and resource-constrained environments, Consistent-Teacher provides a highly favorable trade-off. 
+
+6.6 Practical Recommendation 
+
+The results of our study suggest that the transformer models, and especially MixPL, achieve competitive results with a relatively small number of labeled images, which makes them ideal in a low-data regime. However, the size of the transformer models is significantly larger as compared to the size of the Consistent-Teacher, and thus the resources needed for training these models are also more expensive. Additionally, the models incur higher latency. In very low-data and low-resource regimes, the Consistent-Teacher may be a good al-ternative. While our study was specifically focused on the comparison of three SSOD frameworks with transformer or CNN-based backbones, we anticipate that the observed trade-offs between accuracy, model size and latency will general-ize to other newer SSOD frameworks and architectures, which will likely shift the performance-latency Pareto frontier upwards. However, the relative trend in which transformer-based SSOD methods favor accuracy, while CNN-based methods favor speed is expected to persist. 
+
+# 7 Conclusions, Limitations and Future Work 
+
+A series of experiments were conducted for a systematic evaluation of three state-of-the-art SSOD models (MixPL, Semi-DETR and Consistent-Teacher) on MS-COCO, Pascal VOC and Beetle datasets. Our study explored the models in a practically relevant data regime through a few-shot setting where only a small number of annotated examples are available. Our results reveal that while these models demonstrate some capacity to generalize in low-data scenarios, their performance degrades significantly as the number of labeled instances decreases. Our study is not limited to the exploration of performance but also focuses on practical considerations such as inference time and model size. Overall, our findings provide insights into the applicability and limitations of current SSOD models in resource-constrained settings, by using several datasets that exhibit smaller or larger number of classes and class imbalance. However, scaling our framework to datasets with significantly larger category counts (e.g., LVIS [ ?]) or long-tail distributions may present additional challenges. 14 C. Wang et al. 
+
+Future work will explore the behavior of the SSOD models and Large Lan-guage Models (LLMs)/Vision Language Models (VLMs) for other types of datasets and distributions prevalent in various application domains. For example, it is of interest to explore other object detection datasets with a small number of ob-jects and a small number of object instances in an image, or datasets with a small number of objects but a large number of object instances in an image, as well as datasets with larger number of objects and long-tail distributions. 
+
+# Acknowledgments 
+
+The authors would like to thank Peak Technologies for providing access to com-putational resources that supported this research. 
+
+# References 
+
+1. Antonelli, S., Avola, D., Cinque, L., Crisostomi, D., Foresti, G.L., Galasso, F., Marini, M.R., Mecca, A., Pannone, D.: Few-shot object detection: A survey. ACM Comput. Surv. 54 (11s) (Sep 2022) 2. Bar, A., Wang, X., Kantorov, V., J. Reed, C., Herzig, R., Chechik, G., Rohrbach, A., Darrell, T., Globerson, A.: Detreg: Unsupervised pretraining with region priors for object detection. In: 2022 Computer Vision and Pattern Recognition (June 2022) 3. Carion, N., Massa, F., Synnaeve, G., Usunier, N., Kirillov, A., Zagoruyko, S.: End-to-end object detection with transformers. In: ECCV (2020) 4. Chen, W., Luo, J., Zhang, F., Tian, Z.: A review of object detection: Datasets, performance evaluation, architecture, applications and current trends. Multimedia Tools and Applications 83 (24), 65603–65661 (Jan 2024) 5. Chen, Y., Mancini, M., Zhu, X., Akata, Z.: Semi-Supervised and Unsupervised Deep Visual Learning: A Survey. IEEE Transactions on Pattern Analysis and Ma-chine Intelligence 46 (3), 1327–1347 (Mar 2024) 6. Chen, Z., Zhang, W., Wang, X., Chen, K., Wang, Z.: Mixed Pseudo Labels for Semi-Supervised Object Detection (Dec 2023), arXiv:2312.07006 7. Chudasama, V., Sarkar, H., Wasnik, P., Balasubramanian, V.N., Kalla, J.: Beyond Few-shot Object Detection: A Detailed Survey (Aug 2024), arXiv:2408.14249 8. Everingham, M., Eslami, S.A., Van Gool, L., Williams, C.K., Winn, J., Zisserman, A.: The pascal visual object classes challenge: A retrospective. International journal of computer vision 111 (1), 98–136 (2015) 9. Fu, Y., Wang, Y., Pan, Y., Huai, L., Qiu, X., Shangguan, Z., Liu, T., Fu, Y., Van Gool, L., Jiang, X.: Cross-domain few-shot object detection via enhanced open-set object detector. In: Leonardis, A., Ricci, E., Roth, S., Russakovsky, O., Sattler, T., Varol, G. (eds.) Computer Vision – ECCV 2024. pp. 247–264. Springer Nature Switzerland, Cham (2025) 10. Jin, S., Yao, R., Xu, L., Liu, W., Qian, C., Wu, J., Luo, P.: Unifs: universal few-shot instance perception with point representations. In: European Conference on Computer Vision. pp. 464–483. Springer (2024) 11. Lee, D.H., et al.: Pseudo-label: The simple and efficient semi-supervised learning method for deep neural networks. In: Workshop on challenges in representation learning, ICML. vol. 3, p. 896. Atlanta (2013) Practical Insights into Semi-Supervised Object Detection Approaches 15 12. Lei, M., Li, S., Wu, Y., Hu, H., Zhou, Y., Zheng, X., Ding, G., Du, S., Wu, Z., Gao, Y., et al.: Yolov13: real-time object detection with hypergraph-enhanced adaptive visual perception. arxiv 2025. arXiv preprint arXiv:2506.17733 10 (2025) 13. Lin, T.Y., Goyal, P., Girshick, R., He, K., Dollár, P.: Focal loss for dense object detection. In: Proceedings of the IEEE international conference on computer vision. pp. 2980–2988 (2017) 14. Lin, T.Y., Maire, M., Belongie, S., Bourdev, L., Girshick, R., Hays, J., Perona, P., Ramanan, D., Zitnick, C.L., Dollár, P.: Microsoft COCO: Common Objects in Context (Feb 2015), arXiv:1405.0312 15. Northcutt, C.G., Jiang, L., Chuang, I.L.: Confident Learning: Estimating Uncer-tainty in Dataset Labels (Aug 2022), arXiv:1911.00068 16. Park, D., Lee, J.M.: Hierarchical attention network for few-shot object detection via meta-contrastive learning (2022) 17. Ren, S., He, K., Girshick, R., Sun, J.: Faster r-cnn: Towards real-time object detection with region proposal networks. In: Cortes, C., Lawrence, N., Lee, D., Sugiyama, M., Garnett, R. (eds.) Advances in Neural Information Processing Sys-tems. vol. 28. Curran Associates, Inc. (2015) 18. Shehzadi, T., Hashmi, K.A., Sarode, S., Stricker, D., Afzal, M.Z.: Step-detr: Advancing detr-based semi-supervised object detection with super teacher and pseudo-label guided text queries. In: Proceedings of the IEEE/CVF international conference on computer vision. pp. 3069–3079 (2025) 19. Shehzadi, T., Hashmi, K.A., Stricker, D., Afzal, M.Z.: Sparse semi-detr: Sparse learnable queries for semi-supervised object detection. In: Proceedings of the IEEE/CVF conference on computer vision and pattern recognition. pp. 5840–5850 (2024) 20. Shehzadi, T., Stricker, D., Afzal, M.Z., et al.: Semi-supervised object detection: A survey on progress from cnn to transformer. arXiv preprint arXiv:2407.08460 (2024) 21. Tang, Y., Cao, Z., Yang, Y., Liu, J., Yu, J.: Semi-supervised few-shot object de-tection via adaptive pseudo labeling. IEEE Transactions on Circuits and Systems for Video Technology 34 (4), 2151–2165 (Apr 2024) 22. Tarvainen, A., Valpola, H.: Mean teachers are better role models: Weight-averaged consistency targets improve semi-supervised deep learning results. In: Guyon, I., Luxburg, U.V., Bengio, S., Wallach, H., Fergus, R., Vishwanathan, S., Garnett, R. (eds.) Advances in Neural Information Processing Systems. vol. 30. Curran Associates, Inc. (2017) 23. Tran, P.V.: Ledetection: A simple framework for semi-supervised few-shot object detection (2024) 24. Wang, C., Grijalva, I., Caragea, D., McCornack, B.: Detecting common coccinellids found in sorghum using deep learning models. Scientific Reports 13 (1), 9748 (Jun 2023) 25. Wang, X., Huang, T.E., Darrell, T., Gonzalez, J.E., Yu, F.: Frustratingly simple few-shot object detection. arXiv preprint arXiv:2003.06957 (2020) 26. Wang, X., Yang, X., Zhang, S., Li, Y., Feng, L., Fang, S., Lyu, C., Chen, K., Zhang, W.: Consistent-Teacher: Towards Reducing Inconsistent Pseudo-targets in Semi-supervised Object Detection (Mar 2023), arXiv:2209.01589 27. Wang, Y., Liu, Z., Lian, S.: Semi-supervised object detection: A Survey on Recent Research and Progress (Jun 2023), arXiv:2306.14106 28. Xiong, W., Cui, Y., Liu, L.: Semi-supervised few-shot object detection with a teacher-student network. In: BMVC. p. 290 (2021) 16 C. Wang et al. 29. Zhang, H., Li, F., Liu, S., Zhang, L., Su, H., Zhu, J., Ni, L.M., Shum, H.Y.: Dino: Detr with improved denoising anchor boxes for end-to-end object detection. arXiv preprint arXiv:2203.03605 (2022) 30. Zhang, J., Lin, X., Zhang, W., Wang, K., Tan, X., Han, J., Ding, E., Wang, J., Li, G.: Semi-DETR: Semi-Supervised Object Detection with Detection Transformers (Jul 2023), arXiv:2307.08095 31. Zhang, X., Liu, Y., Wang, Y., Boularias, A.: Detect everything with few examples. In: 0001, P.A., Kroemer, O., Burgard, W. (eds.) Conference on Robot Learning, 6-9 November 2024, Munich, Germany. Proceedings of Machine Learning Research, vol. 270, pp. 3986–4004. PMLR (2024)

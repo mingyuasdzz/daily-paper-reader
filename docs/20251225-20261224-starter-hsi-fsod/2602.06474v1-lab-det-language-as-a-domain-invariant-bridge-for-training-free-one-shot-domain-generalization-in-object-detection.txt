@@ -1,0 +1,312 @@
+Title: LAB-Det: Language as a Domain-Invariant Bridge for Training-Free One-Shot Domain Generalization in Object Detection
+
+URL Source: https://arxiv.org/pdf/2602.06474v1
+
+Published Time: Fri, 11 Dec 2026 22:23:00 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# LAB-Det: Language as a Domain-Invariant Bridge for Training-Free One-Shot Domain Generalization in Object Detection 
+
+# Xu Zhang 1 Zhe Chen 2 Jing Zhang 3 Dacheng Tao 1
+
+> 1
+
+The University of Sydney, Australia 2La Trobe University, Australia 3Wuhan University, China 
+
+xzha0930@uni.sydney.edu.au zhe.chen@latrobe.edu.au jingzhang.cv@gmail.com dacheng.tao@gmail.com 
+
+# Abstract 
+
+Foundation object detectors such as GLIP and Grounding DINO excel on general-domain data but often degrade in specialized and data-scarce settings like underwater im-agery or industrial defects. Typical cross-domain few-shot approaches rely on fine-tuning scarce target data, incurring cost and overfitting risks. We instead ask: Can a frozen de-tector adapt with only one exemplar per class without train-ing? To answer this, we introduce training-free one-shot domain generalization for object detection, where detectors must adapt to specialized domains with only one annotated exemplar per class and no weight updates. To tackle this task, we propose LAB-Det, which exploits Language As a domain-invariant Bridge. Instead of adapting visual fea-tures, we project each exemplar into a descriptive text that conditions and guides a frozen detector. This linguistic con-ditioning replaces gradient-based adaptation, enabling ro-bust generalization in data-scarce domains. We evaluate on UODD (underwater) and NEU-DET (industrial defects), two widely adopted benchmarks for data-scarce detection, where object boundaries are often ambiguous, and LAB-Det achieves up to 5.4 mAP improvement over state-of-the-art fine-tuned baselines without updating a single parameter. These results establish linguistic adaptation as an efficient and interpretable alternative to fine-tuning in specialized detection settings. 
+
+# 1. Introduction 
+
+Object detection has evolved significantly, transitioning from convolutional neural networks (CNNs) to end-to-end transformer-based architectures [2, 10]. With these ad-vances, detection has become a cornerstone in vision ap-plications, powering industrial inspection, environmental monitoring, medical imaging, and autonomous systems. Yet, detectors trained on large curated sources often fail in specialized domains such as underwater imagery or steel General Domain   
+
+> General Domain Pre-trained Detector
+> Current Training-based Approach Our LAB-Det
+> Specialized Domain
+> Difficult to Collect Labeled Data High Indefinable Boundaries Easy to Collect Labeled Data Clear Boundaries
+> Hard to Generalize under Extreme Data Scarcity (1-shot)
+> (a) Challenge of Training-Free 1-Shot Domain Generalization
+> 1-shot Target Domain Support Data
+> Extra Training Costs Prone to Overfitting Unstable in Target Domain Free from Training Works with 1-shot Data Interpretable Prompts
+> Finetuning with Gradient Update Target Domain Detection Target Domain Detection
+> Language-As-Bridge
+> Text Descriptions on Color, Shape, … Foundational Visual-Language Models
+> (b) Training-based vs Our LAB-Det: Conceptual Comparison.
+> General Domain Pre-trained Detector 1-shot Target Domain Support Data
+
+Figure 1. Challenge and conceptual comparison of training-free 1-shot domain generalization for object detection. (a) In specialized domains (e.g., underwater or industrial), data can be very scarce (e.g., only one labeled exemplar per class) and object boundaries are ambiguous, making general-domain detectors fail under severe domain gaps. (b) Training-based approaches rely on fine-tuning with gradient updates, which incur extra cost, overfit under 1-shot supervision, and remain unstable in high-IB domains. In contrast, LAB-Det leverages language as a domain-invariant bridge: sup-port exemplars are re-expressed as descriptive text and injected into frozen vision–language models, enabling training-free, inter-pretable, and robust target-domain detection. 
+
+surface inspection, where visual styles diverge sharply and labeled data are scarce. In these settings, detection is not optional but a necessary function. For example, detectors can help identify structural defects in pipelines to prevent costly failures or monitor marine species for ecological sus-tainability. However, collecting and annotating data in such 1
+
+> arXiv:2602.06474v1 [cs.CV] 6 Feb 2026
+
+specialized domains is expensive: industrial defects require expert metallurgists, underwater images demand costly ac-quisition, and in both cases instances are rare and bound-aries are ambiguous [14, 28]. These realities make large-scale annotation infeasible, underscoring the need for adap-tation methods that can work with minimal supervision. Existing paradigms only partially address this challenge. Few-shot object detection (FSOD) adapts to novel cate-gories with minimal labeled examples [16, 32], but assumes support and query images share the same domain, leaving it brittle under large visual shifts. Cross-domain detection (CDOD) [3, 12] tackles domain gaps such as weather or modality changes, but typically relies on abundant unla-beled target data, which could be unrealistic in specialized domains. Cross-domain few-shot detection (CD-FSOD) [7] combines these challenges. While effective to some extent, CD-FSOD methods still depend on fine-tuning, which is computationally costly, hyperparameter-sensitive, and un-stable under extreme data scarcity. In fact, as we show in ex-periments, strong CD-FSOD baselines collapse on UODD [14] and NEU-DET [28], underscoring the need for a fun-damentally different solution. As our experiments confirm, even strong CD-FSOD baselines collapse on UODD [14] and NEU-DET [28], highlighting the need for a fundamen-tally different approach. Meanwhile, foundation models such as GLIP [20], MDETR [15], and Grounding DINO [24] have become widely adopted for their strong general-domain performance. Yet, these models are pre-trained on datasets that exclude specialized environments, and fine-tuning them on one or two target examples is ineffective [7]. Thus, despite their potential, foundation detectors re-main difficult to deploy in precisely the domains where data is most expensive to obtain. A promising direction comes from vision-language re-search: models like CLIP [27] and ALIGN [13] show that text can connect visual features and generalize robustly across domains. Building on this idea, we hypothesize that language can serve as a domain-invariant bridge for detec-tion. By re-describing exemplars in language, low-level style variations such as color casts or texture noise are ab-stracted away, consistent with theoretical analyses of do-main divergence [1]. This motivates a brand new paradigm: rather than adapting visual features through fine-tuning, we adapt foundation detectors by projecting target exemplars into text and using those descriptions to guide detection in a training-free manner. To this end, we introduce training-free one-shot domain generalization for object detection, where each category provides a single annotated exemplar, but NO weight up-dates are permitted. We further propose LAB-Det (Lan-guage As a domain-invariant Bridge for Detection), which projects each exemplar into descriptive phrases using the Describe Anything Model (DAM) [22]. These domain-derived prompts condition a frozen Grounding DINO [24] to generate proposals and assign categories, while a product-of-experts fusion with BLIP [19] selectively sta-bilizes small or ambiguous detections. By leveraging lan-guage to connect exemplars and frozen detectors, LAB-Det enables robust domain generalization in a fully training-free manner without any gradient updates. In summary, our main contributions are: • We formulate training-free one-shot domain generaliza-tion for object detection, a new setting that reflects more realistic deployment constraints in specialized domains, where only one labeled exemplar per class is available and no parameter updates are considered. • We present LAB-Det, a framework that leverages Lan-guage as a Domain-invariant Bridge. By projecting each exemplar into descriptive text with the Describe Anything Model and conditioning a frozen Grounding DINO, LAB-Det achieves robust generalization. A product-of-experts fusion with BLIP further enhances reliability for small or ambiguous objects. • Through extensive experiments on UODD (underwater) and NEU-DET (industrial defects) ( i.e., widely adopted data-scarce benchmarks), we show that LAB-Det sur-passes state-of-the-art fine-tuned CD-FSOD baselines [7], demonstrating that linguistic adaptation can outper-form gradient-based fine-tuning in extremely low-data domains. 
+
+# 2. Related Work 
+
+2.1. Few-Shot and Cross-Domain Object Detection 
+
+Few-shot object detection (FSOD) enables detectors to recognize novel categories with limited labeled examples. Meta-learning approaches, such as Meta R-CNN [32] and FSRW [16], learn transferable meta-knowledge for fast cat-egory adaptation. Transfer-based methods like TFA [30], FSCE [29], and DeFRCN [26] instead fine-tune pre-trained detectors, achieving strong in-domain performance. How-ever, FSOD generally assumes source and target share a similar visual style, and its effectiveness drops sharply un-der large domain shifts. Cross-domain object detection (CDOD) explicitly addresses style shifts, such as changes in weather or imaging modality, typically via unsupervised domain adaptation. DA Faster R-CNN [3] aligns features through a domain classifier, while Progressive DA [12] adapts on synthetic or pseudo-labeled target data. These methods, however, require abundant unlabeled target im-ages, which is impractical in specialized domains where data collection is costly and instances are rare. Cross-domain few-shot object detection (CD-FSOD) integrates both challenges: minimal supervision and significant do-main gaps. CD-ViTO [7] enhances DE-ViT [34] with learn-able features and domain prompting to mitigate degrada-2tion on benchmarks like UODD and NEU-DET. Other ap-proaches, including Distill-cdfsod [31] and MoFSOD [18], also rely on fine-tuning, while AcroFOD [8] and AsyFOD [9] assume overlapping categories across domains, limiting applicability to novel-class settings. Overall, existing CD-FSOD methods remain bound to gradient-based updates, which are computationally costly, hyperparameter-sensitive, and brittle when only a single tar-get exemplar is available. This motivates the need for a training-free alternative that can bridge severe domain gaps under extreme data scarcity. 
+
+2.2. Vision-Language Object Detection 
+
+Vision-language models (VLMs) and foundation detection models leverage text to enhance generalization, motivat-ing our prompt-based framework. VLMs like CLIP [27], ALIGN [13], and BLIP [19] demonstrate that text con-nects visual features across domains, enabling robust gen-eralization in classification tasks. Building on this, open-vocabulary detection methods utilize VLM capabilities to connect visual features and categories. PromptDet [6], Det-Pro [5], and RegionCLIP [35] exploit CLIP’s text-visual alignment to achieve open-vocabulary classification, requir-ing substantial training data to align box regions with cate-gories. Detic [36] incorporates additional image-level data for co-training. In contrast, foundation detection mod-els like GLIP [20], MDETR [15], and Grounding DINO [24] use vision-language pre-training to align box regions with text prompts, achieving strong zero-shot performance on general-domain tasks, earning widespread community adoption. However, their pre-training datasets, primarily general-domain corpora, limit their effectiveness in special-ized domains like underwater or industrial scenes [7, 14, 28], where data collection and annotation are challenging due to environmental constraints and the need for expert labeling. Training such models is resource-intensive, un-derscoring the importance of researching adaptation strate-gies for these foundation models in data-scarce, specialized domains. In contrast, our LAB-Det leverages a single sup-port image’s descriptive prompts to guide frozen foundation models, offering a data-efficient, training-free solution for data-scarce, specialized domains [7]. 
+
+# 3. Method 
+
+3.1. Definition of Training-Free One-Shot Domain Generalization 
+
+We consider the problem of adapting a pre-trained detec-tor to a specialized target domain where annotation is pro-hibitively costly. Formally, let X denote target-domain im-ages with category set Y = {1, . . . , C }. For each class 
+
+c ∈ Y, we are given a single labeled exemplar in the form of a support triple (xc, b c, t c), where xc is an im-age, bc = ( x1, y 1, x 2, y 2) a bounding box, and tc the class name. The support set is S = {(xc, b c, t c)}Cc=1 . Impor-tantly, no further target labels are available, reflecting the real cost of annotation in domains such as underwater mon-itoring or industrial inspection. In this setting, the detector 
+
+fθ0 is pre-trained on generic source data and must remain 
+
+frozen : no gradient propagation or weight updates are al-lowed. Thus, adaptation is possible only through training-free mechanisms that leverage the one-shot supports for conditioning. At test time, given an unseen target image 
+
+x ∈ X , the system must output detections (bi, ˆci, s i) for classes in Y. Evaluation follows COCO [23] mAP on the target test set T .We borrow the idea of the established CD-ViTO protocol [7] and use two widely adopted data-scarce benchmarks: UODD [14] for underwater species and NEU-DET [28] for industrial defects. Each provides one annotated exemplar per class and official test splits, enabling fair comparison with fine-tuned CD-FSOD baselines. Note that we do not consider finetuning as used in CD-ViTO. 
+
+3.2. LAB-Det Framework Overview 
+
+To address this task, we propose LAB-Det (Language as a Domain-invariant Bridge for Detection ), a fully training-free framework that re-frames adaptation as linguistic con-ditioning of a frozen detector. Rather than updating pa-rameters, LAB-Det projects each one-shot exemplar into descriptive language and uses these prompts to guide de-tection. As illustrated in Fig. 2, LAB-Det consists of four stages: (1) Exemplar-to-Language Projection , which converts each support box into descriptive phrases using the Describe Anything Model (DAM) [22]; (2) Language-conditioned Candidate Detection , where a frozen Ground-ing DINO [24] uses these phrases to propose candidate boxes; (3) Category Assignment , which aggregates phrase-level scores into class predictions; and (4) Selective Score Calibration , which fuses predictions with BLIP [19] align-ment for small or ambiguous objects. This pipeline leverages language as a domain-invariant bridge, enabling robust generalization in specialized do-mains without any parameter updates, while maintaining interpretability at the phrase level. 
+
+3.2.1. Exemplar-to-Language Projection 
+
+For each category c ∈ { 1, . . . , C } in the target domain, we are given a single support triple (xc, b c, t c): xc is the sup-port image, bc = ( x1, y 1, x 2, y 2) is the annotated bounding box of the exemplar, tc is the category name (e.g., “scal-lop” in UODD or “scratches” in NEU-DET). The domain 
+
+d ∈ { underwater , industrial defect } provides contextual in-formation (e.g., whether the scene is an underwater habitat or a steel surface). We first extract the tight region of the target object with the help of SAM [17], with bc as the input prompt. Then, 3Target domain 1-shot support data 
+
+Selective Score Calibration Training-Free Target Domain Detection 
+
+Candidate Object Areas 
+
+Exemplar-to-Language Projection 
+
+> vertical elongate irregularly shaped dark gray streak uneven edges
+
+Language-conditioned Candidate Detection 
+
+Segment Anything Model 
+
+Category Assignment 
+
+Pre-trained Grounding Detector Describe Anything Model 
+
+BLIP Model 
+
+> “A vertical elongated irregularly shaped dark gray streak with uneven edges”
+> domain-aware prompt instruction
+
+Projected and Descriptive Texts Projected Texts as Prompts 
+
+Target Domain Data 
+
+> Crop
+
+Category Scores Figure 2. Overview of LAB-Det. Top: exemplar-to-language projection. A single annotated exemplar is segmented by SAM and described by DAM under a domain-aware prompt, yielding natural-language phrases (e.g., “rough texture”). Bottom: these phrases condition a frozen detector (e.g., Grounding DINO) to generate candidate boxes and phrase scores. Category scores are obtained by averaging phrase scores, and an optional BLIP-based calibration refines small or ambiguous detections. The entire pipeline is training-free and interpretable. 
+
+the related cropped patch, together with a domain-aware in-struction, 
+
+"This is a d image. The masked object is a tc. Describe it in one short sentence using the word tc",are provided to the frozen Describe Anything Model (DAM) [22]. DAM then outputs a descriptive sentence pc,such as: 
+
+"A vertical, elongated, irregularly shaped dark gray streak with a rough texture and uneven edges." .The generated description pc can be naturally utilized as a set of phrases {pc,m }Mc
+
+> m=1
+
+. This method capitalizes on Grounding DINO’s inherent sensitivity to phrasal units, by-passing the need for dedicated parsing. The model’s out-put is often inherently composed of semantically meaning-ful spans such as noun or adjective phrases (e.g., “elongated irregularly shape,” “rough texture,” “dark gray”), which nat-urally arise from grouping adjacent modifiers with their heads and serve as the effective input for the detector. This results in a variable-length phrase set for each class, where 
+
+Mc denotes the number of phrases. These multi-word de-scriptors allow Grounding DINO to exploit fine-grained se-mantic cues beyond the raw class name. 
+
+3.2.2. Language-conditioned Candidate Detection 
+
+Given the phrase library, we prompt the frozen detector fθ0
+
+(Grounding DINO) with: 
+
+P = {pc,m | c = 1 , . . . , C, m = 1 , . . . , M c}. (1) Taking P as input prompt for fθ0 , on an unseen target im-age x, the detector could return N candidate boxes {bi}Ni=1 
+
+along with phrase-level relevance scores sgd  
+
+> i,c,m
+
+∈ [0 , 1] ,each measuring how well candidate bi matches each phrase 
+
+pc,m . Collecting all scores yields 
+
+Sgd = {sgd  
+
+> i,c,m
+
+| i = 1 . . . N, c = 1 . . . C, m = 1 . . . M c},
+
+(2) which we refer to as the phrase–box–category score tensor. Remind that N is the number of candidate boxes per im-age, C is the number of categories, and Mc is the number of phrases (tokens) extracted for category c. Then, after the initial detection on an image, the score sgd  
+
+> i,c,m
+
+actually quan-tifies the degree to which a candidate box bi corresponds to a phrase of pc,m . The tensor Sgd therefore represents the complete collection of phrase-level grounding scores across all candidate boxes, categories, and phrases. We propose that phrase granularity improves robustness under domain shifts: if color descriptors fail under under-water lighting, other attributes such as shape or texture (e.g., 4“elongated” or “rough”) can still activate correct detections. Importantly, all detector weights θ0 remain frozen; adapta-tion arises purely from linguistic prompts. 
+
+3.2.3. Category Assignment 
+
+To consolidate phrase-level evidence, we compute a cate-gory score for each candidate box bi as the average of all phrase scores associated with category c:
+
+Oi,c = 1
+
+McMcX
+
+> m=1
+
+sgd 
+
+> i,c,m
+
+. (3) We propose that averaging is more stable than a hard max-imum: if one attribute phrase fails, others (e.g., shape or texture) can still contribute to the score. We then flatten O ∈ RN ×C and select the global top-K
+
+highest-scoring box–category pairs. Each retained detec-tion is represented as (bi, ˆci, s i), where si = Oi, ˆci is the objectness score, ˆci is the predicted label, and bi the box coordinates. This procedure is fully parameter-free and in-terpretable: every predicted label can be traced back to the supporting phrases. 
+
+3.2.4. Selective Score Calibration 
+
+Often, small objects (e.g., area( bi) < 32 2 pixels following the COCO definition) yield unstable scores due to limited visual evidence. To mitigate this, we apply a selective cali-bration using BLIP [19]. For each retained detection, represented as (bi, ˆci, O i, ˆci ),where bi is the detected box, ˆci as its assigned category label (selected in the category-assignment stage), and Oi, ˆci as the corresponding confidence score. We then query BLIP with the cropped region bi and the full category description pˆci ,obtaining an alignment score Ai ∈ [0 , 1] . The final confi-dence is computed as 
+
+Si = (1 − λ)Oi, ˆci + λA i. (4) Here λ = 0.02 is deliberately set small to account for scale differences: BLIP’s alignment scores can be relatively uncalibrated compared to detector objectness, and over-weighting them could suppress true positives. A small λ
+
+ensures that BLIP serves as a lightweight corrective signal without overwhelming the detector’s own confidence, stabi-lizing noisy phrase matches on small or ambiguous objects. This fusion strategy gives higher confidence only to boxes that are simultaneously supported by the detector’s object-ness score and BLIP’s alignment score, thereby suppress-ing noisy detections on small or ambiguous objects while leaving larger boxes unaffected. Because BLIP is used in a frozen form, the procedure remains fully training-free. A more formal view of this mechanism as a product-of-experts fusion is provided in the next section (Sec. 3.3). 
+
+3.3. Why Language Helps: Theoretical Intuition 
+
+LAB-Det re-frames cross-domain adaptation as linguistic conditioning of a frozen detector. Instead of adapting pa-rameters with gradient updates, a single exemplar is pro-jected into language; phrase-grounded proposals are gen-erated; category scores are aggregated; and a lightweight vision–language check calibrates small objects. Despite involving no parameter updates, the method generalizes across domains with severe visual shifts. To understand why this works, we provide two complementary views. 
+
+Product-of-Experts View. Consider a detection box bi
+
+assigned to category ˆci with detector confidence Oi, ˆci (from Grounding DINO) and alignment score Ai (from BLIP). We can define the corresponding energies as: 
+
+Eobj  
+
+> i, ˆci
+
+= − log Oi, ˆci , Evl  
+
+> i, ˆci
+
+= − log Ai. (5) Based on Eq. 4, the final confidence is score Si, so the related energy is then: 
+
+Si ∝ exp 
+
+
+
+−Eobj  
+
+> i, ˆci
+
+− Evl 
+
+> i, ˆci
+
+
+
+. (6) This corresponds to the classic product-of-experts (PoE) formulation [11]: a prediction receives high confidence only when endorsed simultaneously by both the object-ness expert (Grounding DINO) and the vision–language expert (BLIP). This is distinct from a standard ensemble (e.g., averaging scores), which rewards agreement but does not strictly penalize disagreement. PoE is stricter: if ei-ther expert is uncertain, the combined energy remains high, suppressing false positives. Crucially, LAB-Det achieves this PoE-style fusion without training (e.g., simply by weighted addition in log space), which provides a trans-parent, training-free mechanism that stabilizes small or am-biguous detections. 
+
+Domain-Adaptation Bound View. From another per-spective, let εT (h) denote the risk of hypothesis h on the target distribution PT , and εS (h) the source risk. The Ben–David bound [1] states: 
+
+εT (h) ≤ εS (h) + 12 dH∆H(PS , P T ) + λ, 
+
+where dH∆H measures distributional divergence between source and target, and λ is the joint error of the optimal hypothesis across both domains. In our setting, projecting exemplars into language can reduce dH∆H: linguistic de-scriptions are more invariant to pixel-level distortions (e.g., underwater color casts, industrial textures) than raw visual features, narrowing the effective gap between source and target. The selective fusion further lowers λ by requiring 5agreement between complementary experts, thereby reduc-ing the chance of systematic errors. Together, these mech-anisms explain why LAB-Det can achieve lower target-domain risk εT (h) without modifying detector parameters. 
+
+Summary. The above analysis clarifies why language helps: projecting exemplars into text reduces domain diver-gence, and combining frozen experts in a PoE manner low-ers joint errors. LAB-Det thus provides an interpretable, theoretically grounded, and fully training-free solution to one-shot domain generalization in detection. 
+
+# 4. Experiments 
+
+4.1. Experimental Setup 
+
+4.1.1. Datasets and Evaluation Metrics 
+
+We evaluate LAB-Det on two specialized domains high-lighted by CD-ViTO [7] as having the highest indefinable boundary (IB) scores: UODD [14], an underwater dataset with three categories ( sea urchins, sea cucumbers, scallops )and 506 images containing 3,218 boxes. NEU-DET [28], an industrial surface defect dataset with six defect types (rolled-in scale, crazing, pitted surface, patches, inclusion, scratches ) across 360 images with 834 boxes. Both datasets are small, costly to annotate, and con-tain blurred boundaries and domain-specific artifacts that diverge strongly from web-scale training data. Following CD-ViTO’s protocol, we adopt their official one-shot sup-port and test splits: one annotated exemplar per class is pro-vided as support, and all official test images are used for evaluation. No additional data is used. Performance is re-ported using COCO mean Average Precision (mAP) [23], averaged over IoU thresholds from 0.50 to 0.95. 
+
+4.1.2. Implementation Details 
+
+Since DAM [22] does not directly accept bounding boxes, we first convert each support box bc into a mask using SAM-ViT-Huge [17]. The mask and a domain-aware instruction (“This is a <domain > image. The masked object is a <cat-egory >. Describe it in one short sentence using the word 
+
+<category >.” ) are fed to DAM-3B, which outputs a single descriptive sentence containing multiple phrases. This step is performed offline, and only the resulting text is stored. For detection, we use the official Grounding DINO checkpoint [24] with Swin-T [25] as the image encoder, BERT [4] as the text encoder, and DINO [33] as the de-tection head. All parameters are frozen. Each target image is processed with the full phrase set P, and we retain the top K = 300 scored proposals. For small proposals ( < 32 2
+
+pixels), we query the BLIP model [19] with the cropped box and the corresponding description pˆc, producing an align-ment score Ai ∈ [0 , 1] . Final confidence is computed via Eq. (4).        
+
+> Table 1. UODD (one-shot) comparison. Training: ✓represents fine-tuned, ×represents training-free. The best results are high-lighted in bold .
+
+Method Training mAP (%) Meta-RCNN [32] ✓ 3.6 TFA w/ cos [30] ✓ 4.4 FSCE [29] ✓ 3.9 DeFRCN [26] ✓ 4.5 ViTDeT-FT [21] ✓ 4.0 Detic [36] × 0.0 Detic-FT [36] ✓ 4.2 DE-ViT [34] × 1.5 DE-ViT-FT [34] ✓ 2.4 Distill-cdfsod [31] ✓ 5.9 CD-ViTO [7] ✓ 3.1 
+
+LAB-Det (ours) × 6.6 
+
+All components (Grounding DINO, SAM, DAM, BLIP) are used with publicly released checkpoints and default hy-perparameters. Crucially, no gradient propagation or pa-rameter updates are performed, ensuring that LAB-Det fully adheres to the training-free paradigm. 
+
+4.2. Results and Analysis 
+
+To contextualize LAB-Det within existing approaches, we compare against four representative families of detectors, following the taxonomy in Distill-cdfsod [31] and CD-ViTO [7]: (1) Typical FSOD. We include four standard few-shot detectors, e.g., Meta-RCNN [32], TFA [30], FSCE [29], and DeFRCN [26], to assess how conventional fine-tuning methods perform when domain gaps are extreme. (2) ViT-based OD. To examine the effect of large-scale vision transformers, we evaluate ViTDeT [21] fine-tuned on the one-shot support set (ViTDeT-FT), following the CD-ViTO adaptation protocol. (3) Open-vocabulary FSOD/OD. We consider two open-set baselines: DE-ViT [34] and De-tic [36], each in both frozen and fine-tuned forms (DE-ViT/DE-ViT-FT and Detic/Detic-FT). These test whether pre-trained open-vocabulary systems can bridge domain gaps without additional supervision. (4) CD-FSOD. Fi-nally, we include two dedicated cross-domain few-shot methods: Distill-cdfsod [31] and CD-ViTO [7], which di-rectly tackle both the domain shift and limited supervision. For fairness, baseline scores are taken from the original papers or from the reproducible results released by Distill-cdfsod and CD-ViTO, both of which follow a unified one-shot protocol with public training settings. This ensures all methods, including LAB-Det, are evaluated on the same support/test splits and under comparable conditions. 6Table 2. NEU-DET (one-shot) comparison. Training: ✓ repre-sents fine-tuned, × represents training-free. The best results are highlighted in bold .
+
+Method Training mAP (%) ViTDeT-FT [21] ✓ 2.4 Detic [36] × 0.0 Detic-FT [36] ✓ 3.8 DE-ViT [34] × 0.4 DE-ViT-FT [34] ✓ 0.6 Distill-cdfsod [31] ✓ nan CD-ViTO [7] ✓ 3.6 
+
+LAB-Det (ours) × 9.0 4.2.1. Experiments on UODD 
+
+On the UODD dataset, which features underwater scenes with severe domain shifts and blurred boundaries, LAB-Det achieves 6.6 mAP in the one-shot setting, outperform-ing all baselines (Tab. 1). Compared with FSOD baselines, fine-tuned approaches such as DeFRCN [26] reach only 4.5 mAP, reflecting their difficulty in bridging large visual gaps with minimal supervision. Compared with open-vocabulary methods, training-free variants easily collapse (e.g., De-tic: 0.0 mAP; DE-ViT: 1.5 mAP) due to pre-training mis-match, while fine-tuned versions improve slightly but are still far behind (e.g., Detic-FT: 4.2 mAP, DE-ViT-FT: 2.4 mAP). Compared with CD-FSOD baselines, even special-ized methods fall short: LAB-Det surpasses Distill-cdfsod [31] by +0.7 mAP and CD-ViTO [7] by +3.5 mAP. Overall, LAB-Det’s advantage is striking: it outperforms every fine-tuned baseline while requiring no parameter up-dates, unlike Meta-RCNN [32], TFA [30], and ViTDeT-FT [21], which rely on gradient descent over the support image. We attribute this gain to the domain-aware prompts gener-ated from exemplars, which inject shape and texture cues better suited to underwater distortions than raw class names. These results affirm our central claim: language serves as a domain-invariant bridge, enabling training-free generaliza-tion that can outperform fine-tuning in data-scarce, high-shift environments. 
+
+4.2.2. Experiments on NEU-DET 
+
+On the NEU-DET dataset, which captures industrial sur-face defects with subtle textures and blurred boundaries, LAB-Det achieves 9.0 mAP in the one-shot setting, outper-forming all baselines (Tab. 2). Among ViT-based and open-vocabulary methods, the fine-tuned approach ViTDeT-FT [21] reaches only 2.4 mAP, while the training-free approach Detic [36] (0.0 mAP) and DE-ViT [34] (0.4 mAP) col-lapse due to pre-training mismatches with industrial im-agery. Their fine-tuned counterparts (Detic-FT: 3.8 mAP,                  
+
+> Table 3. Ablation study of the overall training-free pipeline: comparisons between the Grounding DINO baseline (class-name prompts) and our full LAB-Det pipeline that incorporates all pro-posed design components. Training: ✓represents fine-tuned, ×
+> represents training-free. The best results are highlighted in bold .
+> Method Training Prompt mAP AP 50
+> Grounding DINO ×class name 1.2 2.8
+> LAB-Det ×support-to-text 9.0 17.8
+
+DE-ViT-FT: 0.6 mAP) improve slightly but remain far be-hind. For CD-FSOD baselines, specialized cross-domain methods also fall short: CD-ViTO [7] achieves 3.6 mAP, well below LAB-Det despite task-specific tuning. Overall, LAB-Det exceeds the strongest fine-tuned base-line (Detic-FT) by +5.2 mAP—more than doubling its per-formance. This gain stems from domain-aware prompts generated by DAM, which capture defect-specific cues (e.g., shape, texture) absent from raw class names. The PoE calibration further stabilizes tiny, low-contrast detec-tions common in NEU-DET. Crucially, LAB-Det delivers these improvements without updating a single parameter, repeatedly reinforcing our central insight. 
+
+4.3. Ablation Study 
+
+We assess the contribution of LAB-Det’s design by con-ducting an ablation study on NEU-DET. As a strong base-line, we evaluate Grounding DINO [24] with raw class names as prompts, leveraging its open-vocabulary capabil-ity without any adaptation. This baseline achieves only 1.2 mAP and 2.8 AP 50 , highlighting that even a powerful generic model fails under severe domain shifts and blurred defect boundaries. By contrast, the full LAB-Det pipeline attains 9.0 mAP and 17.8 AP 50 (Tab. 3), yielding a +7.8 mAP gain. The improvement stems from projecting the one-shot exemplar into descriptive language, which injects domain-aware cues (e.g., shape, texture) that raw class names lack. These re-sults validate that prompt-based linguistic adaptation can sharply reduce domain divergence, outperforming direct open-vocabulary detection in data-scarce specialized do-mains without parameter updates. 
+
+Effect of support-to-text prompts. We isolate the im-pact of exemplar-to-language projection by comparing the Grounding DINO baseline (raw class-name prompts) with LAB-Det–, a reduced variant that replaces class names with support-derived text while keeping all other compo-nents identical. As shown in Tab. 4, LAB-Det- signifi-cantly improves recall: AR@1 rises from 6.3 to 13.5 (+7.2), AR@10 from 23.5 to 30.4 (+6.9), and AR@100 from 38.5 to 40.9 (+2.4). These gains confirm that domain-aware de-scriptions inject richer cues—such as shape, texture, and 7Table 4. Ablation study on replacing raw class-name prompts with our support-driven text prompts. LAB-Det- represents a reduced version of our method that only incorporates the support-to-text prompt, while retaining other components from the Grounding DINO baseline. AR@1, AR@10, and AR@100 denote average recall when retaining at most 1, 10, or 100 predictions per image, respectively. Best results are highlighted in bold .                     
+
+> Method Prompt AR@1 AR@10 AR@100
+> Grounding DINO class name 6.3 23.5 38.5
+> LAB-Det-support-to-text 13.5 30.4 40.9
+> Table 5. Ablation study on the proposed selective score calibra-tion. “Selective Calibration” refers to the BLIP-based alignment applied only to small boxes. AP small is the average precision com-puted on small objects. Best results are highlighted in bold .
+> Method Selective Calibration AP small
+> LAB-Det- (reduced variant) ×4.4 LAB-Det (full pipeline) ✓4.7
+
+color—that raw class names cannot capture, enhancing Grounding DINO’s phrase-sensitive matching. This abla-tion underscores that projecting exemplars into language re-duces domain divergence and improves recall in high-shift settings without any training. 
+
+Effect of selective score calibration. We assess the im-pact of BLIP-based calibration by comparing LAB-Det– (without calibration) to the full LAB-Det pipeline on NEU-DET. As shown in Tab. 5, calibration raises AP small from 4.4 to 4.7 (+0.3, ∼7% relative). While modest in abso-lute terms, this improvement is consistent with our design goal: small proposals are particularly noisy, and fusing BLIP alignment provides a domain-sensitive correction via the product-of-experts rule. It is worth mentioning that cal-ibration is applied only where needed, improving precision on vulnerable small objects without affecting larger ones or requiring any parameter updates. 
+
+4.4. Visualization and Analysis 
+
+To further illustrate LAB-Det’s behavior, we compare its predictions with ground truth (GT) and the Grounding DINO baseline in Fig. 3 (left to right: LAB-Det → GT →
+
+Grounding DINO). The first two rows show UODD exam-ples, and the third row shows NEU-DET. For clarity, we omit trivial failure cases where both methods output image-sized boxes. Across the examples, LAB-Det produces tighter, more accurate boxes with fewer spurious detections than the class-name baseline, yielding visibly higher recall and precision. In underwater scenes, descriptive prompts highlight shape and texture cues that improve localization under color distortions. In industrial defects, calibration re- 
+
+> Figure 3. Qualitative comparison on UODD and NEU-DET datasets. From left to right: predictions from LAB-Det, ground-truth annotations, and Grounding DINO baseline, respectively.
+
+duces false positives on tiny, low-contrast regions. These visualizations further strengthen our key hypothesis: lan-guage can act as a domain-invariant bridge, allowing frozen detectors to adapt training-free in high-IB domains, consis-tent with the quantitative gains reported in our main tables. 
+
+# 5. Conclusion and Discussion 
+
+Foundation detectors pre-trained on general-domain data struggle in specialized environments such as underwa-ter imagery and industrial defect inspection, where data is scarce and domain gaps are severe. To address this challenge, we introduced the task of training-free one-shot domain generalization for object detection and pro-posed LAB-Det , a framework that leverages language as a domain-invariant bridge . LAB-Det converts one-shot ex-emplars into descriptive prompts that guide a frozen de-tector through phrase-grounded proposals, transparent cat-egory assignment, and selective score calibration. Experi-ments on UODD and NEU-DET show that LAB-Det con-sistently surpasses strong fine-tuned CD-FSOD baselines and training-free foundation models, despite requiring no parameter updates. These results demonstrate that lin-guistic guidance can replace gradient-based adaptation, en-abling efficient and interpretable generalization in high-IB domains. More broadly, LAB-Det highlights a paradigm shift: from weight updates toward prompt-based adaptation, expanding the practical utility of foundation models in spe-cialized, data-scarce detection scenarios. 
+
+Limitations and Future Work. LAB-Det depends on an external captioner, where text quality might affect perfor-mance; integrating advanced vision-language models could yield richer prompts. Future work will extend to multiple-8shot settings, video or 3D modalities, further advancing prompt-based frameworks for cross-domain perception. 
+
+# References 
+
+[1] Shai Ben-David, John Blitzer, Koby Crammer, Alex Kulesza, Fernando Pereira, and Jennifer Wortman Vaughan. A theory of learning from different domains. Machine learn-ing , 79(1):151–175, 2010. 2, 5 [2] Nicolas Carion, Francisco Massa, Gabriel Synnaeve, Nicolas Usunier, Alexander Kirillov, and Sergey Zagoruyko. End-to-end object detection with transformers. In European confer-ence on computer vision , pages 213–229. Springer, 2020. 1 [3] Yuhua Chen, Wen Li, Christos Sakaridis, Dengxin Dai, and Luc Van Gool. Domain adaptive faster r-cnn for object de-tection in the wild. In Proceedings of the IEEE conference on computer vision and pattern recognition , pages 3339–3348, 2018. 2 [4] Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. Bert: Pre-training of deep bidirectional trans-formers for language understanding. In Proceedings of the 2019 conference of the North American chapter of the asso-ciation for computational linguistics: human language tech-nologies, volume 1 (long and short papers) , pages 4171– 4186, 2019. 6 [5] Yu Du, Fangyun Wei, Zihe Zhang, Miaojing Shi, Yue Gao, and Guoqi Li. Learning to prompt for open-vocabulary ob-ject detection with vision-language model. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 14084–14093, 2022. 3 [6] Chengjian Feng, Yujie Zhong, Zequn Jie, Xiangxiang Chu, Haibing Ren, Xiaolin Wei, Weidi Xie, and Lin Ma. Prompt-det: Towards open-vocabulary detection using uncurated im-ages. In European conference on computer vision , pages 701–717. Springer, 2022. 3 [7] Yuqian Fu, Yu Wang, Yixuan Pan, Lian Huai, Xingyu Qiu, Zeyu Shangguan, Tong Liu, Yanwei Fu, Luc Van Gool, and Xingqun Jiang. Cross-domain few-shot object detection via enhanced open-set object detector. In European Conference on Computer Vision , pages 247–264. Springer, 2024. 2, 3, 6, 7[8] Yipeng Gao, Lingxiao Yang, Yunmu Huang, Song Xie, Shiy-ong Li, and Wei-Shi Zheng. Acrofod: An adaptive method for cross-domain few-shot object detection. In European Conference on Computer Vision , pages 673–690. Springer, 2022. 3 [9] Yipeng Gao, Kun-Yu Lin, Junkai Yan, Yaowei Wang, and Wei-Shi Zheng. Asyfod: An asymmetric adaptation paradigm for few-shot domain adaptive object detection. In 
+
+Proceedings of the IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition , pages 3261–3271, 2023. 3 [10] Ross Girshick. Fast r-cnn. In Proceedings of the IEEE inter-national conference on computer vision , pages 1440–1448, 2015. 1 [11] Geoffrey E Hinton. Training products of experts by mini-mizing contrastive divergence. Neural computation , 14(8): 1771–1800, 2002. 5 [12] Naoto Inoue, Ryosuke Furuta, Toshihiko Yamasaki, and Kiy-oharu Aizawa. Cross-domain weakly-supervised object de-tection through progressive domain adaptation. In Proceed-ings of the IEEE conference on computer vision and pattern recognition , pages 5001–5009, 2018. 2 [13] Chao Jia, Yinfei Yang, Ye Xia, Yi-Ting Chen, Zarana Parekh, Hieu Pham, Quoc Le, Yun-Hsuan Sung, Zhen Li, and Tom Duerig. Scaling up visual and vision-language representa-tion learning with noisy text supervision. In International conference on machine learning , pages 4904–4916. PMLR, 2021. 2, 3 [14] Lihao Jiang, Yi Wang, Qi Jia, Shengwei Xu, Yu Liu, Xin Fan, Haojie Li, Risheng Liu, Xinwei Xue, and Ruili Wang. Underwater species detection using channel sharpening at-tention. In Proceedings of the 29th ACM International Con-ference on Multimedia , pages 4259–4267, 2021. 2, 3, 6 [15] Aishwarya Kamath, Mannat Singh, Yann LeCun, Gabriel Synnaeve, Ishan Misra, and Nicolas Carion. Mdetr-modulated detection for end-to-end multi-modal understand-ing. In Proceedings of the IEEE/CVF international confer-ence on computer vision , pages 1780–1790, 2021. 2, 3 [16] Bingyi Kang, Zhuang Liu, Xin Wang, Fisher Yu, Jiashi Feng, and Trevor Darrell. Few-shot object detection via feature reweighting. In Proceedings of the IEEE/CVF international conference on computer vision , pages 8420–8429, 2019. 2 [17] Alexander Kirillov, Eric Mintun, Nikhila Ravi, Hanzi Mao, Chloe Rolland, Laura Gustafson, Tete Xiao, Spencer White-head, Alexander C Berg, Wan-Yen Lo, et al. Segment any-thing. In Proceedings of the IEEE/CVF international confer-ence on computer vision , pages 4015–4026, 2023. 3, 6 [18] Kibok Lee, Hao Yang, Satyaki Chakraborty, Zhaowei Cai, Gurumurthy Swaminathan, Avinash Ravichandran, and Onkar Dabeer. Rethinking few-shot object detection on a multi-domain benchmark. In European Conference on Com-puter Vision , pages 366–382. Springer, 2022. 3 [19] Junnan Li, Dongxu Li, Caiming Xiong, and Steven Hoi. Blip: Bootstrapping language-image pre-training for unified vision-language understanding and generation. In Interna-tional conference on machine learning , pages 12888–12900. PMLR, 2022. 2, 3, 5, 6 [20] Liunian Harold Li, Pengchuan Zhang, Haotian Zhang, Jian-wei Yang, Chunyuan Li, Yiwu Zhong, Lijuan Wang, Lu Yuan, Lei Zhang, Jenq-Neng Hwang, et al. Grounded language-image pre-training. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 10965–10975, 2022. 2, 3 [21] Yanghao Li, Hanzi Mao, Ross Girshick, and Kaiming He. Exploring plain vision transformer backbones for object de-tection. In European conference on computer vision , pages 280–296. Springer, 2022. 6, 7 [22] Long Lian, Yifan Ding, Yunhao Ge, Sifei Liu, Hanzi Mao, Boyi Li, Marco Pavone, Ming-Yu Liu, Trevor Darrell, Adam Yala, et al. Describe anything: Detailed localized image and video captioning. arXiv preprint arXiv:2504.16072 , 2025. 2, 3, 4, 6 [23] Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Doll´ ar, and C Lawrence 
+
+9Zitnick. Microsoft coco: Common objects in context. In 
+
+European conference on computer vision , pages 740–755. Springer, 2014. 3, 6 [24] Shilong Liu, Zhaoyang Zeng, Tianhe Ren, Feng Li, Hao Zhang, Jie Yang, Qing Jiang, Chunyuan Li, Jianwei Yang, Hang Su, et al. Grounding dino: Marrying dino with grounded pre-training for open-set object detection. In Euro-pean conference on computer vision , pages 38–55. Springer, 2024. 2, 3, 6, 7 [25] Ze Liu, Yutong Lin, Yue Cao, Han Hu, Yixuan Wei, Zheng Zhang, Stephen Lin, and Baining Guo. Swin transformer: Hierarchical vision transformer using shifted windows. In 
+
+Proceedings of the IEEE/CVF international conference on computer vision , pages 10012–10022, 2021. 6 [26] Limeng Qiao, Yuxuan Zhao, Zhiyuan Li, Xi Qiu, Jianan Wu, and Chi Zhang. Defrcn: Decoupled faster r-cnn for few-shot object detection. In Proceedings of the IEEE/CVF inter-national conference on computer vision , pages 8681–8690, 2021. 2, 6, 7 [27] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervi-sion. In International conference on machine learning , pages 8748–8763. PmLR, 2021. 2, 3 [28] Kechen Song and Yunhui Yan. A noise robust method based on completed local binary patterns for hot-rolled steel strip surface defects. Applied Surface Science , 285:858–864, 2013. 2, 3, 6 [29] Bo Sun, Banghuai Li, Shengcai Cai, Ye Yuan, and Chi Zhang. Fsce: Few-shot object detection via contrastive pro-posal encoding. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 7352– 7362, 2021. 2, 6 [30] Xin Wang, Thomas E Huang, Trevor Darrell, Joseph E Gon-zalez, and Fisher Yu. Frustratingly simple few-shot object detection. arXiv preprint arXiv:2003.06957 , 2020. 2, 6, 7 [31] Wuti Xiong. Cd-fsod: A benchmark for cross-domain few-shot object detection. In ICASSP 2023-2023 IEEE Interna-tional Conference on Acoustics, Speech and Signal Process-ing (ICASSP) , pages 1–5. IEEE, 2023. 3, 6, 7 [32] Xiaopeng Yan, Ziliang Chen, Anni Xu, Xiaoxi Wang, Xi-aodan Liang, and Liang Lin. Meta r-cnn: Towards general solver for instance-level low-shot learning. In Proceedings of the IEEE/CVF international conference on computer vision ,pages 9577–9586, 2019. 2, 6, 7 [33] Hao Zhang, Feng Li, Shilong Liu, Lei Zhang, Hang Su, Jun Zhu, Lionel M Ni, and Heung-Yeung Shum. Dino: Detr with improved denoising anchor boxes for end-to-end object detection. arXiv preprint arXiv:2203.03605 , 2022. 6 [34] Xinyu Zhang, Yuhan Liu, Yuting Wang, and Abdeslam Boularias. Detect everything with few examples. arXiv preprint arXiv:2309.12969 , 2023. 2, 6, 7 [35] Yiwu Zhong, Jianwei Yang, Pengchuan Zhang, Chun-yuan Li, Noel Codella, Liunian Harold Li, Luowei Zhou, Xiyang Dai, Lu Yuan, Yin Li, et al. Regionclip: Region-based language-image pretraining. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 16793–16803, 2022. 3 [36] Xingyi Zhou, Rohit Girdhar, Armand Joulin, Philipp Kr¨ ahenb¨ uhl, and Ishan Misra. Detecting twenty-thousand classes using image-level supervision. In European confer-ence on computer vision , pages 350–368. Springer, 2022. 3, 6, 7 
+
+10

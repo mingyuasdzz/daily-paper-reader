@@ -1,0 +1,430 @@
+Title: DSXFormer: Dual-Pooling Spectral Squeeze-Expansion and Dynamic Context Attention Transformer for Hyperspectral Image Classification
+
+URL Source: https://arxiv.org/pdf/2602.01906v1
+
+Published Time: Fri, 11 Dec 2026 21:57:25 GMT
+
+Number of Pages: 15
+
+Markdown Content:
+> 1
+
+# DSXFormer: Dual-Pooling Spectral Squeeze-Expansion and Dynamic Context Attention Transformer for Hyperspectral Image Classification 
+
+Farhan Ullah, Irfan Ullah, Khalil Khan, Giovanni Pau, JaKeoung Koo 
+
+Abstract —Hyperspectral image classification (HSIC) is a chal-lenging task due to high spectral dimensionality, complex spec-tral–spatial correlations, and limited labeled training samples. Although transformer-based models have shown strong potential for HSIC, existing approaches often struggle to achieve suffi-cient spectral discriminability while maintaining computational efficiency. To address these limitations, we propose a novel DSXFormer, a novel dual-pooling spectral squeeze-expansion transformer with Dynamic Context Attention for HSIC. The pro-posed DSXFormer introduces a Dual-Pooling Spectral Squeeze-Expansion (DSX) block, which exploits complementary global average and max pooling to adaptively recalibrate spectral feature channels, thereby enhancing spectral discriminability and inter-band dependency modeling. In addition, DSXFormer incorporates a Dynamic Context Attention (DCA) mechanism within a window-based transformer architecture to dynamically capture local spectral–spatial relationships while significantly re-ducing computational overhead. The joint integration of spectral dual-pooling squeeze–expansion and DCA enables DSXFormer to achieve an effective balance between spectral emphasis and spatial contextual representation. Furthermore, patch extraction, embedding, and patch merging strategies are employed to fa-cilitate efficient multi-scale feature learning. Extensive experi-ments conducted on four widely used hyperspectral benchmark datasets, including Salinas (SA), Indian Pines (IP), Pavia Univer-sity (PU), and Kennedy Space Center (KSC), demonstrate that DSXFormer consistently outperforms state-of-the-art methods, achieving classification accuracies of 99.95%, 98.91%, 99.85%, and 98.52%, respectively. 
+
+Index Terms —Hyperspectral Image Classification, Dual-pooling spectral squeeze and expansion, Transformer, Dynamic Context Attention, Classification. 
+
+I. I NTRODUCTION 
+
+# HYPERSPECTRAL images (HSIs) acquire comprehen-sive spectral information of ground objects by capturing hundreds of contiguous spectral bands. This high spectral resolution provides significantly enhanced capability for dis-criminating land-cover classes compared with traditional color or multispectral imagery [1], [2]. As a result, hyperspectral imaging has been widely adopted in numerous application domains, including mineral exploration [3], environmental 
+
+Corresponding author: JaKeoung Koo Farhan Ullah and JaKeoung Koo are with the School of Computing, Ga-chon University, Seongnam 13120, South Korea. (farhan.marwat@gmail.com, jakeoung@gachon.ac.kr) Irfan Ullah is with the School of Computer Science, Chengdu University of Technology, Sichuan, China (irfan.ee@cqu.edu.cn) Khalil Khan is with the Department of Information Technology, College of Computer, Qassim University, Buraydah, Saudi Arabia (k.sirkhan@qu.edu.sa) Giovanni Pau is with the Kore University of Enna, Italy (gio-vanni.pau@unikore.it) 
+
+monitoring [4], and medical diagnosis [5]. In hyperspectral image analysis, classification remains a core and indispens-able task for interpreting the rich spectral–spatial information embedded in HSIs. Conventional HSIC approaches predominantly employed traditional machine learning classifiers, including k-nearest neighbors (KNN) [6], support vector machines (SVMs) [7], random forests (RFs) [8], and sparse representation-based classification (SRC) [9], [10]. The performance of these meth-ods is largely contingent upon the quality of manually engi-neered features. Depending on the type of features utilized, they are typically categorized as spectral-based [11], [12] or spectral–spatial-based approaches [13], [14]. Spectral-based methods perform classification by directly exploiting the spectral signatures of HSIs, either using the original spectral vectors or their transformed representations, thereby considering only spectral information [15], [16]. How-ever, the inherently high dimensionality of hyperspectral data often leads to the curse of dimensionality when raw spectral features are used directly. To alleviate this issue, feature transformation-based methods typically apply dimensional-ity reduction through feature extraction or feature selection techniques [17], [18], such as principal component analysis (PCA) [19], linear discriminant analysis (LDA) [20], and band selection, followed by classification in a reduced-dimensional feature space. These transformed features generally exhibit stronger discriminative capability, resulting in improved clas-sification performance compared with raw spectral features. Nevertheless, because of the lack of explicit spatial context, spectral-based methods remain highly susceptible to noise and outliers, which can adversely affect classification accuracy. To address these limitations, spectral–spatial-based methods have been developed to jointly exploit both spectral and spatial information in HSIs. Prominent approaches can be broadly categorized into pre-processing-based [21] and post-processing-based methods [22]. Pre-processing-based tech-niques focus on extracting robust spectral–spatial features prior to classification, using methods such as Gabor filtering [23] and morphological profiles [24]. In contrast, post-processing-based approaches aim to enhance spatial consistency by ap-plying filtering operations to the initial classification maps [25]. Although these strategies substantially outperform purely spectral-based methods, conventional HSIC techniques gener-ally extract only shallow-level features, thereby limiting their ability to effectively model the complex and highly nonlinear structures inherent in hyperspectral data. 
+
+> arXiv:2602.01906v1 [cs.CV] 2 Feb 2026 2
+
+In recent years, deep learning techniques have achieved remarkable success in computer vision and the analysis of high-dimensional data [26]–[28]. In contrast to conventional handcrafted feature extraction approaches, deep learning-based methods are capable of automatically learning hierarchical and discriminative representations directly from data, thereby significantly enhancing performance across a wide range of application domains [29]–[32]. Consequently, numerous deep learning-based frameworks have been introduced for HSIC, employing various neural network architectures, such as re-current neural networks (RNNs) [33], generative adversarial networks (GANs) [34], and graph convolutional networks (GCNs) [35]. These approaches have demonstrated substantial performance gains over traditional shallow classifiers. Among existing architectures, convolutional neural net-works (CNNs) have emerged as the most extensively adopted models for HSIC, owing to their computational efficiency and strong capability to capture local spatial structures. Repre-sentative CNN-based models include one-dimensional CNNs (1D-CNNs) [36], two-dimensional CNNs (2D-CNNs) [37], and three-dimensional CNNs (3D-CNNs) [38], [39], which are designed to extract spectral features, spatial features, and joint spectral–spatial features, respectively. To further enhance representation learning, hybrid architectures that integrate 2D-CNN and 3D-CNN have been proposed, achieving superior performance compared with standalone 3D-CNN models [40]. In addition, to facilitate the extraction of deeper and more robust features, skip-connected CNN architectures, such as ResNet [41] and DenseNet [42], have been introduced for HSI classification, effectively alleviating information degra-dation across network layers. Furthermore, Dong et al. [43] incorporate grey-level co-occurrence matrices to strengthen spatial feature modeling. Inspired by the attention mechanism, a series of attention-enhanced CNN-based networks have also been developed [44], [45]. For instance, Zhu et al. [46] jointly employ spectral and spatial attention mechanisms to adaptively reweight feature responses across both channel and spatial dimensions, enabling the network to focus on more informative features for improved HSIC. While CNN-based classification models demonstrate strong empirical performance, they are inherently constrained by the limited receptive field of convolutional operations, particularly when small kernel sizes are employed, which restricts their ability to effectively model long-range dependencies. In con-trast, vision transformers (ViTs) [47] have recently achieved notable success in hyperspectral image (HSI) classification. Leveraging the self-attention (SA) mechanism [48], ViTs substantially expand the effective receptive field relative to CNNs, thereby enabling more effective modeling of global contextual relationships within hyperspectral data. A number of transformer-based approaches for HSIC have been proposed [49]–[51], aiming to enhance the standard ViT architecture by improving tokenization strategies or refining attention mechanisms. For example, Hong et al. [52] con-struct input tokens by grouping neighboring spectral bands prior to encoding, while FUST [53] directly feeds flattened HSI patches into a transformer branch to capture long-range spectral dependencies. Rather than generating tokens solely from raw hyperspectral data, many recent studies have adopted hybrid CNN–transformer architectures to more effectively exploit complementary spatial–spectral characteristics. In this context, Sun et al. [54] employ a CNN-based module for feature extraction and token generation, an approach that has been subsequently extended in [55], [56]. More re-cently, hierarchical and specialized transformer architectures, including Spectral Swin Transformer (SwinT) [57], pyramid-based PyFormer [58], multi-path context modeling networks such as PMCN [59], frequency-aware WaveFormer [60], and ViT-based hyperspectral variants [61], have further improved global context modeling for HSIC. Furthermore, HiT [62] enhances local spatial and spec-tral feature extraction by replacing the SA blocks in the transformer with convolution-based operations, referred to as a convolutional permutator. While this design leads to improved classification performance, its capacity to model long-range dependencies across both spatial and spectral di-mensions remains limited. To address this issue, the meth-ods proposed in [63], [64] incorporate convolutional opera-tions within the multi-head self-attention (MSA) blocks of the transformer encoder, thereby strengthening local feature modeling while retaining global attention capabilities. Ad-ditionally, recent studies [65], [66] incorporate graph-based representations into transformer frameworks to more effec-tively encode spatial–spectral relationships during tokeniza-tion, facilitating improved local-to-global feature learning. In particular, GraphGST [66] explicitly captures the physical po-sitional relationships among pixels by constructing positional encodings based on the frequency distribution of patch labels within a sliding window. Although the aforementioned approaches have demonstrated strong performance in HSIC, several challenges remain un-resolved. First, the self-attention (SA) mechanism employed in vision transformer (ViT) encoders is primarily effective at capturing global contextual information, but it exhibits limited capability in modeling fine-grained local features, particularly in scenarios with insufficient training samples. Second, the substantial number of parameters introduced by complex ar-chitectural designs during tokenization and feature extraction within transformer encoders increases the susceptibility to overfitting when training data are scarce. Although recent lightweight transformer-based models have been proposed [67], their ability to adequately represent HSIs with highly complex and heterogeneous structures remains insufficient. To address these limitations, this paper proposes a novel DSXFormer method for HSIC. The proposed framework intro-duces a dual pooling–based spectral squeeze–expansion (DSX) module into a hierarchical transformer architecture, enabling effective joint modeling of fine-grained spectral dependen-cies and long-range spatial–spectral contextual information. The DSX module operates by first aggregating complemen-tary global and local spectral statistics through dual pooling strategies, followed by a spectral expansion and recalibrating process that adaptively emphasizes informative spectral bands while suppressing redundant responses. This mechanism fa-cilitates the learning of discriminative spectral representations with enhanced robustness under limited training samples. 3
+
+Furthermore, DSXFormer employs a window-based DCA mechanism to efficiently capture long-range dependencies while maintaining computational efficiency. By integrating the DSX module within the transformer encoder, the proposed architecture effectively balances global contextual modeling and local feature refinement, alleviating the limitations of conventional ViT-based methods. Through adaptive spectral recalibration and hierarchical contextual aggregation, DSX-Former significantly improves classification accuracy and gen-eralization capability, providing a robust and efficient solution for HSIC. The main contributions of our paper are summarized as follows: 1) We propose DSXFormer, a novel transformer-based framework for HSIC that integrates spectral dual-pooling squeeze-expansion and attention mechanisms to jointly capture spectral and spatial dependencies with high precision. 2) We introduce a Dual-Pooling Spectral Squeeze-Expansion (DSX) block, which leverages complemen-tary global average and max pooling to enhance spectral feature representation while maintaining computational efficiency. 3) We design a DCA mechanism that incorporates relative positional encoding and similarity-guided context scal-ing, enabling more discriminative and adaptive feature learning within local windows. 4) Extensive experiments on multiple benchmark hyper-spectral datasets demonstrate that DSXFormer consis-tently outperforms state-of-the-art transformer-based and CNN-based methods in terms of classification accuracy, robustness under limited training samples, and compu-tational efficiency. The remainder of this paper is organized as follows. Section II introduces the proposed DSXFormer framework, detailing its overall architecture and key design components. Section III describes the experimental setup and presents a comprehensive evaluation of the proposed method on four widely used HSIC benchmarks. Section IV presents the paper’s conclusion and discusses potential directions for future research. II. P ROPOSED METHOD 
+
+A. DSXFormer: Dual-Pooling Spectral Squeeze-Expansion Transformer Architecture 
+
+In this section, we present our proposed DSXFormer, a Dual-Pooling Spectral Squeeze–Expansion Transformer that integrates context-aware self-attention mechanisms to enhance HSIC by effectively capturing discriminative spectral–spatial dependencies while maintaining computational efficiency. The overall architecture of the proposed DSXFormer is illustrated in Fig. 1, and the detailed components of the framework are described step by step in the following subsections. 
+
+B. Overview of the Proposed DSXFormer Framework 
+
+Let H ∈ RR×C×L denote a HSI with spatial dimensions R
+
+(height) and C (width), and L spectral bands. The objective of HSIC is to assign each pixel hr,c ∈ RL to one of K
+
+predefined land-cover classes, resulting in a classification map 
+
+Y ∈ { 1, . . . , K }R×C .To this end, the input HSI H is first partitioned into non-overlapping spatial patches. Each patch is flattened and linearly projected into a latent embedding space, forming a sequence of patch embeddings Z ∈ RN ×d, where N denotes the number of patches and d is the embedding dimension. To enhance spectral discriminability at an early stage, the pro-posed Dual-Pooling Spectral Squeeze–Expansion (DSX) block is incorporated to recalibrate channel-wise spectral responses by selectively emphasizing informative spectral bands within each patch. The refined patch embeddings are then processed by a hierarchical transformer encoder equipped with window-based DCA, which facilitates localized feature interactions within fixed-size M × M windows. To further capture cross-window dependencies and improve global contextual modeling, ashifted window strategy is employed, enabling effective in-formation exchange between adjacent windows without in-curring high computational cost. At successive stages, patch merging operations are applied to progressively reduce spatial resolution while increasing feature dimensionality, thereby supporting efficient multi-scale spectral–spatial representation learning. Finally, the high-level feature representations are fed into a fully connected classification head to predict class labels for each patch. When required, the patch-level predictions are upsampled to recover a dense pixel-wise classification map Y
+
+at the original spatial resolution. By tightly integrating dual-pooling spectral recalibration and DCA transformer encoding, the proposed DSXFormer framework effectively balances clas-sification accuracy and computational efficiency for HSIC. 
+
+C. Dual-Pooling Spectral Squeeze-Expansion (DSX) Block 
+
+Hyperspectral images are characterized by high spectral dimensionality, where different spectral bands contribute un-equally to class discrimination. Efficiently modeling inter-band dependencies while suppressing redundant spectral responses is therefore crucial for high-precision HSIC. To this end, we propose the DSX block, a lightweight yet effective spectral recalibration module that adaptively emphasizes informative spectral channels and enhances spectral discriminability within transformer-based architectures. Let the input feature map to the DSX block be denoted as: 
+
+F ∈ RN ×d, (1) where N represents the number of tokens (patches) and d
+
+denotes the embedding dimension corresponding to spectral feature channels. The DSX block operates in three main stages: dual-pooling spectral squeeze, spectral expansion and compression, and spectral feature recalibration. 
+
+1) Dual-Pooling Spectral Squeeze: To capture complemen-tary global spectral statistics, the DSX block employs both 
+
+global average pooling (GAP) and global max pooling (GMP) 4LN DCA LN MLP 
+
+> Patch Extraction Patch Embedding Random Crop Random Flip
+> Dense Layer Activation Function
+
+Input Layer Data Augmentation  Patch Layer Encoding Layer Patch Merging Layer Output Layer LN DCA LN MLP 
+
+> ++++
+> DSX DSX DSX
+
+Linear Layer Norm 
+
+> DSX
+> Global Average Pooling
+> Layer Normalization (LN) Dynamic Context Attention (DCA) Multi-Layer Perceptron (MLP) Dual Pooling Spectral Squeeze and Expansion (DSX)
+> Fig. 1. Overall architecture of the proposed DSXFormer framework for HSIC. The network comprises patch extraction and embedding, hierarchical DSXFormer encoding blocks integrating DSX and DCA, followed by patch merging and a global pooling–based classification head as the output layer.
+
+across the token dimension. Specifically, the pooled spectral descriptors are computed as: 
+
+zavg = 1
+
+N
+
+> N
+
+X
+
+> i=1
+
+Fi, (2) 
+
+zmax = max  
+
+> i=1 ,...,N
+
+Fi, (3) where Fi ∈ Rd denotes the feature vector of the i-th token. The average pooling operation captures the overall spectral distribution, while max pooling highlights the most salient spectral activations. These complementary descriptors are combined to form a unified spectral representation: 
+
+z = zavg + zmax . (4) 
+
+2) Spectral Expansion and Compression: The aggregated spectral descriptor z is passed through a lightweight gating network composed of two fully connected layers to model nonlinear inter-band dependencies. First, the spectral dimen-sion is expanded by a factor r to increase representational capacity: 
+
+h = δ (W1z + b1) , (5) where W1 ∈ Rrd ×d, b1 ∈ Rrd , r denotes the expansion ratio, and δ(·) represents a nonlinear activation function (ReLU). Subsequently, the expanded features are compressed back to the original embedding dimension as: 
+
+s = σ (W2h + b2) , (6) where W2 ∈ Rd×rd , b2 ∈ Rd, and σ(·) denotes the sigmoid activation function. The resulting vector s ∈ Rd serves as a set of spectral attention weights. 
+
+3) Spectral Feature Recalibration: Finally, the learned spectral weights are used to adaptively recalibrate the input feature map via channel-wise modulation: 
+
+F′ 
+
+> i
+
+= s ⊙ Fi, i = 1 , . . . , N, (7) where ⊙ denotes element-wise multiplication. This operation selectively enhances discriminative spectral channels while suppressing less informative or noisy bands, leading to more robust spectral–spatial representations. The DSX block introduces minimal computational over-head while significantly improving the model’s ability to exploit spectral correlations inherent in hyperspectral data. By integrating dual-pooling statistics with nonlinear squeeze– expansion gating, the proposed DSX block effectively com-plements transformer-based attention mechanisms and plays a key role in boosting the classification performance of the DSXFormer framework. 5Globel Average Pooling 
+
+Globel Max Pool w1/relu w2/sigmoid w1/relu w2/sigmoid Fusion Input  Shared MLP Spectral Recalibration 
+
+## 𝐅 ∈ ℝⁿˣᵈ 
+
+## 𝐳 avg = ¹⁄ᴺ ∑ᵢ₌₁ᴺ 𝐅 ᵢ
+
+## 𝐳 ₘₐₓ = maxᵢ₌₁,…,ᴺ 𝐅 ᵢ
+
+## 𝐳 = 𝐳 avg + 𝐳 ₘₐₓ 
+
+## 𝐅 ′ᵢ = 𝐬 ⊙ 𝐅 ᵢ
+
+Dual spectral Squeeze  
+
+> Fig. 2. Architecture of the proposed DSX module.
+
+D. DSXFormer Mechanism 
+
+The proposed DSXFormer framework is specifically de-signed for HSIC by integrating localized self-attention with hierarchical spectral–spatial feature modeling. At its core, DSXFormer combines a window-based transformer encoder with the proposed DSX block, enabling effective spectral recalibration and context-aware representation learning. The encoding process begins with Layer Normalization (LN), which standardizes the input feature distributions and stabilizes the training process: LN (x) = x − μ
+
+√σ2 + ϵ γ + β, (8) where μ and σ denote the mean and standard deviation of the input feature x, respectively, while γ and β are learnable parameters that scale and shift the normalized feature. LN mitigates internal covariate shift and improves convergence behavior in deep transformer architectures. Following normalization, the input feature map is parti-tioned into a set of non-overlapping spatial windows to facil-itate localized processing. This window partitioning operation is defined as: 
+
+Fwindows = {Fi,j | i = 1 , . . . , m ; j = 1 , . . . , n } , (9) where m and n represent the number of windows along the height and width dimensions, respectively. By constraining self-attention to local windows, DSXFormer efficiently cap-tures fine-grained spectral–spatial patterns while maintaining favorable computational complexity. Contextual dependencies across windows are subsequently modeled through window-based multi-head self-attention with dynamic context modula-tion. 
+
+1) Window-Based Dynamic Context Attention (DCA): The window-based DCA mechanism operates on local spatial regions to extract discriminative spectral–spatial representa-tions while implicitly incorporating global contextual cues. Compared with global self-attention, this strategy significantly reduces computational cost and is particularly well suited for high-dimensional HSIs. Given an input feature map as: 
+
+F ∈ RR×C×d, (10) The feature map is divided into non-overlapping windows of size w × w:windows = WindowPartition (F, w ). (11) Each window is reshaped into a sequence of tokens: 
+
+Fwindow ∈ R(w2)×d (12) The token sequence is linearly projected into query ( Q), key (K), and value ( V ) matrices: 
+
+Q = Fwindow Wq , K = Fwindow Wk, V = Fwindow Wv
+
+(13) where Wq , W k, W v ∈ Rd×d are learnable projection matrices. For multi-head attention, the channel dimension is evenly divided into h heads, each with dimensionality: 
+
+dhead = dh . (14) The attention scores are computed using scaled dot-product attention with relative positional encoding: 
+
+A = QK ⊤
+
+√dhead 
+
++ Brel , (15) where Brel encodes relative positional information within each window, enhancing spatial awareness. 6
+
+2) Dynamic Context Scaling: While standard self-attention relies solely on pairwise token interactions, DSXFormer in-troduces a Dynamic Context Scaling (DCS) mechanism to adaptively modulate attention responses based on aggregated contextual information within each window. Specifically, a context vector g is derived by averaging the raw attention scores across all tokens in a window. Let Ai denote the i-th row of the attention matrix A; the context vector is defined as: 
+
+g = 1
+
+w2
+
+> w2
+
+X
+
+> i=1
+
+Ai. (16) This vector summarizes the global attention tendency of the window and serves as a contextual descriptor. The raw atten-tion scores are then adaptively scaled using the context vector: 
+
+Ascaled = A ⊙ g, (17) where ⊙ denotes element-wise multiplication. This operation amplifies attention responses associated with globally infor-mative tokens while suppressing less relevant interactions. The scaled attention scores are normalized using the softmax function: 
+
+Asoftmax = softmax (Ascaled ), (18) and the final output of the attention module is obtained as: 
+
+O = Asoftmax V. (19) The output O is subsequently passed through a linear projection and dropout layer, followed by residual connections, forming a robust and context-aware feature representation. By combining localized attention with dynamic context scaling, DSXFormer effectively balances fine-grained discrimination and global contextual modeling for HSIC. 
+
+3) Multi-Layer Perceptron (MLP): Following the window-based DCA module, a Multi-Layer Perceptron (MLP) is em-ployed to further refine the extracted spectral–spatial repre-sentations. The MLP constitutes a critical component of the transformer encoder, enabling nonlinear feature transformation and enhancing representation capacity beyond linear atten-tion operations. Specifically, the MLP consists of two fully connected layers separated by a Gaussian Error Linear Unit (GELU) activation function, which facilitates smooth gradient propagation and improved optimization behavior. The MLP operation is mathematically expressed as: MLP (f ) = W2 · GELU (W1 · f + b1) + b2, (20) where W1 and W2 denote learnable weight matrices, and b1
+
+and b2 represent the corresponding bias terms. Compared to conventional activation functions such as ReLU, GELU has been shown to offer superior performance in deep transformer architectures by enabling more stable training dynamics and improved feature expressiveness [68]. In the context of HSIC, the MLP plays a pivotal role in capturing higher-order spectral interactions and nonlinear dependencies across bands, thereby transforming the attention-enhanced features into a more discriminative embedding space. This capability is essential for distinguishing spectrally similar classes that exhibit subtle spectral variations. In addition to the MLP, the representational capacity of DSXFormer is further strengthened through the integration of the proposed DSX block. The DSX block adaptively recal-ibrates channel-wise spectral responses by modeling global spectral statistics, enabling the network to emphasize infor-mative spectral bands while suppressing redundant or noisy features. A detailed formulation of the DSX block is provided in Section C. 
+
+4) Patch Extraction, Embedding, and Merging: Patch-based operations constitute the foundation of the DSXFormer ar-chitecture, enabling efficient processing of high-dimensional hyperspectral data through structured spectral-spatial represen-tation learning. The pipeline begins with a Patch Extraction operation, which divides the input HSI into non-overlapping spatial patches while preserving local spectral continuity. Each extracted patch is subsequently transformed via a Patch Embedding layer, which projects the raw spectral vectors into a higher-dimensional latent space. This embedding pro-cess enhances the spectral expressiveness of each patch and converts the HSI into a tokenized representation suitable for transformer-based modeling [69]. To progressively aggregate contextual information and re-duce spatial redundancy, a Patch Merging operation is applied at deeper stages of the network. This operation combines embeddings from neighboring patches and projects them into a new feature space: 
+
+xmg = Concat (x(i,j ) 
+
+> emb
+
+, x(i+1 ,j ) 
+
+> emb
+
+,
+
+x(i,j +1)  
+
+> emb
+
+, x(i+1 ,j +1)  
+
+> emb
+
+)W, (21) where xemb (·) denotes the embedded patch features at the specified spatial locations, Concat (·) represents channel-wise concatenation, and W is a learnable projection matrix. By merging adjacent patches and applying linear projection, this operation constructs hierarchical representations that jointly encode local spectral details and broader spatial context. The patch merging strategy effectively reduces computational com-plexity while enhancing spectral–spatial feature abstraction, making it particularly well suited for large-scale HSIs. 
+
+5) Prediction Head and Output Generation: The final stage of the DSXFormer architecture is the prediction head, which maps the learned high-level representations to class probabili-ties for HSIC. This is achieved using a fully connected output layer followed by a softmax activation function. Formally, the prediction process is defined as: Output (f ) = softmax (Wout · f + bout ), (22) where f ∈ Rd denotes the feature vector obtained from the final transformer block, Wout ∈ Rd×K is the classification weight matrix, and bout ∈ RK is the bias term. The softmax function is given by: softmax (zi) = ezi
+
+PKj=1 ezj
+
+, (23) which normalizes the logits to yield a valid probability distri-bution over the K predefined classes. The resulting predictions form a classification map Y ∈{1, . . . , K }R×C , where each pixel is assigned to the class with 7
+
+the highest posterior probability. When patch-level predictions are produced, upsampling techniques such as transposed con-volution or interpolation can be employed to restore the output to the original spatial resolution of the input HSI. This prediction head establishes an effective mapping be-tween the learned spectral–spatial representations and the discrete land-cover categories, thereby completing the DSX-Former pipeline. An algorithmic overview of the proposed DSXFormer framework is presented in Algorithm 1. 
+
+Algorithm 1 Pseudocode of the proposed DSXFormer method for HSIC 
+
+Input : HSI cube H ∈ RR×C×L, spectral patch size 
+
+w, number of spectral bands L, and number of attention layers 
+
+Output: Predicted class labels Initialize the DSXFormer framework, drop-path regular-ization, DCA module, transformer layers, patch extrac-tion, patch embedding, and patch merging modules 
+
+for each spatial–spectral patch extracted from H do 
+
+Extract local patches using the patch extraction layer Project the extracted patches into the latent embedding space via the patch embedding layer 
+
+for each embedded patch do DSXFormer Processing: 
+
+1) Apply the DSX block to model spectral depen-dencies (Eqs. (1)–(7)) 2) Perform layer normalization using LN (Eq. (8)) 3) Capture adaptive contextual relationships via the DCA module (Eqs. (10)–(19)) 4) Transform features using the MLP block (Eq. (20)) 5) Aggregate hierarchical representations using the patch merging layer (Eq. (21)) 6) Generate final class predictions through the clas-sification head (Eqs. (22)–(23)) 
+
+end end 
+
+III. E XPERIMENTAL EVALUATION 
+
+In this section, we conduct a comprehensive evaluation of the proposed DSXFormer using four widely adopted bench-mark HSIC datasets: Indian Pines (IP) [70], Pavia University (PU) [71], Salinas (SA) 1, and Kennedy Space Center (KSC) [72]. We first describe the experimental setup, including dataset preprocessing procedures and evaluation protocols. Subsequently, the hyperparameter configurations employed in the proposed method are described in detailed in this article, followed by a quantitative presentation of the experimental results. A thorough comparative analysis is then performed to benchmark the proposed approach against state-of-the-art (SOTA) methods. Furthermore, we investigate the influence of key hyperparameters through ablation studies and visual anal-yses. This comprehensive experimental framework provides deep insights into the effectiveness, robustness, and practical                     
+
+> 1http://lesun.weebly.com/hyperspectral-data-set.html TABLE I DETAILED DESCRIPTION OF EACH DATASET USED DURING EXPERIMENT Name Spatial Dimension Spectral Bands Wavelength Range Classes IP 145x145 224 400nm - 2500nm 16 PU 610x340 103 430nm - 860nm 9SA 512x217 224 360nm - 2500nm 16 KSC 610x340 224 400nm - 2500nm 13
+
+applicability of the proposed method for hyperspectral image analysis. 
+
+A. Datasets for Empirical Evaluation 
+
+To comprehensively evaluate the effectiveness of the pro-posed DSXFormer, experiments are conducted on four widely used hyperspectral benchmark datasets, namely Salinas (SA), Pavia University (PU), Indian Pines (IP), and Kennedy Space Center (KSC). These datasets differ significantly in spatial res-olution, spectral dimensionality, and scene complexity, thereby providing a rigorous and representative testbed for assessing the spectral–spatial modeling capability and generalization performance of the proposed framework. The corresponding false-color images and ground truth annotations are illustrated in Figs. 3–6. The SA dataset was acquired by the AVIRIS sensor over the Salinas Valley, California, with a spatial resolution of 3.7 m and 224 spectral bands spanning 360–2500 nm. It contains 512 × 217 pixels and 16 agricultural classes. The PU dataset was collected over Pavia, Italy, using the ROSIS sensor, consisting of 640 × 340 pixels at a spatial resolution of 1.3 m. After discarding noisy bands, 103 spectral channels covering 430–860 nm are retained, forming nine urban land-cover classes. The IP dataset, captured by AVIRIS over northwestern Indiana, comprises 145 × 145 pixels with 200 spectral bands in the range of 400–2500 nm and includes 16 crop-related classes. The KSC dataset, also acquired by AVIRIS, consists of 512 × 614 pixels with 176 effective spectral bands after noise removal and contains 13 land-cover classes representing upland and wetland environments. The detailed dataset specifications are summarized in Table I, and the class-wise sample distributions with corresponding training and testing splits are reported in Tables II–V. These datasets collectively enable a comprehensive and fair evalua-tion of DSXFormer, particularly in terms of its ability to cap-ture discriminative spectral dependencies while maintaining robust spatial feature representation. 
+
+B. Experimental Setup 
+
+To rigorously evaluate the effectiveness of the proposed DSXFormer framework, extensive comparative experiments were conducted against a diverse set of state-of-the-art (SOTA) HSIC methods, including SwinT [57], PyFormer [58], PMCN [59], WaveFormer [60], and ViT [61]. In addition, several rep-resentative traditional and convolution-based approaches were considered for comparison, including SVM-RBF 2, CCF-200 3,
+
+> 2https://www.csie.ntu.edu.tw/cjlin/libsvm/
+> 3https://github.com/twgr/ccfs 8
+
+(a) (b) (c)  
+
+> Fig. 3. Illustration of the SA dataset: (a) Original image, (b) Ground truth. TABLE II AMOUNTS OF TRAINING AND TEST DATA OF THE SA DATASET
+
+Class No. Class Name Training Test 1 Brocoli green weeds 1 201 1808 2 Brocoli green weeds 2 373 3353 3 Fallow 198 1778 4 Fallow rough plow 140 1254 5 Fallow smooth 268 2410 6 Stubble 396 3563 7 Celery 358 3221 8 Grapes untrained 1128 10143 9 Soil vinyard develop 621 5582 10 Corn senesced green weeds 328 2950 11 Lettuce romaine 4wk 107 961 12 Lettuce romaine 5wk 193 1734 13 Lettuce romaine 6wk 92 824 14 Lettuce romaine 7wk 107 963 15 Vinyard untrained 727 6,541 16 Vinyard vertical trellis 181 1626 Total 5418 48711 TABLE III AMOUNTS OF TRAINING AND TEST DATA OF THE PU DATASET Class No. Class Name Training Test 1 Asphalt 664 5967 2 Medows 1865 16784 3 Gravel 210 1889 4 Tress 307 2757 5 Metal sheets 135 1210 6 Bare soil 503 4526 7 Bitumen 133 1197 8 Bricks 369 3313 9 Shadows 664 5967 Total 4850 43610 
+
+(a) (b) (c)  
+
+> Fig. 4. Illustration of the PU dataset: (a) Original image, (b) Ground truth.
+
+(a) (b) (c)  
+
+> Fig. 5. Illustration of the IP dataset: (a) Original image, (b) Ground truth.
+
+2D CNN [73], GCNN [74], FADCNN [75], and NL-GCNN [76]. For the purpose of reproducibility, the implementation code will be publicly released upon acceptance of this paper 4.All experiments were conducted on a workstation equipped with an NVIDIA RTX 4070 GPU and 64 GB of system memory to meet the computational demands of the evaluated models. The proposed model was implemented using the Tensor-Flow framework, with an input tensor of size 25 × 25 × 30 ,
+
+> 4https://github.com/farhanmarwat TABLE IV AMOUNTS OF TRAINING AND TEST DATA OF THE IP SCENE DATASET
+
+Class No. Class Name Training Test 1 Alfalfa 5 41 2 Corn-notill 143 1285 3 Corn-min 83 747 4 Corn 24 213 5 Grass-pasture 49 434 6 Grass-trees 73 657 7 Grass-pasture-mowed 3 25 8 Hay-windrowed 48 430 9 Oats 2 18 10 Soybean-notill 98 874 11 Soybean-mintill 246 2209 12 Soybean-clean 60 533 13 Wheat 21 184 14 Woods 127 1138 15 Buildings-grass-trees 39 347 16 Stone-steel-towers 10 83 Total 1031 9218 9
+
+(a) (b) (c)  
+
+> Fig. 6. Illustration of the KSC dataset: (a) Original image, (b) Ground truth. TABLE V AMOUNTS OF TRAINING AND TEST DATA OF KSC SCENE DATASET
+
+Class No. Class Name Training Test 1 Scrub 77 684 2 Willom swamp 25 218 3 CP hammock 26 230 4 Slash pine 26 226 5 Oak/broadleaf 17 144 6 Hardwood 23 206 7 Swap 11 94 8 Graminoid marsh 44 387 9 Spartina marsh 52 468 10 Cattail marsh 41 363 11 Salt marsh 42 377 12 Mud flats 51 452 13 Water 93 834 Total 528 4683 
+
+corresponding to the spatial patch dimensions and the number of principal component analysis (PCA) bands retained from the hyperspectral data. The network is designed for multiclass classification and produces class probability outputs through task-specific output layers containing 16, 13, and 9 units, corresponding to the number of categories in the evaluated datasets. A patch size of 2 × 2 is adopted, and a dropout rate of 0.03 is applied to alleviate overfitting. The principal training hyperparameters include a learning rate of 1 × 10 −3, a batch size of 128, and a validation split of 10%. Furthermore, the model employs 8 attention heads, an embedding dimension of 64, and an MLP hidden dimension of 256. Optimization is performed using the AdamW optimizer with a weight decay coefficient of 1 × 10 −4, while the loss function is defined as categorical cross-entropy with a label smoothing factor of 0.1. The training procedure is carried out for 100 epochs to ensure stable convergence. The evaluation metrics adopted in this paper are selected to provide a comprehensive and quantitative assessment of classification performance across different HSIC methods. Detailed definitions and formulations of these metrics are as follow: 1) Overall Accuracy (OA): Overall Accuracy is a pri-mary evaluation metric for assessing the classification performance of HSIC methods. It is defined as the proportion of correctly classified test samples relative to the total number of test samples, thereby providing a direct measure of the global classification effectiveness of a given approach. 2) Average Accuracy (AA): Average Accuracy evaluates classification performance at the class level. It is com-puted by first calculating the individual classification accuracy for each class and subsequently averaging these values across all classes. As such, AA reflects the robustness and balance of the model by highlighting its ability to consistently discriminate among different land-cover categories. 3) Kappa Coefficient (K): The Kappa coefficient is a widely adopted statistical metric in HSIC for measuring the agreement between predicted and ground-truth class labels while accounting for chance-level agreement. By quantifying the degree of concordance beyond random classification, the Kappa coefficient provides a reliable and comprehensive assessment of the classification reli-ability and overall prediction consistency. 
+
+C. EXPERIMENTAL RESULTS AND DISCUSSION 
+
+We evaluate the performance of our proposed DSXFormer model on four benchmark HSI datasets: SA, IP, PU, and KSC. These datasets are widely adopted in the HSI classification literature due to their varying spatial resolutions, spectral char-acteristics, and class imbalances. The SA dataset (512×217 pixels, 204 bands, 16 classes) captures agricultural scenes with large homogeneous regions. The IP dataset (145×145 pixels, 200 bands, 16 classes) is challenging due to severe class imbalance and mixed pixels. The PU dataset (610×340 pixels, 103 bands, 9 classes) represents an urban environment with complex man-made structures. The KSC dataset (512×614 pixels, 176 bands, 13 classes) features wetland vegetation with subtle spectral differences. DSXFormer is compared against a range of SOTA methods, including classical approaches (SVM-RBF, CCF-200), CNN-based models (2D CNN [73], FADCNN [75]), graph convo-lutional networks (GCNN [74], NL-GCNN [76]), and recent transformer-based architectures (ViT [61], WaveFormer [60], PMCN [59], PyFormer [58], SwinT [57]). Performance is reported using Overall Accuracy (OA), Average Accuracy (AA), and Kappa coefficient (K). All experiments follow standard protocols with limited labeled samples. As shown in Table VI, on the SA dataset, DSXFormer achieves the highest OA (99.95%), AA (99.93%), and K (99.95%), outperforming the strongest competitor, SwinT (OA: 99.88%, AA: 99.83%, K: 99.87%) by 0.07% in OA and 0.10% in AA. This near-perfect performance demonstrates DSXFormer’s exceptional ability to exploit both spectral and spatial information in agricultural scenes. Class-wise, it ob-tains perfect 100% accuracy in 10 classes, including difficult ones such as Grapes untrained (100% vs. 99.95% for SwinT) and Vinyard untrained (99.96% vs. 99.88% for SwinT), which suffer from high intra-class variability. Substantial gains over traditional and CNN-based methods further highlight the ef-fectiveness of its dynamic cross-attention mechanism. On the IP dataset, as illustrated in Table VII), which is particularly difficult due to limited samples and spectral mix-ing, DSXFormer attains the best OA (98.91%), AA (96.30%), 10 
+
+TABLE VI CLASSIFICATION ACCURACIES OF OUR PROPOSED DSXF ORMER MODEL ON THE SA DATASET , EVALUATED IN TERMS OF OA, AA, AND K, COMPARED WITH SOTA METHODS .
+
+No. Class Names SVM-RBF CCF-200 2D CNN [73] GCNN [74] FADCNN [75] NL-GCNN [76] VIT [61] WaveFormer [60] PMCN [59] PyFormer [58] SwinT [57] DSXFormer 
+
+1 Brocoli green weeds 1 98.98 99.49 71.57 99.59 88.26 99.69 99.93 99.72 99.82 100 100 100 
+
+2 Brocoli green weeds 2 99.67 99.95 99.86 98.07 98.04 99.21 99.69 99.91 99.75 99.93 100 100 
+
+3 Fallow 98.70 99.43 88.89 91.95 98.04 99.79 99.78 99.72 100 99.87 100 100 
+
+4 Fallow rough plow 97.77 99.33 98.14 97.84 97.13 98.29 85.35 97.40 98.22 98.21 98.78 99.90 
+
+5 Fallow smooth 98.33 98.82 98.17 98.06 99.13 99.28 88.67 98.40 99.29 99.39 99.95 99.63 6 Stubble 99.72 99.80 100 99.00 99.10 99.80 99.78 99.94 99.79 99.97 99.64 100 
+
+7 Celery 99.46 99.66 97.00 99.29 99.21 99.04 100 99.97 99.97 100 100 99.76 8 Grapes untrained 70.37 67.56 70.79 82.25 75.72 79.11 86.85 99.08 99.49 99.61 99.95 100 
+
+9 Soil vinyard develop 98.59 99.19 99.45 97.11 100 97.74 100 99.95 99.96 100 100 100 
+
+10 Corn senesced green weeds 93.74 93.80 96.19 91.60 79.00 95.01 99.49 99.80 99.86 99.85 100 100 
+
+11 Lettuce romaine 4wk 94.70 95.87 96.37 90.77 95.3 94.60 99.03 99.90 99.67 99.77 99.73 99.73 12 Lettuce romaine 5wk 99.89 99.95 100 100 98.34 100 91.49 99.83 99.57 99.55 100 99.93 13 Lettuce romaine 6wk 97.81 98.15 100 98.96 95.12 98.96 88.45 98.57 99.87 99.59 100 100 
+
+14 Lettuce romaine 7wk 97.35 96.86 98.33 97.35 98.86 99.41 82.56 99.90 99.89 100 98.94 100 
+
+15 Vinyard untrained 71.53 80.77 91.22 70.44 99.23 84.26 86.57 98.77 99.11 99.66 99.88 99.96 
+
+16 Vinyard vertical trellis 98.18 98.18 93.00 97.10 83.53 98.01 100 99.63 99.93 100 100 100 
+
+OA - 88.82 89.72 90.25 90.37 90.58 92.28 93.52 99.40 99.61 99.75 99.88 99.95 
+
+AA - 94.67 95.43 93.69 94.34 94.56 96.39 94.48 99.29 99.59 99.68 99.83 99.93 
+
+K - 87.57 88.58 89.18 89.28 90.25 89.64 92.78 99.33 99.57 99.72 99.87 99.95 
+
+TABLE VII CLASSIFICATION ACCURACIES OF OUR PROPOSED DSXF ORMER MODEL ON THE IP DATASET , EVALUATED IN TERMS OF OA, AA, AND K, COMPARED WITH SOTA METHODS .
+
+No. Class Names SVM-RBF CCF-200 2D CNN [73] GCNN [74] FADCNN [75] NL-GCNN [76] VIT [61] WaveFormer [60] PMCN [59] PyFormer [58] SwinT [57] DSXFormer 
+
+1 Alfalfa 71.39 76.37 54.77 76.66 88.26 83.09 100 97.06 93.75 93.75 83.78 100 
+
+2 Corn-notill 71.05 77.93 96.94 86.10 98.04 89.03 67.51 91.88 92.70 96.00 94.97 98.50 3 Corn-mintill 86.96 94.57 99.46 100 97.04 100 74.47 97.91 98.45 98.11 90.76 98.97 4 Corn 91.72 94.41 96.87 93.06 96.03 93.51 100 93.82 83.13 98.19 95.65 100 
+
+5 Grass-pasture 85.80 91.39 94.12 92.06 99.34 94.12 93.43 93.92 96.75 95.27 96.60 95.56 6 Grass-trees 93.85 97.04 96.81 96.81 99.48 98.18 86.58 95.26 99.61 98.24 92.15 99.02 7 Grass-pasture-mowed 75.38 90.96 91.29 88.24 75.72 88.24 100 47.62 70.00 70.00 90.91 100.00 
+
+8 Hay-windrowed 59.88 69.48 93.05 76.80 100 78.78 97.95 99.16 100 100 99.70 100 
+
+9 Oats 76.24 89.01 87.59 80.85 78.00 86.70 0.00 40.00 42.86 50.00 66.67 64.29 10 Soybean-notill 96.91 98.77 100 99.38 96.50 99.38 86.12 91.36 94.41 92.65 94.79 98.82 11 Soybean-mintill 79.58 93.73 68.57 93.89 98.49 94.94 90.68 98.53 98.31 97.91 93.59 99.42 
+
+12 Soybean-clean 74.84 74.55 88.48 93.64 95.45 97.27 80.79 95.73 91.08 95.90 92.29 99.04 
+
+13 Wheat 97.78 100 100 100 99.02 100 87.12 86.36 100 93.01 95.14 97.90 14 Woods 79.49 97.44 82.05 92.31 99.48 97.44 96.67 100 99.44 99.66 98.88 100 
+
+15 Buildings-Grass-Trees-Drives 100 90.91 100 100 99.74 100 98.28 95.16 98.52 96.30 98.48 100 
+
+16 Stone-Steel-Towers 100 100 100 100 82.80 100 66.67 62.86 95.38 70.77 78.57 89.23 OA - 74.24 82.87 90.25 85.43 97.80 87.92 85.44 95.41 96.45 96.67 94.61 98.91 
+
+AA - 83.80 89.78 93.69 91.87 93.96 93.79 66.30 86.66 90.89 90.36 85.42 96.30 
+
+K - 70.93 80.59 89.18 83.42 86.10 86.25 83.32 94.76 95.94 96.20 93.84 98.76 
+
+TABLE VIII CLASSIFICATION ACCURACIES OF OUR PROPOSED DSXF ORMER MODEL ON THE PU DATASET , EVALUATED IN TERMS OF OA, AA, AND K, COMPARED WITH SOTA METHODS .
+
+No. Class Names SVM-RBF CCF-200 2D CNN [73] GCNN [74] FADCNN [75] NL-GCNN [76] VIT [61] WaveFormer [60] PMCN [59] PyFormer [58] SwinT [57] DSXFormer 
+
+1 Asphalt 82.37 86.59 83.85 78.89 99.70 86.80 87.64 99.03 99.40 99.26 99.36 100 
+
+2 Meadows 67.87 72.33 96.09 90.50 99.75 88.74 98.70 100 100 100 99.81 99.99 3 Gravel 69.18 71.75 81.47 71.70 94.31 70.84 86.50 96.95 96.32 98.03 98.85 99.73 
+
+4 Trees 98.37 99.09 96.12 98.76 99.10 98.43 80.73 97.61 97.78 97.43 98.80 98.32 5 Painted metal sheets 99.41 99.78 98.74 99.93 99.82 99.85 85.87 100 100 100 97.21 100 
+
+6 Bare Soil 93.64 97.26 49.79 79.08 99.92 94.37 99.06 99.71 99.79 99.76 99.94 100 
+
+7 Bitumen 91.20 91.88 79.32 71.20 96.97 86.24 93.28 100 100 100 98.83 99.89 8 Self-Blocking Bricks 92.59 94.92 88.89 92.83 97.90 96.74 84.89 93.52 94.31 94.39 98.73 100 
+
+9 Shadows 96.94 98.73 94.19 97.47 98.97 95.78 88.31 98.17 99.58 98.31 98.85 99.40 OA - 78.89 83.36 86.93 87.08 98.87 90.04 93.31 98.90 99.04 99.06 99.41 99.85 
+
+AA - 87.95 90.26 85.38 86.71 98.05 90.87 85.96 98.33 98.57 98.57 98.45 99.70 
+
+K - 74.91 79.05 82.42 83.07 95.25 87.06 91.10 98.54 98.73 98.75 99.22 99.80 
+
+TABLE IX CLASSIFICATION ACCURACIES OF OUR PROPOSED DSXF ORMER MODEL ON THE KSC DATASET , EVALUATED IN TERMS OF OA, AA, AND K, COMPARED WITH SOTA METHODS .
+
+Class No. Class Names SVM-RBF CCF-200 2D CNN [73] GCNN [74] FADCNN [75] NL-GCNN [76] VIT [61] WaveFormer [60] PMCN [59] PyFormer [58] SwinT [57] DSXFormer 
+
+1 Scrub 95.10 96.23 100 90.14 97.33 72.34 96.17 98.98 99.34 100 92.18 98.69 2 Willom swamp 62.14 97.21 85.67 91.31 61.25 93.41 86.47 90.87 87.11 92.35 96.00 98.24 3 CP hammock 89.12 71.31 73.59 73.24 66.37 81.44 92.61 94.35 96.10 92.74 82.47 95.53 4 Slash pine 74.19 66.15 73.45 71.35 68.91 73.87 81.22 94.71 95.54 97.73 81.87 97.73 
+
+5 Oak/broadleaf 69.23 00.69 93.19 81.42 65.16 90.65 99.00 84.83 79.84 83.19 95.60 86.73 6 Hardwood 53.21 00.24 98.51 25.23 83.89 98.22 99.36 84.95 88.52 86.88 98.65 91.87 7 Swap 61.25 00.00 99.51 88.92 81.67 99.42 89.77 91.49 94.05 91.89 93.24 100 
+
+8 Graminoid marsh 97.29 78.42 84.33 79.33 64.88 71.29 80.67 93.04 97.39 97.02 79.94 100 
+
+9 Spartina marsh 98.35 99.34 97.28 92.35 100 100 85.88 99.15 97.60 99.18 91.99 99.73 10 Cattail marsh 50.33 100 99.12 59.15 89.37 92.66 99.30 92.58 96.90 99.29 95.19 100 
+
+11 Salt marsh 00.00 100 98.24 70.37 97.68 90.43 98.23 100 99.70 100 99.66 100 
+
+12 Mud flats 76.38 89.89 12.43 83.98 94.27 99.12 95.83 96.69 97.01 98.30 96.58 99.15 
+
+13 Water 98.43 82.91 99.28 100 100 100 99.46 100 99.87 99.85 99.39 100 
+
+OA 78.53 83.81 84.72 85.56 87.84 89.57 93.31 96.03 96.62 97.34 93.12 98.52 
+
+AA 72.26 69.86 84.31 78.92 85.26 90.69 90.82 93.97 94.54 95.26 90.56 97.51 
+
+K 76.04 81.83 83.02 83.82 86.51 88.44 92.54 95.58 96.23 97.04 92.33 98.35 11 
+
+(a) (b) (c) (d) (e) (f) (g) (h) 
+
+(i) (j) (k) (l) (m)  
+
+> Fig. 7. Shows the classification maps of various methods for the SA data set. (From Left to Right) (a) groundtruth, (b) SVM-RBF, (c) CCF-200, (d) 2-D CNN [73], (e) GCNN [74], (f) FADCNN [75], (g) NL-GCNN [76], (h) ViT [61], (i) WaveFormer [60], (j) PMCN [59], (k) PyFormer [58], (l) SwinT [57], and (m) (Our) DSXFormer.
+
+(a) (b) (c) (d) (e) (f) (g) 
+
+(h) (i) (j) (k) (l) (m)  
+
+> Fig. 8. Shows the classification maps of various methods for the IP data set. (From Left to Right and from top to bottom) (a) ground-truth, (b) SVM-RBF, (c) CCF-200, (d) 2-D CNN [73], (e) GCNN [74], (f) FADCNN [75], (g) NL-GCNN [76], (h) ViT [61], (i) WaveFormer [60], (j) PMCN [59], (k) PyFormer [58], (l) SwinT [57], and (m) (Our) DSXFormer.
+
+and K (98.76%), improving upon PyFormer (OA: 96.67%) by 2.24% and PMCN (OA: 96.45%) by 2.46%. The high AA reflects robustness to class imbalance. It achieves 100% accuracy in six classes and shows notable improvements in large soybean classes (Soybean-mintill: 99.42%; Soybean-clean: 99.04%) as well as competitive performance on the extremely small Oats class (64.29%). These results underscore DSXFormer’s ability to extract discriminative features even with scarce labeled data. For the PU dataset, as show in the Table VIII, DSXFormer delivers SOTA OA (99.85%), AA (99.70%), and K (99.80%), surpassing SwinT (OA: 99.41%) by 0.44%. It achieves per-fect or near-perfect accuracy in eight of nine classes, with significant gains in Gravel (99.73%) and Bitumen (99.89%), demonstrating superior handling of urban material confusion and sharp boundaries. On the KSC dataset (Table IX, DSX-Former records the top OA (98.52%), AA (97.51%), and K (98.35%), outperforming PyFormer (OA: 97.34%) by 1.18%. It reaches 100% in six classes, with strong gains in marsh-related classes exhibiting subtle spectral differences influenced by water content, confirming the effectiveness of its adaptive spectral processing in ecologically diverse scenes. 12 
+
+(a) (b) (c) (d) (e) (f) (g) (h) 
+
+(i) (j) (k) (l) (m)  
+
+> Fig. 9. Shows the classification maps of various methods for the PU data set. (From Left to Right) (a) ground truth, (b) SVM-RBF, (c) CCF-200, (d) 2-D CNN [73], (e) GCNN [74], (f) FADCNN [75], (g) NL-GCNN [76], (h) ViT [61], (i) WaveFormer [60], (j) PMCN [59], (k) PyFormer [58], (l) SwinT [57], and (m) (Our) DSXFormer.
+
+(a) (b) (c) (d) (e) (f) (g) 
+
+(h) (i) (j) (k) (l) (m)  
+
+> Fig. 10. Shows the classification maps of various methods for the KSC data set. (From Left to Right) (a) ground truth, (b) SVM-RBF, (c) CCF-200, (d) 2-D CNN [73], (e) GCNN [74], (f) FADCNN [75], (g) NL-GCNN [76], (h) ViT [61], (i) WaveFormer [60], (j) PMCN [59], (k) PyFormer [58], (l) SwinT [57], and (m) (Our) DSXFormer.
+
+Across all four datasets, DSXFormer consistently achieves the highest OA, AA, and K, with average OA gains of ap-proximately 1.0–2.5% over the second-best transformer-based method. It excels particularly on challenging classes with high intra-class variance or limited samples, attributable to its dynamic spectral cross-attention and dual-branch architecture, which adaptively model band interactions and spatial contexts more effectively than fixed-window transformers or pyramidal designs. Traditional and CNN-based methods lag due to inad-equate global modeling, while graph networks struggle with long-range dependencies. The consistently high AA indicates balanced performance, critical for real-world applications with imbalanced land cover. Minor limitations in extremely small classes suggest potential for further few-shot enhancements. Overall, the results firmly establish DSXFormer as a new SOTA for HSIC. IV. C ONCLUSION AND FUTURE WORK 
+
+In this paper, we propose DSXFormer, a novel DSXFormer for HSIC. The proposed framework integrates a DSX mech-anism with a transformer architecture to jointly model fine-grained spectral dependencies and long-range spatial–spectral 13 
+
+contextual information. By exploiting complementary global and local spectral statistics, the DSX block adaptively high-lights informative spectral bands while suppressing redundant responses, resulting in more discriminative and compact fea-ture representations. In addition, the hierarchical transformer structure enables efficient multi-scale contextual aggregation with limited computational overhead. Extensive experiments on four benchmark datasets, such as SA, IP, PU, and KSC, demonstrate the consistent superiority of DSXFormer over classical machine learning methods, CNN-based models, and SOTA transformer-based approaches. DSXFormer achieves SOTA OA of 99.95% (SA), 98.91% (IP), 99.85% (PU), and 98.52% (KSC), along with high average accuracy and Kappa coefficients, validating its robustness and generalization capability across diverse hyperspectral scenes with spectral redundancy and limited labeled samples. Future work will focus on further enhancing the flexibility and scalability of the proposed DSXFormer framework. Al-though DSXFormer effectively balances spectral discrimina-tion and contextual modeling, its reliance on fixed patch-based tokenization may limit adaptability in highly heterogeneous scenes. To address this, future work will investigate adaptive tokenization schemes, dynamic multi-scale attention mecha-nisms, and enhanced spectral–spatial interaction modules. In addition, extending DSXFormer to semi-supervised, few-shot, and self-supervised learning paradigms will be explored to reduce the dependence on large amounts of labeled data. Another promising direction involves incorporating tempo-ral–spectral modeling to enable effective analysis of time-varying hyperspectral data in dynamic environments. REFERENCES [1] S. Huang, H. Zhang, and A. Piˇ zurica, “Subspace clustering for hyper-spectral images via dictionary learning with adaptive regularization,” 
+
+IEEE Transactions on Geoscience and Remote Sensing , vol. 60, pp. 1– 17, 2021. [2] L. Wang, B. Zuo, Y. Le, Y. Chen, and J. Li, “Penetrating remote sensing: Next-generation remote sensing for transparent earth,” The Innovation ,vol. 4, no. 6, 2023. [3] S. Peyghambari and Y. Zhang, “Hyperspectral remote sensing in litho-logical mapping, mineral exploration, and environmental geology: an updated review,” Journal of Applied Remote Sensing , vol. 15, no. 3, pp. 031 501–031 501, 2021. [4] M. B. Stuart, A. J. McGonigle, and J. R. Willmott, “Hyperspectral imag-ing in environmental monitoring: A review of recent developments and technological advances in compact field deployable systems,” Sensors ,vol. 19, no. 14, p. 3071, 2019. [5] M. Lv, W. Li, R. Tao, N. H. Lovell, Y. Yang, T. Tu, and W. Li, “Spatial-spectral density peaks-based discriminant analysis for membranous nephropathy classification using microscopic hyperspectral images,” 
+
+IEEE Journal of Biomedical and Health Informatics , vol. 25, no. 8, pp. 3041–3051, 2021. [6] E. Blanzieri and F. Melgani, “Nearest neighbor classification of remote sensing images with the maximal margin principle,” IEEE Transactions on geoscience and remote sensing , vol. 46, no. 6, pp. 1804–1811, 2008. [7] F. Melgani and L. Bruzzone, “Classification of hyperspectral remote sensing images with support vector machines,” IEEE Transactions on geoscience and remote sensing , vol. 42, no. 8, pp. 1778–1790, 2004. [8] Y. Zhang, G. Cao, X. Li, and B. Wang, “Cascaded random forest for hyperspectral image classification,” IEEE journal of selected topics in applied earth observations and remote sensing , vol. 11, no. 4, pp. 1082– 1094, 2018. [9] Y. Chen, N. M. Nasrabadi, and T. D. Tran, “Classification for hyperspec-tral imagery based on sparse representation,” in 2010 2nd workshop on hyperspectral image and signal processing: evolution in remote sensing .IEEE, 2010, pp. 1–4. [10] J. Peng, L. Li, and Y. Y. Tang, “Maximum likelihood estimation-based joint sparse representation for the classification of hyperspectral remote sensing images,” IEEE transactions on neural networks and learning systems , vol. 30, no. 6, pp. 1790–1802, 2018. [11] J. Xia, N. Falco, J. A. Benediktsson, P. Du, and J. Chanussot, “Hyper-spectral image classification with rotation random forest via kpca,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , vol. 10, no. 4, pp. 1601–1609, 2017. [12] W. Li, S. Prasad, J. E. Fowler, and L. M. Bruce, “Locality-preserving discriminant analysis in kernel-induced feature spaces for hyperspectral image classification,” IEEE Geoscience and Remote Sensing Letters ,vol. 8, no. 5, pp. 894–898, 2011. [13] X. Zhang, Z. Gao, L. Jiao, and H. Zhou, “Multifeature hyperspectral im-age classification with local and nonlocal spatial information via markov random field in semantic space,” IEEE Transactions on Geoscience and Remote Sensing , vol. 56, no. 3, pp. 1409–1424, 2017. [14] Y. Ren, L. Liao, S. J. Maybank, Y. Zhang, and X. Liu, “Hyperspectral image spectral-spatial feature extraction via tensor principal component analysis,” IEEE Geoscience and Remote Sensing Letters , vol. 14, no. 9, pp. 1431–1435, 2017. [15] F. Ullah, I. Ullah, R. U. Khan, S. Khan, K. Khan, and G. Pau, “Conven-tional to deep ensemble methods for hyperspectral image classification: A comprehensive survey,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , vol. 17, pp. 3878–3916, 2024. [16] F. Ullah, I. Ullah, K. Khan, S. Khan, and F. Amin, “Advances in deep neural network-based hyperspectral image classification and feature learning with limited samples: a survey,” Applied Intelligence , vol. 55, no. 6, pp. 1–48, 2025. [17] S. Huang, H. Zhang, J. Xue, and A. Pizurica, “Heterogeneous regularization-based tensor subspace clustering for hyperspectral band selection,” IEEE Transactions on Neural Networks and Learning Sys-tems , vol. 34, no. 11, pp. 9259–9273, 2022. [18] S. Huang, H. Zhang, and A. Piˇ zurica, “A structural subspace cluster-ing approach for hyperspectral band selection,” IEEE Transactions on Geoscience and Remote Sensing , vol. 60, pp. 1–15, 2021. [19] G. Camps-Valls, L. Gomez-Chova, J. Mu˜ noz-Mar´ ı, J. Vila-Franc´ es, and J. Calpe-Maravilla, “Composite kernels for hyperspectral image classification,” IEEE geoscience and remote sensing letters , vol. 3, no. 1, pp. 93–97, 2006. [20] P. Sadeghi-Tehran, N. Virlet, and M. J. Hawkesford, “A neural network method for classification of sunlit and shaded components of wheat canopies in the field using high-resolution hyperspectral imagery,” 
+
+Remote sensing , vol. 13, no. 5, p. 898, 2021. [21] S. Jia, B. Deng, J. Zhu, X. Jia, and Q. Li, “Local binary pattern-based hyperspectral image classification with superpixel guidance,” 
+
+IEEE Transactions on Geoscience and Remote Sensing , vol. 56, no. 2, pp. 749–759, 2017. [22] J. Liu, Z. Wu, J. Li, A. Plaza, and Y. Yuan, “Probabilistic-kernel collaborative representation for spatial–spectral hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 54, no. 4, pp. 2371–2384, 2015. [23] M. Fauvel, J. Chanussot, and J. A. Benediktsson, “Kernel principal component analysis for the classification of hyperspectral remote sensing data over urban areas,” EURASIP Journal on Advances in Signal Processing , vol. 2009, no. 1, p. 783194, 2009. [24] M. Fauvel, J. A. Benediktsson, J. Chanussot, and J. R. Sveinsson, “Spectral and spatial classification of hyperspectral data using svms and morphological profiles,” IEEE Transactions on Geoscience and Remote Sensing , vol. 46, no. 11, pp. 3804–3814, 2008. [25] C. Zhao, W. Zhu, and S. Feng, “Superpixel guided deformable convolu-tion network for hyperspectral image classification,” IEEE Transactions on Image Processing , vol. 31, pp. 3838–3851, 2022. [26] F. Ullah, B. Zhang, R. U. Khan, T.-S. Chung, M. Attique, K. Khan, S. El Khediri, and S. Jan, “Deep edu: A deep neural collaborative filtering for educational services recommendation,” IEEE access , vol. 8, pp. 110 915–110 928, 2020. [27] K. Khan, F. Ullah, I. Syed, and H. Ali, “Accurately assessing congenital heart disease using artificial intelligence,” PeerJ Computer Science ,vol. 10, p. e2535, 2024. [28] F. Ullah, B. Zhang, and R. U. Khan, “Image-based service recommen-dation system: A jpeg-coefficient rfs approach,” IEEE access , vol. 8, pp. 3308–3318, 2019. [29] R. Liu, T. Luo, S. Huang, Y. Wu, Z. Jiang, and H. Zhang, “Cross-match: Cross-view matching for semi-supervised remote sensing image segmentation,” IEEE Transactions on Geoscience and Remote Sensing ,2024. 14 
+
+[30] F. Ullah, B. Zhang, G. Zou, I. Ullah, and A. M. Qamar, “Large-scale distributive matrix collaborative filtering for recommender system,” in Proceedings of the 2020 International Conference on Computing, Networks and Internet of Things , 2020, pp. 55–59. [31] F. Ullah, B. Zhang, R. U. Khan, I. Ullah, A. Khan, and A. M. Qa-mar, “Visual-based items recommendation using deep neural network,” in Proceedings of the 2020 International Conference on Computing, Networks and Internet of Things , 2020, pp. 122–126. [32] K. Khan, F. Ullah, I. Syed, and I. Ullah, “The role of machine learning in congenital heart disease diagnosis: Datasets, algorithms, and insights,” 
+
+arXiv preprint arXiv:2501.04493 , 2025. [33] L. Liang, S. Zhang, and J. Li, “Multiscale densenet meets with bi-rnn for hyperspectral image classification,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , vol. 15, pp. 5401– 5415, 2022. [34] F. Zhang, J. Bai, J. Zhang, Z. Xiao, and C. Pei, “An optimized training method for gan-based hyperspectral image classification,” IEEE Geoscience and Remote Sensing Letters , vol. 18, no. 10, pp. 1791–1795, 2020. [35] Q. Liu, L. Xiao, J. Yang, and Z. Wei, “Cnn-enhanced graph con-volutional network with pixel-and superpixel-level feature fusion for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 59, no. 10, pp. 8657–8671, 2020. [36] W. Hu, Y. Huang, L. Wei, F. Zhang, and H. Li, “Deep convolutional neural networks for hyperspectral image classification,” Journal of Sensors , vol. 2015, no. 1, p. 258619, 2015. [37] K. Makantasis, K. Karantzalos, A. Doulamis, and N. Doulamis, “Deep supervised learning for hyperspectral data classification through convo-lutional neural networks,” in 2015 IEEE international geoscience and remote sensing symposium (IGARSS) . IEEE, 2015, pp. 4959–4962. [38] Y. Chen, H. Jiang, C. Li, X. Jia, and P. Ghamisi, “Deep feature extraction and classification of hyperspectral images based on convolutional neural networks,” IEEE transactions on geoscience and remote sensing , vol. 54, no. 10, pp. 6232–6251, 2016. [39] F. Ullah, Y. Long, I. Ullah, R. U. Khan, S. Khan, K. Khan, M. Khan, and G. Pau, “Deep hyperspectral shots: Deep snap smooth wavelet convolutional neural network shots ensemble for hyperspectral image classification,” IEEE Journal of Selected Topics in Applied Earth Ob-servations and Remote Sensing , vol. 17, pp. 14–34, 2024. [40] S. K. Roy, G. Krishna, S. R. Dubey, and B. B. Chaudhuri, “Hybridsn: Exploring 3-d–2-d cnn feature hierarchy for hyperspectral image clas-sification,” IEEE geoscience and remote sensing letters , vol. 17, no. 2, pp. 277–281, 2019. [41] Z. Zhong, J. Li, Z. Luo, and M. Chapman, “Spectral–spatial residual network for hyperspectral image classification: A 3-d deep learning framework,” IEEE transactions on geoscience and remote sensing ,vol. 56, no. 2, pp. 847–858, 2017. [42] C. Zhang, G. Li, and S. Du, “Multi-scale dense networks for hyper-spectral remote sensing image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 57, no. 11, pp. 9201–9222, 2019. [43] S. Dong, W. Feng, Y. Quan, G. Dauphin, L. Gao, and M. Xing, “Deep ensemble cnn method based on sample expansion for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 60, pp. 1–15, 2022. [44] H. Sun, X. Zheng, X. Lu, and S. Wu, “Spectral–spatial attention network for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 58, no. 5, pp. 3232–3245, 2019. [45] Z. Lu, B. Xu, L. Sun, T. Zhan, and S. Tang, “3-d channel and spatial attention based multiscale spatial–spectral residual network for hyperspectral image classification,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , vol. 13, pp. 4311– 4324, 2020. [46] M. Zhu, L. Jiao, F. Liu, S. Yang, and J. Wang, “Residual spectral– spatial attention network for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 59, no. 1, pp. 449–462, 2020. [47] A. Dosovitskiy, “An image is worth 16x16 words: Transformers for image recognition at scale,” arXiv preprint arXiv:2010.11929 , 2020. [48] A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, Ł. Kaiser, and I. Polosukhin, “Attention is all you need,” Advances in neural information processing systems , vol. 30, 2017. [49] E. Xie, N. Chen, J. Peng, W. Sun, Q. Du, and X. You, “Semantic and spatial-spectral feature fusion transformer network for the classification of hyperspectral image,” CAAI Transactions on Intelligence Technology ,vol. 8, no. 4, pp. 1308–1322, 2023. [50] S. Mei, C. Song, M. Ma, and F. Xu, “Hyperspectral image classification using group-aware hierarchical transformer,” IEEE Transactions on Geoscience and Remote Sensing , vol. 60, pp. 1–14, 2022. [51] F. Zhao, S. Li, J. Zhang, and H. Liu, “Convolution transformer fusion splicing network for hyperspectral image classification,” IEEE Geo-science and Remote Sensing Letters , vol. 20, pp. 1–5, 2023. [52] D. Hong, Z. Han, J. Yao, L. Gao, B. Zhang, A. Plaza, and J. Chanus-sot, “Spectralformer: Rethinking hyperspectral image classification with transformers,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 60, pp. 1–15, 2021. [53] W. Zeng, W. Li, M. Zhang, H. Wang, M. Lv, Y. Yang, and R. Tao, “Mi-croscopic hyperspectral image classification based on fusion transformer with parallel cnn,” IEEE Journal of Biomedical and Health Informatics ,vol. 27, no. 6, pp. 2910–2921, 2023. [54] L. Sun, G. Zhao, Y. Zheng, and Z. Wu, “Spectral–spatial feature tokenization transformer for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 60, pp. 1–14, 2022. [55] H. Yu, Z. Xu, K. Zheng, D. Hong, H. Yang, and M. Song, “Mstnet: A multilevel spectral–spatial transformer network for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 60, pp. 1–13, 2022. [56] P. Ghosh, S. K. Roy, B. Koirala, B. Rasti, and P. Scheunders, “Hyper-spectral unmixing using transformer network,” IEEE Transactions on Geoscience and Remote Sensing , vol. 60, pp. 1–16, 2022. [57] B. Liu, Y. Liu, W. Zhang, Y. Tian, and W. Kong, “Spectral swin transformer network for hyperspectral image classification,” Remote Sensing , vol. 15, no. 15, p. 3721, 2023. [58] M. Ahmad, M. H. F. Butt, M. Mazzara, S. Distefano, A. M. Khan, and H. A. Altuwaijri, “Pyramid hierarchical spatial-spectral transformer for hyperspectral image classification,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , vol. 17, pp. 17 681– 17 689, 2024. [59] H. Ge, L. Wang, M. Liu, X. Zhao, Y. Zhu, H. Pan, and Y. Liu, “Pyramidal multiscale convolutional network with polarized self-attention for pixel-wise hyperspectral image classification,” IEEE Transactions on Geo-science and Remote Sensing , vol. 61, pp. 1–18, 2023. [60] M. Ahmad, U. Ghous, M. Usama, and M. Mazzara, “Waveformer: Spec-tral–spatial wavelet transformer for hyperspectral image classification,” 
+
+IEEE Geoscience and Remote Sensing Letters , vol. 21, pp. 1–5, 2024. [61] S. Ayas and E. Tunc-Gormus, “Spectralswin: a spectral-swin transformer network for hyperspectral image classification,” International Journal of Remote Sensing , vol. 43, no. 11, pp. 4025–4044, 2022. [62] X. Yang, W. Cao, Y. Lu, and Y. Zhou, “Hyperspectral image transformer classification networks,” IEEE Transactions on Geoscience and Remote Sensing , vol. 60, pp. 1–15, 2022. [63] J. Zhang, Z. Meng, F. Zhao, H. Liu, and Z. Chang, “Convolution trans-former mixer for hyperspectral image classification,” IEEE Geoscience and Remote Sensing Letters , vol. 19, pp. 1–5, 2022. [64] F. Xu, G. Zhang, C. Song, H. Wang, and S. Mei, “Multiscale and cross-level attention learning for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 61, pp. 1–15, 2023. [65] A. Yang, M. Li, Y. Ding, D. Hong, Y. Lv, and Y. He, “Gtfn: Gcn and transformer fusion network with spatial-spectral features for hyperspec-tral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 61, pp. 1–15, 2023. [66] M. Jiang, Y. Su, L. Gao, A. Plaza, X.-L. Zhao, X. Sun, and G. Liu, “Graphgst: Graph generative structure-aware transformer for hyperspec-tral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 62, pp. 1–16, 2024. [67] Z. Zhao, X. Xu, S. Li, and A. Plaza, “Hyperspectral image classification using groupwise separable convolutional vision transformer network,” 
+
+IEEE Transactions on Geoscience and Remote Sensing , vol. 62, pp. 1– 17, 2024. [68] D. Hendrycks and K. Gimpel, “Gaussian error linear units (gelus),” arXiv preprint arXiv:1606.08415 , 2016. [69] X. Chen and K. He, “Exploring simple siamese representation learning,” in Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , 2021, pp. 15 750–15 758. [70] X. Xu, J. Li, and A. Plaza, “Fusion of hyperspectral and lidar data using morphological component analysis,” in 2016 IEEE international geoscience and remote sensing symposium (IGARSS) . IEEE, 2016, pp. 3575–3578. [71] X. Huang and L. Zhang, “A comparative study of spatial approaches for urban mapping using hyperspectral rosis images over pavia city, 15 
+
+northern italy,” International Journal of Remote Sensing , vol. 30, no. 12, pp. 3205–3221, 2009. [72] University of Texas at Austin. (2003) Kennedy Space Center Dataset. Accessed: 2023-01-30. [Online]. Available: https://www.csr.utexas.edu/ projects/rs/hrs/classify.html [73] Z. Ge, G. Cao, X. Li, and P. Fu, “Hyperspectral image classification method based on 2d–3d cnn and multibranch feature fusion,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , vol. 13, pp. 5776–5788, 2020. [74] D. Hong, L. Gao, J. Yao, B. Zhang, A. Plaza, and J. Chanussot, “Graph convolutional networks for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 59, no. 7, pp. 5966–5978, 2020. [75] C. Yu, R. Han, M. Song, C. Liu, and C.-I. Chang, “Feedback attention-based dense cnn for hyperspectral image classification,” IEEE Transac-tions on Geoscience and Remote Sensing , vol. 60, pp. 1–16, 2021. [76] L. Mou, X. Lu, X. Li, and X. X. Zhu, “Nonlocal graph convolutional networks for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 58, no. 12, pp. 8246–8257, 2020.

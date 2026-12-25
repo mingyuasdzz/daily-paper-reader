@@ -1,0 +1,809 @@
+{
+  "date": "20251225-20261224-starter-hsi-fsod",
+  "date_label": "HSI-FSOD · 大礼包（截至 2026-12-24）",
+  "generated_at": "2026-12-25T07:45:13.215417+00:00",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2604.05562v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2604.05562v1-physics-aligned-spectral-mamba-decoupling-semantics-and-dynamics-for-few-shot-hyperspectral-target-detection",
+      "title": "Physics-Aligned Spectral Mamba: Decoupling Semantics and Dynamics for Few-Shot Hyperspectral Target Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "面向少样本高光谱目标检测的元学习与光谱适配方法",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2601.22581v2",
+      "route": "20251225-20261224-starter-hsi-fsod/2601.22581v2-cross-domain-few-shot-learning-for-hyperspectral-image-classification-based-on-mixup-foundation-model",
+      "title": "Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "面向高光谱图像分类的跨域少样本学习",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2606.23069v3",
+      "route": "20251225-20261224-starter-hsi-fsod/2606.23069v3-rethinking-prototype-based-similarity-learning-for-few-shot-object-detection",
+      "title": "Rethinking Prototype-based Similarity Learning for Few-Shot Object Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "少样本目标检测与原型相似度学习",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2601.13380v2",
+      "route": "20251225-20261224-starter-hsi-fsod/2601.13380v2-practical-insights-into-semi-supervised-object-detection-approaches",
+      "title": "Practical Insights into Semi-Supervised Object Detection Approaches",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "少量标注下的少样本目标检测，采用半监督方法比较",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2602.18811v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2602.18811v1-learning-multi-modal-prototypes-for-cross-domain-few-shot-object-detection",
+      "title": "Learning Multi-Modal Prototypes for Cross-Domain Few-Shot Object Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "基于少量标注样本构建多模态类别原型的少样本目标检测",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2603.18541v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2603.18541v1-remedying-target-domain-astigmatism-for-cross-domain-few-shot-object-detection",
+      "title": "Remedying Target-Domain Astigmatism for Cross-Domain Few-Shot Object Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "跨域少样本目标检测，目标域标注有限",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2603.28182v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2603.28182v1-a-closer-look-at-cross-domain-few-shot-object-detection-fine-tuning-matters-and-parallel-decoder-helps",
+      "title": "A Closer Look at Cross-Domain Few-Shot Object Detection: Fine-Tuning Matters and Parallel Decoder Helps",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "面向样本稀缺的少样本目标检测与微调策略",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2605.29539v2",
+      "route": "20251225-20261224-starter-hsi-fsod/2605.29539v2-gipl-generative-augmented-iterative-pseudo-labeling-for-cross-domain-few-shot-object-detection",
+      "title": "GiPL: Generative augmented iterative Pseudo-Labeling for Cross-Domain Few-Shot Object Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "稀缺目标样本下的跨域少样本目标检测与伪标注",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2606.09245v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2606.09245v1-proposal-refinement-for-few-shot-object-detection",
+      "title": "Proposal Refinement for Few-Shot Object Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "直接研究少样本目标检测及新类与基类候选框不均衡",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2606.21267v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2606.21267v1-few-shot-hyperspectral-aphid-detection-via-fastgan-synthetic-data-generation-transformer-based-classification-and-explainable-ai",
+      "title": "Few-Shot Hyperspectral Aphid Detection via FastGAN Synthetic Data Generation, Transformer-Based Classification and Explainable AI",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "小样本高光谱数据分析，采用GAN增强与Transformer分类",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2609.05953v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2609.05953v1-protorag-prototype-based-retrieval-augmentation-for-few-shot-fine-grained-remote-sensing-object-detection",
+      "title": "ProtoRAG: Prototype-Based Retrieval Augmentation for Few-Shot Fine-Grained Remote Sensing Object Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "面向少样本细粒度遥感目标检测的原型检索增强",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2611.17974v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2611.17974v1-few-shot-open-set-hyperspectral-pixel-wise-classification-with-spatial-aware-label-propagation",
+      "title": "Few-Shot Open-Set Hyperspectral Pixel-Wise Classification with Spatial Aware Label Propagation",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "高光谱少样本像素级分类，标注稀缺",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2611.30469v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2611.30469v1-struct2det-grounding-category-structure-in-visual-evidence-for-few-shot-object-detection",
+      "title": "Struct2Det: Grounding Category Structure in Visual Evidence for Few-Shot Object Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "利用类别结构引导视觉证据的少样本目标检测方法",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2612.08219v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2612.08219v1-tarple-target-aware-semantic-prompt-learning-for-few-shot-object-detection-in-remote-sensing",
+      "title": "TARPLE: Target-Aware Semantic Prompt Learning for Few-Shot Object Detection in Remote Sensing",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "面向遥感少样本目标检测的原型化语义提示学习",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2612.20793v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2612.20793v1-dbod-drift-budgeted-source-free-few-shot-object-detection",
+      "title": "DBOD: Drift-Budgeted Source-Free Few-Shot Object Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "无源少样本目标检测，用少量样本扩展检测器到新类别",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "aaai-2025-32711",
+      "route": "conference/aaai-2025/aaai-2025-32711-hsod-bit-v2-a-challenging-benchmark-for-hyperspectral-salient-object-detection",
+      "title": "HSOD-BIT-V2: A Challenging Benchmark for Hyperspectral Salient Object Detection",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "面向遥感场景的高光谱显著目标检测基准",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2601.03736v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2601.03736v1-hypercod-the-first-challenging-benchmark-and-baseline-for-hyperspectral-camouflaged-object-detection",
+      "title": "HyperCOD: The First Challenging Benchmark and Baseline for Hyperspectral Camouflaged Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "首个高光谱目标检测大规模基准与基线，面向遥感场景",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2601.12308v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2601.12308v1-adaptive-multi-scale-correlation-meta-network-for-few-shot-remote-sensing-image-classification",
+      "title": "Adaptive Multi-Scale Correlation Meta-Network for Few-Shot Remote Sensing Image Classification",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向少样本遥感图像分类的关联引导元学习",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2601.18088v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2601.18088v1-cross-domain-transfer-with-self-supervised-spectral-spatial-modeling-for-hyperspectral-image-classification",
+      "title": "Cross-Domain Transfer with Self-Supervised Spectral-Spatial Modeling for Hyperspectral Image Classification",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "基于自监督光谱-空间迁移的高光谱少样本分类适配",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2602.01906v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2602.01906v1-dsxformer-dual-pooling-spectral-squeeze-expansion-and-dynamic-context-attention-transformer-for-hyperspectral-image-classification",
+      "title": "DSXFormer: Dual-Pooling Spectral Squeeze-Expansion and Dynamic Context Attention Transformer for Hyperspectral Image Classification",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "有限标注样本下的高光谱分类与光谱-空间Transformer",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2602.03137v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2602.03137v1-fsod-vfm-few-shot-object-detection-with-vision-foundation-models-and-graph-diffusion",
+      "title": "FSOD-VFM: Few-Shot Object Detection with Vision Foundation Models and Graph Diffusion",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向少样本标注的少样本目标检测框架",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2602.06474v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2602.06474v1-lab-det-language-as-a-domain-invariant-bridge-for-training-free-one-shot-domain-generalization-in-object-detection",
+      "title": "LAB-Det: Language as a Domain-Invariant Bridge for Training-Free One-Shot Domain Generalization in Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "标注稀缺条件下的单样本免训练目标检测",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2603.23455v2",
+      "route": "20251225-20261224-starter-hsi-fsod/2603.23455v2-detpo-in-context-learning-with-multi-modal-llms-for-few-shot-object-detection",
+      "title": "DetPO: In-Context Learning with Multi-Modal LLMs for Few-Shot Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向少样本目标检测的上下文学习提示方法",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2604.15828v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2604.15828v1-ssft-a-lightweight-spectral-spatial-fusion-transformer-for-generic-hyperspectral-classification",
+      "title": "SSFT: A Lightweight Spectral-Spatial Fusion Transformer for Generic Hyperspectral Classification",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向标注稀缺的高光谱分类光谱-空间Transformer",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2604.27653v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2604.27653v1-fun-a-focal-u-net-combining-reconstruction-and-object-detection-for-snapshot-spectral-imaging",
+      "title": "FUN: A Focal U-Net Combining Reconstruction and Object Detection for Snapshot Spectral Imaging",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "与光谱图像重建耦合的高光谱目标检测",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2606.04710v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2606.04710v1-data-efficient-complex-feature-fusion-network-for-hyperspectral-image-classification",
+      "title": "Data Efficient Complex Feature Fusion Network For Hyperspectral Image Classification",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "数据高效的高光谱分类，融合光谱-空间复数特征",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2607.12782v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2607.12782v1-mbti-a-multi-branch-efficient-fine-tuning-framework-for-hyperspectral-image-classification-with-foundation-models",
+      "title": "MBTI: A Multi-Branch Efficient Fine-Tuning Framework for Hyperspectral Image Classification with Foundation Models",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "有限标注样本下的高光谱图像分析与光谱-空间表征",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2607.21032v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2607.21032v1-spectral-spatial-synergistic-guided-network-for-hyperspectral-salient-object-detection",
+      "title": "Spectral-Spatial Synergistic Guided Network for Hyperspectral Salient Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "高光谱显著目标检测，谱-空协同特征建模",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2608.01348v2",
+      "route": "20251225-20261224-starter-hsi-fsod/2608.01348v2-prompt-driven-simulation-with-feature-perturbation-for-cross-domain-few-shot-object-detection",
+      "title": "Prompt-Driven Simulation with Feature Perturbation for Cross-Domain Few-Shot Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "少样本目标检测，应对标注稀缺与域偏移",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2608.18755v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2608.18755v1-sed-fod-scattering-aware-expert-decomposition-for-few-shot-cross-sensor-sar-object-detection",
+      "title": "SED-FOD: Scattering-Aware Expert Decomposition for Few-Shot Cross-Sensor SAR Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "少样本跨传感器SAR目标检测，目标域标注稀缺",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2612.19830v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2612.19830v1-associate-match-and-propagate-full-spectrum-guidance-for-training-free-zero-shot-hyperspectral-classification",
+      "title": "Associate, Match, and Propagate: Full-Spectrum Guidance for Training-free Zero-Shot Hyperspectral Classification",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "免训练光谱原型学习用于无标注高光谱分类",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper",
+      "route": "conference/cvpr-2025/cvpr-2025-zhu-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection-cvpr-2025-paper-learning-class-prototypes-for-unified-sparse-supervised-3d-object-detection",
+      "title": "Learning Class Prototypes for Unified Sparse-Supervised 3D Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "基于类原型的稀疏监督目标检测，适用于标注稀缺场景",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "openreview-iclr-2025-qg0wcahze0",
+      "route": "conference/iclr-2025/openreview-iclr-2025-qg0wcahze0-multi-perspective-data-augmentation-for-few-shot-object-detection",
+      "title": "Multi-Perspective Data Augmentation for Few-shot Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向少样本目标检测，通过合成样本增强与支持样本刻画新类边界",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "openreview-neurips-2025-5ttuwjgqht",
+      "route": "conference/neurips-2025/openreview-neurips-2025-5ttuwjgqht-dont-need-retraining-a-mixture-of-detr-and-vision-foundation-models-for-cross-domain-few-shot-object-detection",
+      "title": "DON’T NEED RETRAINING: A Mixture of DETR and Vision Foundation Models for Cross-Domain Few-Shot Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "利用少量目标域标注的跨域少样本目标检测",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "openreview-neurips-2025-p2eycv4xoa",
+      "route": "conference/neurips-2025/openreview-neurips-2025-p2eycv4xoa-domain-rag-retrieval-guided-compositional-image-generation-for-cross-domain-few-shot-object-detection",
+      "title": "Domain-RAG: Retrieval-Guided Compositional Image Generation for Cross-Domain Few-Shot Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "跨域少样本目标检测与极少标注样本",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2607.05148v2",
+      "route": "20251225-20261224-starter-hsi-fsod/2607.05148v2-fully-rotation-equivariant-spectral-spatial-learning-for-multispectral-object-detection",
+      "title": "Fully Rotation-Equivariant Spectral-Spatial Learning for Multispectral Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向多光谱目标检测的光谱-空间融合学习",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2607.16671v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2607.16671v1-foundation-assisted-active-learning-for-object-detection-annotation",
+      "title": "Foundation-Assisted Active Learning for Object Detection Annotation",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "以主动学习与半自动标注降低遥感检测标注成本",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2608.02483v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2608.02483v1-fermat-active-laplace-learning-for-semi-supervised-hyperspectral-image-classification",
+      "title": "Fermat Active Laplace Learning for Semi-Supervised Hyperspectral Image Classification",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向极少标注样本的高光谱主动半监督分类",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2609.18124v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2609.18124v1-aligned-consensus-teaching-for-label-efficient-oriented-object-detection-in-weakly-aligned-visible-infrared-imagery",
+      "title": "Aligned Consensus Teaching for Label-Efficient Oriented Object Detection in Weakly-Aligned Visible-Infrared Imagery",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "仅少量标注图像对下的标签高效旋转目标检测",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2609.29367v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2609.29367v1-graph-based-semi-supervised-hyperspectral-image-classification-with-distance-aware-spatial-measure",
+      "title": "Graph-Based Semi-Supervised Hyperspectral Image Classification with Distance-Aware Spatial Measure",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "仅需少量标注像素的图半监督高光谱分类",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2609.37340v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2609.37340v1-hypersam-a-promptable-foundation-model-for-hyperspectral-remote-sensing",
+      "title": "HyperSAM: A Promptable Foundation Model for Hyperspectral Remote Sensing",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向高光谱遥感标注稀缺的可提示基础模型",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2610.23733v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2610.23733v1-material-and-defocus-cues-for-occluded-object-localization-in-single-hyperspectral-images-an-exploratory-study",
+      "title": "Material and Defocus Cues for Occluded Object Localization in Single Hyperspectral Images: An Exploratory Study",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "高光谱图像遮挡目标定位与边界框提取",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2610.27883v2",
+      "route": "20251225-20261224-starter-hsi-fsod/2610.27883v2-sgldet-spectral-aware-global-local-dynamic-modeling-for-multispectral-aerial-object-detection",
+      "title": "SGLDet: Spectral-aware Global-Local Dynamic Modeling for Multispectral Aerial Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "光谱感知的全局-局部动态建模用于光谱-空间航空目标检测",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2610.32768v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2610.32768v1-scdm-htd-spectral-wise-conditional-diffusion-model-for-hyperspectral-target-detection",
+      "title": "SCDM-HTD: Spectral-Wise Conditional Diffusion Model for Hyperspectral Target Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "基于生成式建模的高光谱目标检测",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2611.02364v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2611.02364v1-spectral-spatial-vision-test-time-training-for-hyperspectral-image-classification",
+      "title": "Spectral-spatial vision test-time training for hyperspectral image classification",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "有限标注下的高光谱光谱-空间表示与分类",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2611.06195v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2611.06195v1-annotator-free-object-detection-via-foundation-model-collaboration",
+      "title": "Annotator-Free Object Detection via Foundation Model Collaboration",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "无需人工标注的目标检测，借助基础模型协作降低标注依赖",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "2612.36264v1",
+      "route": "20251225-20261224-starter-hsi-fsod/2612.36264v1-manioov-dual-sided-manifold-learning-for-few-shot-out-of-vocabulary-object-detection",
+      "title": "ManiOOV: Dual-Sided Manifold Learning for Few-Shot Out-of-Vocabulary Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "少样本目标检测与有限标注，但设定为开放词表",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "aaai-2025-32472",
+      "route": "conference/aaai-2025/aaai-2025-32472-multispectral-pedestrian-detection-with-sparsely-annotated-label",
+      "title": "Multispectral Pedestrian Detection with Sparsely Annotated Label",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "多光谱影像中稀疏标注条件下的目标检测",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "aaai-2025-33020",
+      "route": "conference/aaai-2025/aaai-2025-33020-as-pseudo-label-free-as-possible-leveraging-adaptive-feature-generation-for-sparsely-annotated-object-detection",
+      "title": "As Pseudo-Label Free as Possible: Leveraging Adaptive Feature Generation for Sparsely Annotated Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "稀疏标注目标检测与特征生成",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    },
+    {
+      "paper_id": "cvpr-2025-zhang-open-world-objectness-modeling-unifies-novel-object-detection-cvpr-2025-paper",
+      "route": "conference/cvpr-2025/cvpr-2025-zhang-open-world-objectness-modeling-unifies-novel-object-detection-cvpr-2025-paper-open-world-objectness-modeling-unifies-novel-object-detection",
+      "title": "Open-World Objectness Modeling Unifies Novel Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "以类无关目标性建模应对标注不足下的新类泛化",
+      "first_seen_at": "2026-12-25T07:45:13.215417+00:00",
+      "updated_at": "2026-12-25T07:45:13.215417+00:00"
+    }
+  ]
+}

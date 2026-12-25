@@ -1,0 +1,775 @@
+Title: Physics-Aligned Spectral Mamba: Decoupling Semantics and Dynamics for Few-Shot Hyperspectral Target Detection
+
+URL Source: https://arxiv.org/pdf/2604.05562v1
+
+Published Time: Fri, 11 Dec 2026 20:06:27 GMT
+
+Number of Pages: 12
+
+Markdown Content:
+1
+
+# Physics-Aligned Spectral Mamba: Decoupling Semantics and Dynamics for Few-Shot Hyperspectral Target Detection 
+
+Luqi Gong , Student Member, IEEE, Qixin Xie , Yue Chen , Ziqiang Chen , Fanda Fan , Member, IEEE, 
+
+Shuai Zhao , Member, IEEE, and Chao Li , Member, IEEE 
+
+Abstract —Meta-learning facilitates few-shot hyperspectral tar-get detection (HTD), but adapting deep backbones remains challenging. Full-parameter fine-tuning is inefficient and prone to overfitting, and existing methods largely ignore the frequency-domain structure and spectral band continuity of hyperspectral data, limiting spectral adaptation and cross-domain generaliza-tion. To address these challenges, we propose SpecMamba, a parameter-efficient and frequency-aware framework that decou-ples stable semantic representation from agile spectral adap-tation. Specifically, we introduce a Discrete Cosine Transform Mamba Adapter (DCTMA) on top of frozen Transformer rep-resentations. By projecting spectral features into the frequency domain via DCT and leveraging Mamba’s linear-complexity state-space recursion, DCTMA explicitly captures global spectral dependencies and band continuity while avoiding the redundancy of full fine-tuning. Furthermore, to address prototype drift caused by limited sample sizes, we design a Prior-Guided Tri-Encoder (PGTE) that allows laboratory spectral priors to guide the optimization of the learnable adapter without disrupting the stable semantic feature space. Finally, a Self-Supervised Pseudo-Label Mapping (SSPLM) strategy is developed for test-time adaptation, enabling efficient decision boundary refinement through uncertainty-aware sampling and dual-path consistency constraints. Extensive experiments on multiple public datasets demonstrate that SpecMamba consistently outperforms state-of-the-art methods in detection accuracy and cross-domain gener-alization. 
+
+Index Terms —Hyperspectral target detection, meta-learning, contrastive learning, episode training 
+
+I. Introduction 
+
+# HYPERSPECTRAL imaging (HSI) provides rich spectral measurements that enable fine-grained discrimination of materials beyond what is achievable with conventional RGB imagery [1]. By leveraging the distinctive spectral signatures of target materials, hyperspectral target detection (HTD) aims to identify specific objects of interest embedded in complex and cluttered backgrounds [2]. Such capability has made HTD 
+
+Corresponding authors: Chao Li, Shuai Zhao. Luqi Gong is with the Research Center for Space Computing System, Zhejiang Lab, Hangzhou 311121, China, and also with the State Key Laboratory of Networking and Switching Technology, Beijing University of Posts and Telecommunications, Beijing 100876, China (e-mail: luqi@zhejianglab.org). Qixin Xie, Yue Chen, Ziqiang Chen, and Chao Li are with the Research Center for Space Computing System, Zhejiang Lab, Hangzhou 311121, China (e-mail: keshawn.hsieh@zhejianglab.org; chenyue@zhejianglab.org; chenzq@zhejianglab.org; lichao@zhejianglab.org). Fanda Fan is with the Institute of Computing Technology, Chinese Academy of Sciences, Beijing 100190, China (e-mail: fanfanda@ict.ac.cn). Shuai Zhao is with the State Key Laboratory of Networking and Switching Technology, Beijing University of Posts and Telecommunications, Beijing 100876, China (e-mail: zhaoshuaiby@bupt.edu.cn). Traditional Paradigm:Direct Spectral Modeling       
+
+> (Challenges: Domain Shift, Implicit Structure, Instability)
+> Proposed Paradigm: Frequency-Conditioned & Prior-Aligned Learning
+> (Solutions: Frequency Awareness, Spectral Continuity,Explicit Alignment)
+> Pretrained Transformer
+> Backbone
+> Original Spectral Domain
+> (Spectral domain shift across scenes)
+> Ambiguous Target
+> Detection
+> DCT-Mabmba Adapter
+> (Frequency-Conditioned
+> Representation)
+> Pretrained Backbone
+> Target
+> Encoder
+> Prior Encoder
+> Shared
+> Encoder
+> Prior-Guided Tri-
+> Encoder
+> Unified Embedding
+> Space Clean Target Map
+> Aligned Spectral
+> Representation
+> Unconstrained
+> Features
+> Hyperspectral Image
+> Cube
+> Hyperspectral Image
+> Cube
+> DCT
+> Low Mid High
+> Frequency Components
+> Mamba-Style
+> SSM
+> ... ...
+> ht-1htht+ 1
+> Iterative Linear
+> Recursion
+> Frequency-aware
+> Re-parameterization
+
+Fig. 1: Motivation of the proposed SpecMamba. Conventional direct spectral modeling often leads to boundary ambiguity, while the proposed frequency-conditioned modeling reorganizes HSI representations in the frequency domain to effectively separate targets from background. 
+
+a critical tool in a wide range of applications, including environmental monitoring, urban analysis, and security-related scenarios [3]. Despite its potential, practical HTD is often conducted under highly constrained conditions. In many real-world deployments, only a few reference spectral signatures of the target are available, while the observed scenes may vary significantly across sensing platforms, acquisition conditions, and background compositions [4]. As a result, HTD is inher-ently a few-shot and cross-domain problem, where effective detection must be achieved with extremely limited supervision and strong distribution shifts. Recent deep learning methods for HTD typically rely on powerful semantic backbones to learn discriminative repre-sentations from data [5]. In this paradigm, convolutional or transformer-based networks are usually pretrained on source scenes or auxiliary datasets and then adapted to new target scenes through fine-tuning [6]. To alleviate the shortage of annotations, data augmentation [7], metric learning [8], meta-learning, and transfer learning [9], [10] have been widely explored. However, most methods adapt the entire network or a large subset of parameters using only a few target samples [5], which entangles stable semantic representation learning with task-specific adaptation. Under limited supervision, this often leads to overfitting and poor generalization, revealing a conflict between representation stability and adaptation flexibility in 
+
+> arXiv:2604.05562v1 [cs.CV] 7 Apr 2026 2
+
+few-shot HTD [11]. Existing HTD frameworks also remain limited in spectral modeling. As shown in Fig. 1, most deep learning meth-ods [12]–[14] treat hyperspectral data as stacked channels and model them through channel-wise convolutions, spectral atten-tion, or tokenized transformer sequences, often together with spatial interactions [12]. Although effective, these strategies usually encode spectral bands implicitly and do not explicitly exploit the continuity of hyperspectral signatures [15]. In practice, discriminative cues depend not only on individual bands, but also on global spectral shape and long-range wavelength dependency. Neglecting such frequency-domain structure and band continuity can produce noise-sensitive and domain-unstable representations under scarce supervision [14]. This limitation motivates explicit spectral modeling for robust few-shot HTD. These observations suggest that an effective few-shot HTD framework [16], [17] should satisfy three requirements: parameter-efficient adaptation to preserve stable semantics un-der limited supervision; explicit spectral modeling to capture the frequency-domain structure and continuity of hyperspec-tral signatures [18]–[20]; and linear-complexity modeling for high-dimensional spectral sequences. From this perspective, frequency-domain adaptation offers a compact and physically meaningful way to describe global spectral characteristics, while sequential modeling enables efficient long-range de-pendency learning. As shown in Fig. 1, unlike direct spec-tral modeling that often suffers from feature entanglement and boundary ambiguity, the proposed frequency-conditioned paradigm better separates target signatures from background clutter. Motivated by these challenges, we propose SpecMamba ,a parameter-efficient and frequency-aware framework for few-shot HTD. SpecMamba decouples stable semantic representa-tion from task-specific spectral adaptation by using a pretrained Transformer encoder as a frozen semantic backbone and performing adaptation through a lightweight spectral adapter. To explicitly model spectral structure and band continuity, we further introduce a Discrete Cosine Transform Mamba Adapter (DCTMA) , which combines DCT-based frequency representation with Mamba-based state-space modeling for linear-complexity long-range dependency learning. In addi-tion, laboratory spectral priors are incorporated to regularize adapter optimization and improve cross-domain alignment without disturbing the frozen semantic space. During infer-ence, an uncertainty-aware self-supervised refinement strategy is adopted to adjust the decision boundary to the target scene. Extensive experiments show that SpecMamba achieves superior accuracy and robustness in diverse few-shot settings. The main contributions of this article are summarized as follows: 1) We propose the Discrete Cosine Transform Mamba Adapter (DCTMA) , a parameter-efficient spectral adap-tation module that combines DCT-based frequency de-composition with linear-complexity state-space modeling to capture global spectral dependencies and band continuity with low computational cost. 2) We introduce a Prior-Guided Tri-Encoder (PGTE) with a bifurcated alignment mechanism to separate stable seman-tic representation from task-specific spectral adaptation, al-lowing laboratory spectral priors to regularize the learnable adapter and reduce semantic drift in few-shot cross-domain settings. 3) We develop an uncertainty-aware Self-Supervised Pseudo-Label Mapping (SSPLM) strategy for test-time adaptation, which selectively updates the lightweight adapter and detection head under a parameter-freezing scheme to improve robustness in cluttered target scenes. 4) Extensive experiments on public HTD benchmarks show that SpecMamba achieves superior detection accuracy and cross-domain generalization, verifying the effectiveness of the proposed frequency-aware and parameter-efficient design. The remainder of this article is organized as follows. Sec-tion II reviews related work. Section III presents the proposed SpecMamba framework. Section IV reports experimental and ablation results on real hyperspectral datasets. Section Vconcludes this article. II. Related Work 
+
+A. Conventional Statistical and Subspace Detectors 
+
+Classical HTD methods are mainly based on statistical hy-pothesis testing and subspace decomposition. Early spectral similarity measures, including spectral angle mapper (SAM) [21] and spectral information divergence (SID) [22], provide fundamental criteria for target discrimination. To suppress background interference, adaptive coherence estimator (ACE) [23] and orthogonal subspace projection (OSP) [24], [25] exploit background covariance or orthogonal subspaces for detection. Another widely used paradigm is constrained energy mini-mization (CEM) [26], [27], which has been extended to hier-archical [28], ensemble-based [29], and kernelized forms [30]. More recent studies further improve robustness to spectral variability through collaborative representation [31], sparse discrimination [32], and hybrid low-rank decomposition [33]. 
+
+B. Deep Learning-based HTD 
+
+Deep learning has significantly advanced HTD [34]–[36] through hierarchical feature extraction. Early methods mainly relied on supervised convolutional networks [37] and au-toencoders [38], while later studies introduced interpretable architectures, such as HTD-IRN [39] and HTD-Net [40]. Transformer-based models, including TSTTD [12] and STTD [41], further improve discrimination by modeling global spec-tral dependencies. To alleviate the demand for labeled samples, weakly super-vised and self-supervised strategies have been widely explored, such as HTDFormer [42], spectral-level contrastive learning [43], and generative masking methods. More recent works incorporate deformable transformers [44], deep-growing net-works with manifold constraints [45], unsupervised momen-tum contrastive learning [46], [47], and adaptive sample gen-eration [9] to enhance discriminative capability under limited supervision. 3
+
+C. Few-shot and Transfer Learning in HTD 
+
+Few-shot learning and transfer learning are essential for HTD, since detectors must generalize from label-rich source domains to data-scarce target scenes under notable distribution shifts. To alleviate such gaps, prior studies have explored sensor-independent learning [48], siamese meta-learning [49], reg-ularized tensor representation [50], and background learning with target suppression constraints [51] to improve generaliza-tion in unseen environments. Nevertheless, most transfer-oriented methods [52] still treat deep backbones as black-box feature extractors. Without explicitly considering the physical consistency of spectral signatures across heterogeneous sensors, they are prone to catastrophic forgetting and overfitting to local background clutter during target-domain adaptation [53]. This limitation highlights the need to decouple stable semantic representation from task-specific spectral adaptation, so as to better balance stability and plasticity. 
+
+D. State Space Models for Hyperspectral Analysis 
+
+State Space Models (SSMs), especially Mamba [54], provide an efficient alternative to Transformers for modeling long-range dependencies. Unlike self-attention with quadratic com-plexity, Mamba employs structured state-space transitions [55] for linear-time sequence modeling, making it well suited to high-dimensional hyperspectral data. For hyperspectral analysis, Mamba can effectively cap-ture global spectral dependencies and band continuity while suppressing redundant information [56], [57]. Its selective scanning mechanism further supports scalable spectral-spatial feature modeling [58], offering a promising solution under limited training data. Recent efforts have also combined state-space modeling with meta-learning [59], [60] to improve feature initialization and adaptation robustness in cross-domain settings. III. METHODOLOGY 
+
+A. Overall Framework 
+
+SpecMamba addresses few-shot HTD under cross-domain spectral shifts. As shown in Fig. 2, it contains two phases: spectral-spatial meta-learning and uncertainty-aware inference. In the first phase, a Transformer encoder FΘ is trained on the source domain to learn a universal prototype space. For the target domain, Θ is transferred and frozen, while a lightweight DCTMA is introduced for adaptation. Its output is split into a perception path for frozen-encoder embedding extraction and an alignment path for PGTE-based physical alignment. In the second phase, SSPLM performs test-time adaptation on the target scene by updating only the adapter and detection head using high-confidence pseudo-labels with weighted pseudo-supervision and self-supervised consistency. 
+
+B. Problem Formulation 
+
+A hyperspectral image is denoted by X ∈ R𝐻 ×𝑊 ×𝐵 , where 𝐻 ×𝑊 
+
+and 𝐵 represent the spatial size and spectral bands, respectively. For each pixel (𝑖, 𝑗 ), we extract a local patch x𝑖, 𝑗 ∈ R𝑠 ×𝑠 ×𝐵 as the basic input unit. Meta-learning is performed on the label-rich base domain D𝑏𝑎𝑠𝑒 using 𝑁 -way 𝐾 -shot episodes. Each task T contains a support set S and a query set Q:
+
+S = {( x𝑠 𝑘 , 𝑦 𝑠 𝑘 )} 𝑁 ×𝐾 𝑘 =1 , Q = {( x𝑞 𝑚 , 𝑦 𝑞 𝑚 )} 𝑀 𝑞 
+
+> 𝑚 =1
+
+, (1) where 𝐾 is the number of support samples per class. The objective is to learn encoder parameters Θ such that query samples are classified by similarity to support prototypes, yielding a class-agnostic metric space. In the target domain 
+
+D𝑡 𝑎𝑟 𝑔𝑒𝑡 , we are given a target image X𝑡 and a small set of clean target spectra T𝑝𝑟𝑖𝑜𝑟 = {t𝑘 }𝐾 𝑘 =1, without background labels. Unlike the multi-class setting in D𝑏𝑎𝑠𝑒 , the target task is binary detection, and binary pseudo-episodes are constructed via the rebalanced pseudo-labeling strategy in Section III-F. 
+
+C. Frequency-Aware Spectral-Spatial Modeling via DCTMA 
+
+Extracting robust features for few-shot HTD faces two con-tradictory hurdles: (1) Spectral Redundancy : HSI bands are highly correlated, where discriminative absorption features are often submerged in noise; (2) Computational Cost : Capturing global spatial context usually requires heavy computations. To resolve this, we propose the Discrete Cosine Transform Mamba Adapter (DCTMA), an architecture that unifies frequency-domain spectral analysis with linear-complexity spatial state-space modeling. 
+
+1) Frequency-Domain Spectral Decomposition 
+
+Directly processing raw spectral curves often leads to overfitting due to high inter-band correlation and noise. We propose to re-parameterize the spectral profile into the frequency domain, explicitly separating the background continuum from fine-grained material signatures. Given a spectral-spatial patch 
+
+x𝑖 ∈ R𝑠 ×𝑠 ×𝐵 centered at the 𝑖 -th pixel, we first flatten its spatial dimensions to obtain a spectral-dominant sequence ¯ x𝑖 ∈ R𝐵 ×𝑠 2
+
+.A 1-D Discrete Cosine Transform (DCT) is applied along the spectral dimension (rows): 
+
+f𝑖 = D ( ¯x𝑖 ) = DCT ( ¯x𝑖 ), f𝑖 ∈ R𝐵 ×𝑠 2
+
+. (2) In the frequency domain, energy compaction properties indicate that smooth background variations are concentrated in low-frequency coefficients, whereas sharp absorption features that are critical for target identification reside in mid- and high-frequency bands. To exploit this structural prior, we partition the frequency spectrum indices I = {1, . . . , 𝐵 } into three disjoint sets via split ratios 0 < 𝜌 𝐿 < 𝜌 𝑀 < 1: 
+
+I𝐿 = {1, . . . , ⌊𝜌 𝐿 𝐵 ⌋} ,
+
+I𝑀 = {⌊ 𝜌 𝐿 𝐵 ⌋ + 1, . . . , ⌊𝜌 𝑀 𝐵 ⌋} , (3) 
+
+I𝐻 = {⌊ 𝜌 𝑀 𝐵 ⌋ + 1, . . . , 𝐵 }.
+
+We then apply hard masking matrices M(𝑔 ) =
+
+diag (𝑚 1, . . . , 𝑚 𝐵 ) for each group 𝑔 ∈ {𝐿, 𝑀, 𝐻 }, where 
+
+𝑚 𝑘 = 1 if 𝑘 ∈ I𝑔 and 0 otherwise. This yields three frequency-specific components f (𝑔 ) 
+
+> 𝑖
+
+= M(𝑔 ) f𝑖 .To capture the distinct semantic information of each band group, we employ a lightweight encoder 𝜓 𝑔 (·) to generate a compact descriptor z(𝑔 ) 
+
+> 𝑖
+
+∈ R𝑑 . This encoding process essentially maps the high-dimensional frequency coefficients to a latent metric space, formulated as: 
+
+z(𝑔 ) 
+
+> 𝑖
+
+= 𝜓 𝑔 (f (𝑔 ) 
+
+> 𝑖
+
+) = Pool 
+
+
+
+𝜎 (W𝑔 f (𝑔 ) 
+
+> 𝑖
+
+)
+
+
+
+, (4) 4Label-rich Dataset             
+
+> Unbalanced
+> Support Set
+> Query Set
+> ...
+> ... 55bcCN55bqCN
+
+II Spectral-Spatial Meta-learning Stage 
+
+Target Dataset             
+
+> Support Set
+> Query Set
+> ...
+> ... 552tC55tqCN
+> Base domain
+> Target domain
+> DCTMamba Adapter
+> Feature Encoder
+> Transformer Encoder Layer
+> Transformer Encoder Layer
+> Transformer Encoder Layer
+> ...
+> Prototype
+> calculation
+> Projection head
+> Classication
+> Tuned Frozen Base Stream Target Stream
+> Unified Feature Space cl Loss
+> Classication Label
+> Priori Guided Triple Encoder
+> BN
+> SSM block
+> BN
+> SSM block
+> Spatial 1 Spectral 1
+> Spatial 2 Spectral 2
+> C
+> Conv  C
+> Feature Encoder
+> Transformer Encoder Layer
+> Transformer Encoder Layer
+> Transformer Encoder Layer
+> ... de Loss
+> Projection head
+> Detection
+
+III Tatget Dataset Inference Stage 
+
+Target Spectrum 
+
+> Feature Encoder
+> Transformer Encoder Layer
+> Transformer Encoder Layer
+> Transformer Encoder Layer
+> ...
+> Protection head
+> Detection
+> Rapid fine-tuning
+> Mapping Layer
+> Testing samples
+> Class prototype
+> Better Feature Space
+> DCTMamba Adapter
+> Argmax
+> Test-time learning self Loss
+
+I Data Processing Stage 
+
+> Mapping Layer
+> Identity Mapping
+> Detection
+> Pseudo-label
+> Encoder Weights
+> Transferred & Frozen
+> Norm
+> Norm
+> MLP
+
++ +
+
+> Attention
+
+Pre-Trained Transformer Encoder Layer 
+
+> Discrete Cosine Scan
+
+DCTMamba Adapter 
+
+> Matmul
+> Matmul
+> K
+> V
+> Q
+> +
+> Softmax
+> Anchor Feature Space
+> Spectral Distribution
+> Alignment
+> Frequency-domain Representation
+> High-confidence Predictions
+> Cross-domain Aligned Feature Space
+> Episodic
+> Sampling
+> Region-based Sampling
+
+Fig. 2: Overview of the proposed SpecMamba framework. It consists of three stages: data processing, dual-stream spectral-spatial meta-learning with DCTMA and PGTE, and target-domain inference with SSPLM. 
+
+where W𝑔 is a learnable projection matrix, 𝜎 (·) denotes the activation function, and Pool (·) represents the global average pooling operation that aggregates information across the spatial tokens. Furthermore, since the importance of each frequency range varies across materials, we introduce an Adaptive Spectral Gating mechanism. An attention vector w𝑎𝑡𝑡 computes the importance scores via Softmax: 
+
+𝛼 (𝑔 )
+
+𝑖 = exp (w⊤
+
+𝑎𝑡𝑡 z(𝑔 )
+
+𝑖 )
+
+Íℎ∈ { 𝐿,𝑀,𝐻 } exp (w⊤
+
+𝑎𝑡𝑡 z(ℎ)
+
+𝑖 ) . (5) The final frequency-aware spectral embedding is the dynamic weighted sum: 
+
+E(𝑠 𝑝𝑒𝑐 )
+
+𝑖 =∑︁ 
+
+𝑔 ∈ { 𝐿,𝑀,𝐻 }
+
+𝛼 (𝑔 )
+
+𝑖 z(𝑔 )
+
+𝑖 . (6) 
+
+2) Linear-Complexity Spatial Modeling via Selective SSM 
+
+While the spectral branch handles material identification, the spatial branch is responsible for structural consistency and clutter suppression. Traditional Transformers scale quadratically with sequence length. We instead leverage the Mamba architec-ture, which relies on Selective State Space Models (SSM) to achieve global receptive fields with linear complexity 𝑂 (𝑁 ), as illustrated in Fig. 3. We reshape the input patch into a flattened spatial token sequence ˆ x𝑖 ∈ R𝑠 2 ×𝐵 . The core of Mamba is a continuous-time system that maps a 1-D input function 𝑥 (𝑡 ) to 𝑦 (𝑡 ) through a hidden state ℎ(𝑡 ):
+
+ℎ′ (𝑡 ) = Aℎ(𝑡 ) + B𝑥 (𝑡 ), 𝑦 (𝑡 ) = Cℎ(𝑡 ). (7) Here, A is the evolution matrix and B, C are projection parameters. To implement this in deep learning, we employ the Zero-Order Hold (ZOH) discretization rule with a dynamic timescale parameter Δ. The discretized system parameters are derived as follows: 
+
+A = exp (ΔA), (8) 
+
+B = (ΔA)−1 (exp (ΔA) − I) · ΔB. (9) The recurrence relation for the spatial token sequence at step 𝑡 
+
+becomes: 
+
+h𝑡 = Ah 𝑡 −1 + Bˆx𝑖,𝑡 , y𝑡 = Ch 𝑡 . (10) Crucially, the timescale Δ is input-dependent, allowing the model to selectively focus on relevant spatial tokens while ignoring irrelevant clutter. By scanning the spatial sequence through this mechanism, we obtain a global context-aware representation E(𝑠 𝑝𝑎 )
+
+𝑖 = Mamba ( ˆx𝑖 ).
+
+3) Cross-Gated Modality Fusion 
+
+Spectral features E(𝑠 𝑝𝑒𝑐 )
+
+𝑖 and spatial features E(𝑠 𝑝𝑎 )
+
+𝑖 offer complementary views. To ensure coherent integration, we propose a Cross-Gated Interaction module where each modality modulates the other. Let ˜ E(𝑠 𝑝𝑒𝑐 )
+
+𝑖 and ˜ E(𝑠 𝑝𝑎 )
+
+𝑖 denote the projected features broadcasting to compatible dimensions. The refined representations are computed via reciprocal modulation: 
+
+H(𝑠 𝑝𝑒𝑐 )
+
+𝑖 = ˜E(𝑠 𝑝𝑒𝑐 )
+
+𝑖 ⊙ 𝜎 
+
+
+
+W𝑠 𝑝𝑎 →𝑠 𝑝𝑒𝑐 ˜E(𝑠 𝑝𝑎 )
+
+𝑖 
+
+
+
+, (11) 
+
+H(𝑠 𝑝𝑎 )
+
+𝑖 = ˜E(𝑠 𝑝𝑎 )
+
+𝑖 ⊙ 𝜎 
+
+
+
+W𝑠 𝑝𝑒𝑐 →𝑠 𝑝𝑎 ˜E(𝑠 𝑝𝑒𝑐 )
+
+𝑖 
+
+
+
+, (12) where ⊙ is the element-wise product and 𝜎 is the Sigmoid function. This mechanism enables the spatial context to suppress spectral features in regions with high noise (e.g., boundaries). Finally, we define the DCTMA output as the fused adapter feature h𝑎𝑑𝑎 𝑖 :
+
+h𝑎𝑑𝑎 𝑖 = 𝜙 𝑓 𝑢𝑠𝑒 
+
+
+
+[H(𝑠 𝑝𝑒𝑐 )
+
+𝑖 , H(𝑠 𝑝𝑎 )
+
+𝑖 ]
+
+
+
+. (13) This embedding h𝑎𝑑𝑎 𝑖 serves as the robust spectral-spatial foundation for the entire framework. As illustrated in the system architecture, the data flow bifurcates at this point: 
+
+h𝑎𝑑𝑎 𝑖 is simultaneously fed into the Prior-Guided Tri-Encoder (PGTE) for physically consistent metric learning (Section III-D) 5Sum     
+
+> Output
+> Low Frequency Conponent Middle Frequency
+> Conponent
+> High Frequency
+> Conponent 1cos[ () ] 2
+> nxnkB
+> 
+
+
+
+State Representation Updates During Training 
+
+> Background trends
+> Target info
+
+State Transition Matrix 
+
+> Sum
+
+SSM: Mamba-based State Space Model 
+
+> DCT along Spectral Dimension
+> Discriminative
+> features
+> Context-aware Representation Spectral-Sequence
+
+Zoom-in 
+
+Skip Connection 
+
+> Frequency-conditioned Sequence Linear Projection
+> Gating Mechanism Linear Projection
+> Skip Connection
+
+×    
+
+> State-Space Recurrence
+> xk= Ax k-1 + Bu k
+> yk= Cx k+ Du k
+> Models Long-Range Spectral Dependencies
+> SSM Output
+
+DCT  
+
+> Frequency-aware Decomposition Internal Structure of the SSM
+
+×
+
+Fig. 3: Detailed architecture of the selective SSM in the DCTMA module. It combines DCT-based frequency decomposition with Mamba-based state-space modeling to capture long-range spectral dependencies and suppress background clutter. 
+
+and the Feature Encoder for semantic detection tasks (Section III-F), establishing our proposed dual-path design. 
+
+D. Physically Consistent Metric Learning via PGTE 
+
+In standard few-shot detection, class prototypes are constructed solely by averaging the support set embeddings. However, in real-world HTD, support samples are often few and contam-inated by noise, leading to prototype drift . To rectify this, we propose the Prior-Guided Tri-Encoder (PGTE), which introduces a laboratory-measured clean spectrum as a physical anchor to guide the adaptation of the DCTMA. For a target category 𝑐 , let t𝑝𝑟𝑖𝑜𝑟 denote its clean physical spectral signature (retrieved from a spectral library T𝑝𝑟𝑖𝑜𝑟 ). As shown in the system architecture, the PGTE operates through a tri-branch design:  
+
+> •
+
+Prior Encoder ( E𝑝 ): A multi-layer perceptron (MLP) that maps the physical signature t𝑝𝑟𝑖𝑜𝑟 into a stable anchor embedding e𝑝𝑟𝑖𝑜𝑟 = E𝑝 (t𝑝𝑟𝑖𝑜𝑟 ). 
+
+> •
+
+Alignment Encoder ( E𝑎 ): A learnable projection head that takes the bifurcated DCTMA output h𝑎𝑑𝑎 𝑖 (from the Alignment Path defined in Sec. III-C) as input. This branch aims to map the adapted features to the same metric space as the prior.  
+
+> •
+
+Frozen Backbone ( F𝑓 𝑟 𝑜𝑧𝑒𝑛 ): Represents the main semantic branch used for final inference, extracting e𝑖 from the Perception Path. 
+
+1) Prior-Driven Prototype Rectification 
+
+To ensure the learned DCTMA features respect physical reality, we impose a Physical Consistency Constraint (L𝑝ℎ𝑦 ). This loss minimizes the distance between the adapted support features and the physical anchor: 
+
+L𝑝ℎ𝑦 = 1
+
+𝐾 
+
+> 𝐾
+
+∑︁ 
+
+> 𝑘 =1
+
+E𝑎 (h𝑎𝑑𝑎 𝑘 ) − e𝑝𝑟𝑖𝑜𝑟  
+
+> 22
+
+. (14) Crucially, since E𝑎 connects directly to the DCTMA output 
+
+h𝑎𝑑𝑎 𝑘 , this loss allows gradients to bypass the frozen backbone and directly update the DCTMA parameters Θ𝐷𝐶𝑇 𝑀 𝐴 , forcing the adapter to align the raw data distribution with the physical prior. Simultaneously, we construct a Rectified Prototype p 𝑐 for inference. Instead of relying solely on noisy support samples, we fuse the data-driven prototype with the physical anchor using a smooth balancing coefficient 𝜆 :
+
+p𝑐 = 𝜆 · 1
+
+𝐾 
+
+> 𝐾
+
+∑︁ 
+
+> 𝑘 =1
+
+F𝑓 𝑟 𝑜𝑧𝑒𝑛 (h𝑎𝑑𝑎 𝑘 ) + ( 1 − 𝜆 ) · e𝑝𝑟𝑖𝑜𝑟 . (15) This ensures the prototype remains robust even when support samples are heavily contaminated. 
+
+E. Dual-Task Optimization Objective 
+
+To learn a feature space that is both semantically discriminative (from Base Domain) and task-adaptive (for Target Domain), we employ a dual-task optimization strategy comprising two dedicated heads. 
+
+1) Classification Loss ( 𝐿𝑜𝑠𝑠 𝑐𝑙 )
+
+On the Base Stream , the model learns general spectral seman-tics. We attach a Classification Head (a linear layer W𝑐𝑙𝑠 ) to the output of the trainable backbone e𝑖 . The objective is to maximize the separability among 𝑁 base categories via Cross-Entropy Loss: 
+
+𝐿𝑜𝑠𝑠 𝑐𝑙 = −∑︁ 
+
+> 𝑖 ∈ Q 𝑏𝑎𝑠𝑒
+
+log exp (w⊤ 
+
+> 𝑦 𝑖
+
+e𝑖 )
+
+Í𝑁 𝑗 =1 exp (w⊤ 
+
+> 𝑗
+
+e𝑖 ) . (16) This loss prevents feature collapse and ensures the backbone FΘ
+
+learns a discriminative manifold. 
+
+2) Detection Loss ( 𝐿𝑜𝑠𝑠 𝑑𝑒 )
+
+On the Target Stream , the goal shifts to binary discrimination (Target vs. Background). We attach a Detection Head (a binary classifier w𝑑𝑒𝑡 ) to the output of the frozen backbone. Since ground-truth labels are unavailable, we utilize high-confidence pseudo-labels ˆ 𝑦 𝑖 ∈ { 0, 1} generated by the rectified prototypes. 6
+
+The loss is formulated as Binary Cross-Entropy (BCE): 
+
+𝐿𝑜𝑠𝑠 𝑑𝑒 = −∑︁ 
+
+> 𝑖 ∈ Q 𝑡 𝑎𝑟𝑔𝑒𝑡
+
+[ ˆ𝑦 𝑖 log (𝑃 𝑖 ) + ( 1 − ˆ𝑦 𝑖 ) log (1 − 𝑃 𝑖 )] ,
+
+(17) where 𝑃 𝑖 = 𝜎 (w⊤ 
+
+> 𝑑𝑒𝑡
+
+e𝑖 ) is the predicted target probability. This objective fine-tunes the DCTMA and Detection Head to suppress background clutter in the specific target scene. 
+
+3) Total Objective 
+
+The framework is trained in an end-to-end meta-learning manner. The total objective is a weighted sum of the semantic, detection, and physical constraints: 
+
+L𝑡𝑜𝑡 𝑎𝑙 = 𝐿𝑜𝑠𝑠 𝑐𝑙 + 𝛽𝐿𝑜𝑠𝑠 𝑑𝑒 + 𝛾 L𝑝ℎ𝑦 , (18) where 𝛽 and 𝛾 are hyperparameters that balance the trade-off between semantic generalization, task specificity, and physical consistency. 
+
+F. Uncertainty-Aware Adaptation via SSPLM 
+
+Although the meta-trained SpecMamba learns transferable features, direct inference on the target domain D𝑡 𝑎𝑟 𝑔𝑒𝑡 is still affected by domain shifts caused by atmospheric variation and sensor discrepancy. To alleviate this without ground-truth an-notations, we propose Self-Supervised Pseudo-Label Mapping 
+
+(SSPLM), which performs rapid test-time adaptation (TTA) by refining pseudo-labels and updating lightweight adapter modules. 
+
+1) High-Confidence Pseudo-Label Generation 
+
+Given the target hyperspectral image X𝑡 and the rectified prototype p𝑐 obtained by PGTE, we first compute a coarse similarity map S ∈ R𝐻 ×𝑊 . For pixel 𝑖 , the similarity score is defined by cosine similarity: 
+
+𝑠 𝑖 = (e𝑖 )⊤p𝑐 
+
+∥e𝑖 ∥∥ p𝑐 ∥ , (19) where e𝑖 is the embedding extracted by the frozen backbone. To reduce error accumulation from noisy predictions, we adopt a Region-based Uncertainty Sampling strategy with thresholds 𝜏 𝑛𝑒𝑔 and 𝜏 𝑝𝑜𝑠 . Pixels with 𝑠 𝑖 > 𝜏 𝑝𝑜𝑠 are assigned to the positive pseudo-set Ω𝑝𝑜𝑠 , while those with 𝑠 𝑖 < 𝜏 𝑛𝑒𝑔 
+
+form the negative pseudo-set Ω𝑛𝑒𝑔 . Pixels within the uncertainty interval are discarded to avoid unstable updates. The pseudo-label ˆ 𝑦 𝑖 is set to 1 for Ω𝑝𝑜𝑠 and 0 for Ω𝑛𝑒𝑔 .
+
+2) Spectral-Spatial Hybrid Augmentation 
+
+To regularize learning on limited pseudo-labeled samples, we construct augmented views using a hybrid transformation T (·) 
+
+that includes:  
+
+> •
+
+Spatial Transformation : random rotation ( 𝑘 · 90 ◦) and flipping;  
+
+> •
+
+Spectral Perturbation : additive Gaussian noise 𝜖 ∼N ( 0, 𝛿 2).For each selected sample x𝑖 , an augmented view is generated as ˜x𝑖 = T ( x𝑖 ), encouraging invariance to task-irrelevant perturbations. 
+
+3) Dual-Constraint Adaptation Objective 
+
+During inference, we adopt a parameter-efficient fine-tuning strategy by freezing the Feature Encoder and updating only the DCTMA parameters Θ𝐷𝐶𝑇 𝑀 𝐴 and the Detection Head w𝑑𝑒𝑡 .This allows adaptation to the target scene while preserving the meta-learned representation. The optimization is guided by two objectives. 
+
+a) Weighted Pseudo-Supervision ( L𝑤𝑏𝑐𝑒 )
+
+To address the severe class imbalance between background and target pixels, we use a weighted binary cross-entropy loss: 
+
+L𝑤𝑏𝑐𝑒 = −∑︁ 
+
+> 𝑖 ∈Ω
+
+𝜔 𝑖 [ ˆ𝑦 𝑖 log 𝑃 (x𝑖 ) + ( 1 − ˆ𝑦 𝑖 ) log (1 − 𝑃 (x𝑖 ))] ,
+
+(20) where Ω = Ω 𝑝𝑜𝑠 ∪ Ω𝑛𝑒𝑔 , 𝑃 (x𝑖 ) denotes the predicted probabil-ity, and 𝜔 𝑖 is inversely proportional to the class size. 
+
+b) Self-Supervised Consistency ( L𝑠𝑒𝑙 𝑓 )
+
+To exploit unlabeled information, we further impose consis-tency between the predictions of the original sample x𝑖 and its augmented view ˜ x𝑖 :
+
+L𝑠𝑒𝑙 𝑓 =∑︁ 
+
+> 𝑖 ∈Ω
+
+∥𝑃 (x𝑖 ) − 𝑃 ( ˜x𝑖 )∥ 22 . (21) This regularization stabilizes the decision boundary under different perturbations. The final TTA objective over the tunable parameters 
+
+{Θ𝐷𝐶𝑇 𝑀 𝐴 , w𝑑𝑒𝑡 } is min 
+
+> Θ𝐷𝐶𝑇 𝑀 𝐴 ,w𝑑𝑒𝑡
+
+J = L𝑤𝑏𝑐𝑒 + 𝜂 L𝑠𝑒𝑙 𝑓 . (22) After rapid fine-tuning (e.g., 50 iterations), the adapted model produces the final detection map for X𝑡 .IV. EXPERIMENTAL RESULTS AND ANALYSIS 
+
+A. Experimental Setup 1) Datasets and Data Partitioning 
+
+To evaluate the generalization and adaptation ability of Spec-Mamba, we conduct experiments under a source-to-target transfer setting. 
+
+Source Domain ( D𝑏𝑎𝑠𝑒 ): We use the Chikusei dataset, a large-scale aerial hyperspectral image with 128 spectral bands. To balance category distribution for meta-learning, classes with more than 5,000 samples (classes 4, 7, 8, 9, and 14) are excluded. The remaining 14 land-cover categories are used to construct episodic training tasks. The pseudo-color image and corresponding ground-truth map are shown in Fig. 4. 
+
+Target Domain ( D𝑡 𝑎𝑟 𝑔𝑒𝑡 ): For few-shot HTD, we adopt four public benchmarks: Sandiego I , Sandiego II , Cri , and abu-urban-1 . These datasets cover diverse sensing conditions and contain challenging sub-pixel targets in complex backgrounds. Their pseudo-color images and target annotations are shown in Fig. 5. 
+
+> Fig. 4: Pseudo-color image and Ground truth of the Source data (Chikusei). 7
+
+TABLE I: Quantitative comparison of different methods on four HSI datasets HSI Data Set Metric CEM [26] ACE [23] MLSN [61] BLTSC [62] HTD-IRN [63] UEML [53] SelfMTL [64] HTD-Mamba [65] Ours San Diego I AUC ( 𝑃 𝐹 , 𝑃 𝐷 ) ↑ 0.99751 0.99455 0.98844 0.99325 0.99613 0.99597 0.97869 0.99861 0.99927 
+
+AUC ( 𝜏, 𝑃 𝐷 ) ↑ 0.88664 0.98047 0.89927 0.83205 0.65967 0.84379 0.17207 0.95748 0.98220 
+
+AUC ( 𝜏, 𝑃 𝐹 ) ↓ 0.10539 0.07026 0.53271 0.23976 0.01859 0.10251 0.00455 0.14622 0.16227 AUC OA ↑ 1.77877 1.27244 1.35500 1.58554 1.63721 1.73725 1.14622 1.80986 1.81919 
+
+AUC SNPR ↑ 8.41339 11.39553 1.68811 3.47033 35.48498 8.23123 37.86353 6.54818 6.05276 San Diego II AUC ( 𝑃 𝐹 , 𝑃 𝐷 ) ↑ 0.91535 0.94235 0.89938 0.97314 0.94725 0.86952 0.90251 0.97585 0.98915 
+
+AUC ( 𝜏, 𝑃 𝐷 ) ↑ 0.48156 0.96457 0.72291 0.26850 0.43449 0.47790 0.09462 0.51787 0.97598 
+
+AUC ( 𝜏, 𝑃 𝐹 ) ↓ 0.24390 0.04389 0.53119 0.00225 0.07999 0.09076 0.00253 0.09572 0.09592 AUC OA ↑ 1.15301 1.06304 1.09110 1.23938 1.30175 1.25666 0.99460 1.39800 1.86921 
+
+AUC SNPR ↑ 1.97443 1.14302 1.36092 119.21777 5.43172 5.26571 37.47907 5.41028 10.17494 Cri AUC ( 𝑃 𝐹 , 𝑃 𝐷 ) ↑ 0.99987 0.99883 0.71869 0.99904 0.99979 0.99990 0.99989 0.99947 0.99994 
+
+AUC ( 𝜏, 𝑃 𝐷 ) ↑ 0.62624 0.91116 0.74874 0.43837 0.72743 0.83151 0.25272 0.85104 0.93107 
+
+AUC ( 𝜏, 𝑃 𝐹 ) ↓ 0.17643 0.61365 0.60596 0.00581 0.20354 0.06067 0.00289 0.10719 0.10743 AUC OA ↑ 1.44968 1.45634 0.86147 1.43161 1.52368 1.77074 1.25232 1.74332 1.82358 
+
+AUC SNPR ↑ 3.54956 1.48482 1.23562 75.45506 3.57397 13.70510 885.12353 7.93929 8.66653 Urban-1 AUC ( 𝑃 𝐹 , 𝑃 𝐷 ) ↑ 0.52790 0.99168 0.97826 0.95326 0.98283 0.99250 0.98569 0.98169 0.99942 
+
+AUC ( 𝜏, 𝑃 𝐷 ) ↑ 0.49166 0.97965 0.80460 0.93151 0.37311 0.89683 0.35522 0.97296 0.46699 AUC ( 𝜏, 𝑃 𝐹 ) ↓ 0.46146 0.54405 0.17913 0.15514 0.03337 0.09487 0.00894 0.16355 0.00101 
+
+AUC OA ↑ 0.55810 1.42728 1.60372 1.72963 1.32257 1.79446 1.33196 1.79110 1.46541 AUC SNPR ↑ 1.06545 1.80067 4.49169 6.00433 11.18171 19.45329 39.73696 5.94902 464.73765 (a) (b) (c) (d) 
+
+Fig. 5: Dataset image scenes and ground truth. (a) San Diego I. (b) San Diego I. (c) Cir. (d) Urban. 
+
+2) Evaluation Metrics 
+
+We adopt threshold-invariant ROC-based metrics, where 𝑃 𝑑 ,
+
+𝑃 𝑓 , and 𝜏 denote the detection probability, false alarm rate, and threshold, respectively. Besides 𝐴𝑈𝐶 ( 𝑃 𝑓 ,𝑃 𝑑 ) , 𝐴𝑈𝐶 ( 𝜏,𝑃 𝑑 ) , and 
+
+𝐴𝑈𝐶 ( 𝜏,𝑃 𝑓 ) , two additional metrics are used: 
+
+𝐴𝑈𝐶 𝑂 𝐴 = 𝐴𝑈𝐶 ( 𝑃 𝑓 ,𝑃 𝑑 ) + 𝐴𝑈𝐶 ( 𝜏,𝑃 𝑑 ) − 𝐴𝑈𝐶 ( 𝜏,𝑃 𝑓 ) , (23) 
+
+𝐴𝑈𝐶 𝑆 𝑁 𝑃𝑅 = 𝐴𝑈𝐶 ( 𝜏,𝑃 𝑑 )
+
+𝐴𝑈𝐶 ( 𝜏,𝑃 𝑓 )
+
+. (24) Here, 𝐴𝑈𝐶 𝑂 𝐴 measures the overall confidence margin between target and background, while 𝐴𝑈𝐶 𝑆 𝑁 𝑃𝑅 reflects the signal-to-noise probability ratio. ROC curves and target-background boxplots are further provided for visual comparison. 
+
+3) Comparison Methods 
+
+We compare SpecMamba with eight representative methods, including classical detectors CEM [26] and ACE [23], deep learning and meta-learning methods MLSN [61], BLTSC [62], and HTD-IRN [63], as well as recent advanced models UEML [53], SelfMTL [64], and HTD-Mamba [65]. For fairness, all competing methods are implemented with the parameter settings recommended in their original papers. 
+
+4) Implementation Details 
+
+The proposed SpecMamba is implemented in PyTorch and trained on a single NVIDIA RTX 2080Ti GPU. For preprocess-ing, hyperspectral cubes are divided into local spatial-spectral patches with a spatial window size of 5 × 5. In the DCTMA 
+
+module, the frequency partition ratios are set to 𝜌 𝐿 = 0.25 and 
+
+𝜌 𝑀 = 0.60. During meta-training on the source domain, a 10-way 2-shot episodic strategy is adopted. The backbone is trained for 10,000 iterations using AdamW with a learning rate of 1 × 10 −4, weight decay of 1 × 10 −2, and a batch size of 32 episodes. For test-time adaptation on the target domain, the model is optimized for 50 iterations. In the SSPLM module, the uncertainty-aware thresholds are set to the 0.95 quantile for targets ( 𝜏 𝑝𝑜𝑠 ) and the 0.05 quantile for background ( 𝜏 𝑛𝑒𝑔 ). The loss weights are set to 𝛽 = 1.0, 𝛾 = 0.1, and 𝜂 = 0.4, while the physical prior rectification coefficient 𝜆 is fixed at 0.7. 
+
+B. Main Results and Analysis 
+
+The quantitative results on the four benchmark datasets are reported in Table I. Under the 10-way 2-shot cross-domain setting, SpecMamba achieves the best overall performance, especially in terms of 𝐴𝑈𝐶 ( 𝑃 𝑓 ,𝑃 𝑑 ) , 𝐴𝑈𝐶 ( 𝜏,𝑃 𝑑 ) , and 𝐴𝑈𝐶 𝑂 𝐴 . In particular, it obtains the highest 𝐴𝑈𝐶 ( 𝑃 𝑓 ,𝑃 𝑑 ) on all four datasets, demonstrating strong robustness in detecting unseen target materials under limited supervision. On Urban-1, SpecMamba also shows superior background suppression, achieving an 
+
+𝐴𝑈𝐶 𝑆 𝑁 𝑃𝑅 of 464.73765 and a low 𝐴𝑈𝐶 ( 𝜏,𝑃 𝑓 ) of 0.00101 .On San Diego I, San Diego II, and Cri, SpecMamba does not always achieve the lowest 𝐴𝑈𝐶 ( 𝜏,𝑃 𝑓 ) or the highest 𝐴𝑈𝐶 𝑆 𝑁 𝑃𝑅 
+
+compared with sparsity-driven methods such as SelfMTL and BLTSC. This reflects the trade-off between target enhancement and background suppression. While these methods suppress background responses more aggressively, they may also weaken sub-pixel targets, as indicated by their lower 𝐴𝑈𝐶 ( 𝜏,𝑃 𝑑 ) . In contrast, SpecMamba preserves target-related spectral cues through PGTE, leading to higher detection confidence and consistently stronger 𝐴𝑈𝐶 𝑂 𝐴 , which indicates a better overall target-background margin. 8Ground truth CEM ACE MLSN BLTSC UEML HTD-Mamba OUR SelfMTL HTD-IRN 
+
+Fig. 6: Experimental datasets and visualized detection maps of competing methods. 
+
+Fig. 7: ROC curves for each detection method on the four datasets, from left to right: 3-D ROC curves, 2-D ROC curves ( 𝑃 𝐹 , 𝑃 𝐷 ), 2-D ROC curves ( 𝜏, 𝑃 𝐹 ),and 2-D ROC curves ( 𝜏, 𝑃 𝐷 ).
+
+The visual results in Fig. 6 are consistent with the quantitative analysis. Compared with HTD-IRN and MLSN, SpecMamba produces more spatially continuous detection maps with clearer target boundaries. In addition, the DCTMA module suppresses high-frequency noise and reduces the salt-and-pepper artifacts commonly observed in classical detectors such as CEM and ACE. These results verify the effectiveness of the proposed spectral-spatial modeling and cross-gated fusion strategy. 9Sandiego I Sandiego II Cri Urban-1 
+
+Fig. 8: Target–background separation diagrams of competing methods on four datasets. 
+
+Further evidence is provided by the ROC curves in Fig. 7. The 𝑃 𝑑 –𝑃 𝑓 curves of SpecMamba are consistently closer to the top-left corner, indicating higher detection probability at low false alarm rates. Meanwhile, its 𝜏 –𝑃 𝑓 curves drop more rapidly and its 𝜏 –𝑃 𝑑 curves remain more stable over a wide threshold range, demonstrating better background suppression and threshold robustness. Finally, the boxplots in Fig. 8 show that SpecMamba main-tains compact target-score distributions with high medians and clear separation from the background. Although the background range is slightly higher than that of some sparsity-driven methods in several scenes, the larger gap between target and background distributions indicates more reliable decision boundaries for complex real-world environments. V. Conclusion In this article, we have presented SpecMamba, a physics-guided meta-learning framework that addresses the challenge of few-shot hyperspectral target detection through the lens of parameter-efficient adaptation. Unlike conventional methods that rely on black-box fine-tuning, our approach freezes the heavy semantic backbone and introduces a lightweight Discrete Cosine Transform Mamba Adapter (DCTMA). This design achieves linear-complexity modeling of global spectral dependencies by re-conditioning spectral signatures in the frequency domain. To bridge the domain gap, we designed a Prior-Guided Tri-Encoder (PGTE) with a unique bifurcated pathway, allowing physical spectral priors to explicitly steer the alignment of the adapter while preserving the stability of the meta-learned representations. Furthermore, the proposed Self-Supervised Pseudo-Label Mapping (SSPLM) strategy facilitates robust test-time inference by refining decision boundaries via uncertainty-aware sampling and consistency regularization. Extensive ex-periments on multiple public datasets demonstrate that Spec-Mamba significantly outperforms state-of-the-art competitors in both detection accuracy and cross-domain transferability. In future work, we plan to explore domain randomization techniques to further enhance model robustness against open-set targets and extreme atmospheric variabilities in unconstrained environments. References 
+
+[1] D. Zhu, B. Du, M. Hu, Y. Dong, and L. Zhang, “Collaborative-guided spectral abundance learning with bilinear mixing model for hyperspectral subpixel target detection,” Neural Networks , vol. 163, pp. 205–218, 2023. [2] T. Guo, F. Luo, J. Guo, Y. Duan, X. Huang, and G. Shi, “Hyperspectral tar-get detection with target prior augmentation and background suppression-based multidetector fusion,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , vol. 17, pp. 1765–1780, 2024. [3] W. Fang, J. Fan, Y. Zheng, J. Weng, Y. Tai, and J. Li, “Guided real image dehazing using ycbcr color space,” in Proceedings of the AAAI conference on artificial intelligence , vol. 39, no. 3, 2025, pp. 2906–2914. [4] P. Ghamisi, N. Yokoya, J. Li, W. Liao, S. Liu, J. Plaza, B. Rasti, and A. Plaza, “Advances in hyperspectral image and signal processing: A comprehensive overview of the state of the art,” IEEE Geoscience and Remote Sensing Magazine , vol. 5, no. 4, pp. 37–78, 2017. [5] Y. Wang, X. Chen, F. Wang, M. Song, and C. Yu, “Meta-learning based hyperspectral target detection using siamese network,” IEEE Transactions on Geoscience and Remote Sensing , vol. 60, p. 1–13, 2022. [Online]. Available: http://dx.doi.org/10.1109/tgrs.2022.3169970 [6] W. Dong, X. Wu, J. Qu, P. Gamba, S. Xiao, A. Vizziello, and Y. Li, “Deep spatial–spectral joint-sparse prior encoding network for hyperspectral target detection,” Jun 2024. [7] X. Yang, M. Dong, Z. Wang, L. Gao, L. Zhang, and J.-H. Xue, “Data-augmented matched subspace detector for hyperspectral subpixel target detection,” Pattern Recognition , vol. 106, p. 107464, 2020. [8] L. Zhang, L. Zhang, D. Tao, X. Huang, and B. Du, “Hyperspectral remote sensing image subpixel target detection based on supervised metric learning,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 52, no. 8, pp. 4955–4965, 2014. [9] D. Zhu, B. Du, Y. Dong, and L. Zhang, “Target detection with spatial-spectral adaptive sample generation and deep metric learning for hyper-spectral imagery,” IEEE Transactions on Multimedia , vol. 25, pp. 6538– 6550, 2023. [10] D. Shen, X. Ma, W. Kong, J. Liu, J. Wang, and H. Wang, “Hyperspectral target detection based on interpretable representation network,” IEEE Transactions on Geoscience and Remote Sensing , vol. 61, pp. 1–16, 2023. [11] J. Zhao, G. Wang, B. Zhou, J. Ying, and J. Liu, “Exploring an application-oriented land-based hyperspectral target detection framework based on 3d–2d cnn and transfer learning,” EURASIP Journal on Advances in Signal Processing , vol. 2024, no. 1, Mar 2024. [Online]. Available: http://dx.doi.org/10.1186/s13634-024-01136-0 [12] J. Jiao, Z. Gong, and P. Zhong, “Triplet spectralwise transformer network for hyperspectral target detection,” IEEE Trans. Geosci. Remote Sens. ,vol. 61, Art. no. 5519817, 2023. [13] X. He, C. Tang, X. Liu, W. Zhang, Z. Gao, C. Li, S. Qiu, and J. Xu, “Spectral discrepancy and cross-modal semantic consistency learning for object detection in hyperspectral images,” IEEE Transactions on Multimedia , 2025. [14] H. Qin, W. Xie, Y. Li, and Q. Du, “Htd-ts3: Weakly supervised hyperspec-tral target detection based on transformer via spectral–spatial similarity,” 
+
+IEEE Transactions on Neural Networks and Learning Systems , vol. 35, no. 11, pp. 16 816–16 830, 2024. [15] C. Jiao, B. Yang, L. Liu, C. Chen, X. Chen, W. Yang, and L. Jiao, “Semantic modeling of hyperspectral target detection with weak labels,” 
+
+Signal Processing , vol. 209, p. 109016, 2023. [16] Y. Wu, Z. Li, B. Zhao, Y. Song, and B. Zhang, “Transfer learning of spatial features from high-resolution rgb images for large-scale and robust hyperspectral remote sensing target detection,” IEEE Transactions on Geoscience and Remote Sensing , vol. 62, pp. 1–32, 2024. [17] B. Yang, J. Wu, and C. Jiao, “Proxy-enhanced prototype memory network for weakly supervised hyperspectral target detection,” IEEE Transactions on Geoscience and Remote Sensing , vol. 63, pp. 1–14, 2025. [18] Y. Liu, B. Tu, B. Liu, Y. He, J. Li, and A. Plaza, “Spatial–frequency domain transformation for infrared small target detection,” IEEE Transactions on Geoscience and Remote Sensing , vol. 63, pp. 1–16, 2025. [19] X. Zhao, K. Liu, K. Gao, and W. Li, “Hyperspectral time-series target detection based on spectral perception and spatial–temporal tensor decomposition,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 61, pp. 1–12, 2023. [20] P. Liu, T. Xu, H. Chen, S. Zhou, H. Qin, and J. Li, “Spectrum-driven 10 
+
+mixed-frequency network for hyperspectral salient object detection,” IEEE Transactions on Multimedia , vol. 26, pp. 5296–5310, 2024. [21] F. A. Kruse, A. Lefkoff, y. J. Boardman, K. Heidebrecht, A. Shapiro, P. Barloon, and A. Goetz, “The spectral image processing system (SIPS)—interactive visualization and analysis of imaging spectrometer data,” Remote Sens. Environ. , vol. 44, no. 2, pp. 145–163, 1993. [22] C.-I. Chang, “An information-theoretic approach to spectral variability, similarity, and discrimination for hyperspectral image analysis,” IEEE Trans. Inf. Theory , vol. 46, no. 5, pp. 1927–1932, 2000. [23] S. Kraut and L. Scharf, “The cfar adaptive subspace detector is a scale-invariant glrt,” IEEE Trans. Signal Process. , vol. 47, no. 9, pp. 2538–2541, 1999. [24] J. Harsanyi and C.-I. Chang, “Hyperspectral image classification and dimensionality reduction: an orthogonal subspace projection approach,” 
+
+IEEE Trans. Geosci. Remote Sens. , vol. 32, no. 4, pp. 779–785, 1994. [25] C.-I. Chang, “Orthogonal subspace projection (osp) revisited: A compre-hensive study and analysis,” IEEE Trans. Geosci. Remote Sens. , vol. 43, no. 3, pp. 502–518, 2005. [26] Q. Du, H. Ren, and C.-I. Chang, “A comparative study for orthogonal subspace projection and constrained energy minimization,” IEEE Trans. Geosci. Remote Sens. , vol. 41, no. 6, pp. 1525–1529, 2003. [27] C.-I. Chang and D. Heinz, “Constrained subpixel target detection for remotely sensed imagery,” IEEE Trans. Geosci. Remote Sens. , vol. 38, no. 3, pp. 1144–1159, 2000. [28] Z. Zou and Z. Shi, “Hierarchical suppression method for hyperspectral target detection,” IEEE Trans. Geosci. Remote Sens. , vol. 54, no. 1, pp. 330–342, 2015. [29] R. Zhao, Z. Shi, Z. Zou, and Z. Zhang, “Ensemble-based cascaded constrained energy minimization for hyperspectral target detection,” 
+
+Remote Sens. , vol. 11, no. 11, p. 1310, 2019. [30] H. Kwon and N. M. Nasrabadi, “Kernel matched subspace detectors for hyperspectral target detection,” IEEE Trans. Pattern Anal. Mach. Intell. ,vol. 28, no. 2, pp. 178–194, 2006. [31] W. Li, Q. Du, and B. Zhang, “Combined sparse and collaborative representation for hyperspectral target detection,” Pattern Recognition ,vol. 48, no. 12, pp. 3904–3916, 2015. [32] X. Lu, W. Zhang, and X. Li, “A hybrid sparsity and distance-based discrimination detector for hyperspectral images,” IEEE Transactions on Geoscience and Remote Sensing , vol. 56, no. 3, pp. 1704–1717, 2018. [33] M. Wang, Q. Wang, D. Hong, S. K. Roy, and J. Chanussot, “Learning tensor low-rank representation for hyperspectral anomaly detection,” IEEE Transactions on Cybernetics , vol. 53, no. 1, pp. 679–691, 2023. [34] H. Qin, S. Wang, Y. Li, W. Xie, K. Jiang, and K. Cao, “Hyperspectral target detection based on generative self-supervised learning with wavelet transform,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 63, pp. 1–15, 2025. [35] Z. Li, F. Mo, X. Zhao, C. Liu, X. Gong, W. Li, Q. Du, and B. Yuan, “Hyperspectral target detection using diffusion model and convolutional gated linear unit,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 63, pp. 1–13, 2025. [36] H. Qin, S. Wang, Y. Li, W. Xie, K. Jiang, and K. Cao, “A signature-constrained two-stage framework for hyperspectral target detection based on generative self-supervised learning,” IEEE Transactions on Geo-science and Remote Sensing , vol. 63, pp. 1–17, 2025. [37] W. Li, G. Wu, and Q. Du, “Transferred deep learning for hyperspectral target detection,” in Proc. IEEE Int. Geosci. Remote Sens. Symp. , 2017, pp. 5177–5180. [38] G. Zhang, S. Zhao, W. Li, Q. Du, Q. Ran, and R. Tao, “HTD-Net: A deep convolutional neural network for target detection in hyperspectral imagery,” Remote Sens. , vol. 12, no. 9, 2020. [39] D. Shen, X. Ma, W. Kong, J. Liu, J. Wang, and H. Wang, “Hyperspectral target detection based on interpretable representation network,” IEEE Trans. Geosci. Remote Sens. , vol. 61, pp. 1–16, 2023. [40] G. Zhang, S. Zhao, W. Li, Q. Du, Q. Ran, and R. Tao, “Htd-net: A deep convolutional neural network for target detection in hyperspectral imagery,” Remote Sensing , vol. 12, no. 9, 2020. [41] W. Rao, L. Gao, Y. Qu, X. Sun, B. Zhang, and J. Chanussot, “Siamese transformer network for hyperspectral image target detection,” IEEE Trans. Geosci. Remote Sens. , vol. 60, Art. no. 5526419, 2022. [42] Y. Li, H. Qin, and W. Xie, “Htdformer: Hyperspectral target detection based on transformer with distributed learning,” IEEE Trans. Geosci. Remote Sens. , vol. 61, 2023. [43] Y. Wang, X. Chen, E. Zhao, and M. Song, “Self-supervised spectral-level contrastive learning for hyperspectral target detection,” IEEE Trans. Geosci. Remote Sens. , vol. 61, Art. no. 5510515, 2023. [44] Y. Fang, L. Sun, Y. Zheng, and Z. Wu, “Deformable convolution-enhanced hierarchical transformer with spectral-spatial cluster attention for hyperspectral image classification,” IEEE Trans. Image Process. ,vol. 34, pp. 701–716, 2025. [45] J. Shi, T. Wu, A. K. Qin, T. Shao, Y. Lei, and G. Jeon, “Deep-growing neural network with manifold constraints for hyperspectral image classification,” IEEE Trans. Neural Netw. Learn. Syst. , vol. 36, no. 1, pp. 210–221, 2025. [46] Y. Wang, X. Chen, E. Zhao, M. Song, and C. Yu, “An unsupervised mo-mentum contrastive learning based transformer network for hyperspectral target detection,” Remote Sens. , vol. 17, no. 19, pp. 9053–9068, 2024. [47] J. Li, H. Liu, H. Xu, C. Wang, Y. Li, and Q. Du, “Adaptive temperature-driven ternary contrastive autoencoder framework for hyperspectral target detection,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 63, pp. 1–13, 2025. [48] Y. Shi, J. Li, Y. Li, and Q. Du, “Sensor-independent hyperspectral target detection with semisupervised domain adaptive few-shot learning,” IEEE Trans. Geosci. Remote Sens. , vol. 59, no. 8, pp. 6894–6906, 2021. [49] Y. Wang, X. Chen, Y. Fang, M. Song, and C. Yu, “Meta-learning based hyperspectral target detection using siamese network,” IEEE Trans. Geosci. Remote Sens. , vol. 60, 2022. [50] W. Shang, M. Jouni, Z. Wu, Y. Xu, M. D. Mura, and Z. Wei, “Regularized tensor representative coefficient model for hyperspectral target detection,” 
+
+IEEE Geoscience and Remote Sensing Letters , vol. 20, pp. 1–5, 2023. [51] W. Xie, X. Zhang, Y. Yang, K. Li, W. Wang, and Q. Du, “Background learning based on target suppression constraint for hyperspectral target detection,” IEEE J. Sel. Topics Appl. Earth Observ. Remote Sens. , vol. 13, pp. 5887–5897, 2021. [52] S. Feng, X. Wang, R. Feng, F. Xiong, C. Zhao, W. Li, and R. Tao, “Transformer-based cross-domain few-shot learning for hyperspectral target detection,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 63, pp. 1–16, 2025. [53] Q. Liu, Y. Xu, Z. Wu, J. Peng, and Z. Wei, “Unbalanced episode meta-learning with bi-sparse contrastive network for hyperspectral target detection,” Pattern Recognition , vol. 170, p. 112030, 2026. [54] A. Gu and T. Dao, “Mamba: Linear-time sequence modeling with selective state spaces,” arXiv preprint arXiv:2312.00752 , 2023. [55] A. Gu, K. Goel, and C. Re, “Efficiently modeling long sequences with structured state spaces,” arXiv preprint arXiv:2111.00396 , 2021. [56] Y. Jiang, S. Zhang, C. Wang, G. Zhang, M. Tan, B. Du, and X. Shen, “Sedgm: A structure-enhanced spatial–spectral dynamic gating mamba for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing , vol. 63, pp. 1–22, 2025. [57] Y. He, B. Tu, B. Liu, J. Li, and A. Plaza, “3dss-mamba: 3d-spectral-spatial mamba for hyperspectral image classification,” IEEE Transactions on Geoscience and Remote Sensing , 2024. [58] Q. Wang, X. Fan, J. Huang, S. Li, and T. Shen, “Spectral–spatial feature extraction network with ssm–cnn for hyperspectral–multispectral image collaborative classification,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , 2024. [59] A. Chakrabarty, G. Wichern, and C. R. Laughman, “Meta-learning of neural state-space models using data from similar systems,” IFAC-PapersOnLine , vol. 56, no. 2, pp. 1490–1495, 2023. [60] F. Xiao, J. Zhang, P. Han, S. Chen, and H. Zhang, “Cascaded state space and contrastive learning for cross-domain few-shot segmentation,” IEEE Transactions on Industrial Informatics , 2025. [61] Y. Wang, X. Chen, F. Wang, M. Song, and C. Yu, “Meta-learning based hyperspectral target detection using siamese network,” IEEE Trans. Geosci. Remote Sens. , vol. 60, Art. no. 5527913, 2022. [62] W. Xie, X. Zhang, Y. Li, K. Wang, and Q. Du, “Background learning based on target suppression constraint for hyperspectral target detection,” IEEE J. Sel. Topics Appl. Earth Observ. Remote Sens. , vol. 13, pp. 5887–5897, 2020. [63] D. Shen, X. Ma, W. Kong, J. Liu, J. Wang, and H. Wang, “Hyperspectral target detection based on interpretable representation network,” IEEE Trans. Geosci. Remote Sens. , vol. 61, Art. no. 5519416, 2023. [64] F. Luo, S. Shi, K. Qin, T. Guo, C. Fu, and Z. Lin, “Selfmtl: Self-supervised meta-transfer learning via contrastive representation for hyperspectral target detection,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 63, pp. 1–13, 2025. [65] D. Shen, X. Zhu, J. Tian, J. Liu, Z. Du, H. Wang, and X. Ma, “Htd-mamba: Efficient hyperspectral target detection with pyramid state space model,” 
+
+IEEE Transactions on Geoscience and Remote Sensing , vol. 63, pp. 1–15, 2025. 11 
+
+Appendix This supplementary material provides additional experimental evidence to complement the main paper. In particular, we further analyze the proposed SpecMamba from two aspects: 1) parameter sensitivity under the 10-way 2-shot protocol, including contextual, adaptation, and optimization-related hy-perparameters; and 2) ablation studies on the core modules and internal design choices. These results provide a more complete understanding of the robustness and effectiveness of the proposed framework, and further support the conclusions drawn in the main text. Unless otherwise specified, all experimental settings follow those in the main paper. To further evaluate the robustness of SpecMamba, we con-duct a systematic sensitivity analysis on key hyperparameters involved in physical guidance, frequency decomposition, and test-time adaptation. 
+
+A. Sensitivity of Contextual and Adaptation Parameters 
+
+Fig. 9 illustrates the sensitivity of four important parameters that govern physical prior guidance and test-time adaptation.  
+
+> •
+
+Physical Prior Weight ( 𝜆 ): As shown in Fig. 9(a), the performance reaches its optimum when 𝜆 ≈ 0.7, indicating that laboratory spectral priors effectively alleviate prototype drift in the 2-shot setting.  
+
+> •
+
+Adaptation Iterations: Fig. 9(b) shows that SpecMamba converges rapidly within about 50 iterations. On the chal-lenging San Diego-II dataset, the performance stabilizes around 0.989, demonstrating the efficiency of the lightweight adaptation strategy.  
+
+> •
+
+Spatial Context ( 𝑠 × 𝑠 ): As shown in Fig. 9(c), a 5 × 5 patch achieves the best trade-off between local target localization and contextual modeling. Larger windows introduce more heterogeneous background information and slightly degrade detection performance.  
+
+> •
+
+Consistency Weight ( 𝜂 ): Fig. 9(d) shows a clear convex trend, with the best performance achieved at 𝜂 = 0.4. This suggests that a moderate consistency constraint is beneficial for balancing pseudo-label supervision and self-supervised regularization. 
+
+B. Analysis of Frequency Partition Ratios 
+
+The performance of the proposed Discrete Cosine Transform Mamba Adapter (DCTMA) depends on how spectral coefficients are partitioned into low-, mid-, and high-frequency components. To study this effect, we evaluate different combinations of the low-frequency boundary 𝜌 𝐿 and the mid-frequency boundary 
+
+𝜌 𝑀 , as reported in Table II. The results show that the best performance is consistently obtained at 𝜌 𝐿 = 0.25 and 𝜌 𝑀 = 0.60 across all datasets. For example, the corresponding AUC values on AV-I and Urban-1 reach 0.9936 and 0.9994 , respectively. This observation is consistent with the physical energy distribution of hyperspectral signatures: low-frequency coefficients mainly describe smooth background continua, while discriminative target-related ab-sorption patterns are concentrated in the mid-frequency range. In contrast, using a larger low-frequency range (e.g., 𝜌 𝐿 = 0.35) 
+
+> Fig. 9: Fig. S1. Sensitivity analysis of SpecMamba with respect to four key parameters on the four benchmark datasets.
+
+suppresses more informative fine-grained components and leads to a slight performance drop.                            
+
+> TABLE II: Table S1. Sensitivity analysis of frequency partition ratios ( 𝜌 𝐿 , 𝜌 𝑀 )in the DCTMA module (AUC).
+> 𝜌 𝐿 𝜌 𝑀 AV-I AV-II Cri Urban-1
+> 0.20 0.50 0.9894 0.9821 0.9968 0.9912
+> 0.25 0.60 0.9936 0.9891 0.9997 0.9994
+> 0.30 0.65 0.9921 0.9862 0.9989 0.9982 0.35 0.70 0.9897 0.9815 0.9961 0.9954
+
+C. Joint Sensitivity of Thresholds and Loss Weights 
+
+We further analyze the joint effects of pseudo-label confidence thresholds and optimization weights, as shown in Fig. 10. Fig. 10(a) presents the sensitivity of the positive and neg-ative confidence thresholds, 𝜏 𝑝𝑜𝑠 and 𝜏 𝑛𝑒𝑔 . The combination 
+
+0.95/0.05 yields the best overall performance, indicating that this setting provides an appropriate uncertainty margin for reliable pseudo-label selection. Among the evaluated datasets, 
+
+Cri shows the lowest sensitivity to threshold variation, with its AUC remaining close to 1.0 even under less strict settings, which reflects the high spectral purity and separability of its targets. Fig. 10(b) reports the joint sensitivity of the classification loss weight 𝛽 and the physical consistency weight 𝛾 through a 10 × 10 grid search. The performance forms a stable high-response region centered around (𝛽 = 1.0, 𝛾 = 0.1), where the peak AUC on Urban-1 reaches 0.9994. The rapid degradation as 𝛽 → 0 indicates that semantic discrimination remains the primary driving factor for detection, whereas the relatively smooth variation along 𝛾 suggests that the physical prior acts as a robust corrective constraint over a broad range. To further validate the necessity and internal design of the proposed SpecMamba , we provide additional ablation studies in this supplementary material. Specifically, we first examine the contributions of the three core modules, namely DCTMA ,
+
+PGTE , and SSPLM , and then analyze several fine-grained design choices within DCTMA and SSPLM. For brevity, San 12 (b) (a) 
+
+> Fig. 10: Fig. S2. Sensitivity analysis of pseudo-label confidence thresholds and joint loss weights in SpecMamba.
+
+Diego I and San Diego II are denoted as AV-I and AV-II ,respectively. 
+
+D. Effectiveness of Core Modules 
+
+We evaluate four variants under the 10-way 2-shot protocol to isolate the contributions of the three key modules. The results are reported in Table III.                               
+
+> TABLE III: Table S2. Ablation analysis of the core components (AUC) across four benchmark datasets.
+> Variant DCTMA PGTE SSPLM AV-I AV-II Cri Urban-1
+> Case 1 ✓0.9886 0.9673 0.9876 0.9876 Case 2 ✓0.9936 0.9718 0.9877 0.9682 Case 3 ✓✓0.9864 0.9731 0.9886 0.9832
+> Ours ✓✓✓0.9992 0.9891 0.9999 0.9994
+
+The results in Table III show that each module contributes to the final performance. 
+
+DCTMA. Case 1 demonstrates that the frequency-aware spectral-spatial adapter already provides a strong baseline by suppressing noise and improving spectral representation quality. 
+
+PGTE. Compared with Case 1, Case 2 confirms that the laboratory prior serves as an effective anchor in the 2-shot setting, alleviating prototype drift caused by noisy support samples. When DCTMA and PGTE are combined (Case 3), the model becomes more stable overall, although slight optimization competition may still occur on certain data distributions such as AV-I. 
+
+SSPLM. The full model achieves the best results on all datasets, indicating that rapid test-time adaptation is essential for aligning the detector to the target-background distribution of each query scene and refining the decision boundary under domain shift. 
+
+E. Analysis of Module Design Details 
+
+We further investigate the internal design choices of DCTMA and SSPLM. The corresponding results are listed in Table IV.               
+
+> TABLE IV: Table S3. Analysis of module design details (AUC).
+> Module Sub-Strategy AV-II Urban-1
+> DCTMA w/o Freq. Masking 0.9745 0.9812
+> Multi-Freq Partition 0.9891 0.9994
+> SSPLM Only Spatial Aug. 0.9812 0.9904 Only Spectral Aug. 0.9834 0.9921
+> Hybrid Aug. 0.9891 0.9994
+
+Impact of frequency masking in DCTMA. Removing explicit frequency masking leads to performance drops on both AV-II and Urban-1. This verifies that high-frequency coefficients contain non-negligible sensor noise, which can interfere with material-specific discrimination if not properly separated. The proposed multi-frequency partition better preserves reliable mid-frequency absorption information for detection. 
+
+Effectiveness of hybrid augmentation in SSPLM. Using only spatial or only spectral augmentation degrades the per-formance compared with the full hybrid strategy. Spatial aug-mentation improves robustness to geometric disturbance, while spectral perturbation reduces sensitivity to non-discriminative intensity variation. Their combination provides stronger reg-ularization during test-time adaptation and results in the best detection accuracy.

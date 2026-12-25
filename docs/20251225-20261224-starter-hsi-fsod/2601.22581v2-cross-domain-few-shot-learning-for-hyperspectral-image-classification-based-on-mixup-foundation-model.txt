@@ -1,0 +1,1111 @@
+Title: Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+URL Source: https://arxiv.org/pdf/2601.22581v2
+
+Published Time: Fri, 11 Dec 2026 23:36:55 GMT
+
+Number of Pages: 25
+
+Markdown Content:
+# Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model 
+
+Naeem Paeedeh a, Mahardhika Pratama a,b ,∗, Ary Shiddiqi b, Zehong Cao a, Mukesh Prasad c and Wisnu Jatmiko d
+
+> a
+
+School of Computer Science and IT, Adelaide University, Adelaide, 5095, South Australia, Australia 
+
+> b
+
+Department of Informatics, Institut Teknologi Sepuluh Nopember, Surabaya, 60111, East Java (Jawa Timur), Indonesia 
+
+> c
+
+University of Technology, Sydney, Australia, Sydney, 2007, New South Wales (NSW), Australia 
+
+> d
+
+Faculty of Computer Science, University of Indonesia, Depok, 16424, West Java (Jawa Barat), Indonesia 
+
+A R T I C L E I N F O 
+
+Keywords :Remote Sensing, Cross-Domain Few-Shot Learning, Few-Shot Learning, Meta-learning, Transfer Learning, Hyperspectral Image, Sustainable Development Goal (SDG). 
+
+A B S T R A C T 
+
+Although cross-domain few-shot learning (CDFSL) for hyper-spectral image (HSI) classifi-cation has attracted significant research interest, existing works often rely on an unrealistic data augmentation procedure in the form of external noise to enlarge the sample size, thus greatly simplifying the issue of data scarcity. They involve a large number of parameters for model updates, being prone to the overfitting problem. To the best of our knowledge, none has explored the strength of the foundation model, having strong generalization power to be quickly adapted to downstream tasks. This paper proposes the MIxup FOundation MOdel (MIFOMO) for CDFSL of HSI classifications. MIFOMO is built upon the concept of a remote sensing (RS) foundation model, pre-trained across a large scale of RS problems, thus featuring generalizable features. The notion of coalescent projection (CP) is introduced to quickly adapt the foundation model to downstream tasks while freezing the backbone network. The concept of mixup domain adaptation (MDM) is proposed to address the extreme domain discrepancy problem. Last but not least, the label smoothing concept is implemented to cope with noisy pseudo-label problems. Our rigorous experiments demonstrate the advantage of MIFOMO, where it beats prior arts with up to 14% margin. The source code of MIFOMO is open-sourced in https://github.com/Naeem-Paeedeh/MIFOMO for reproducibility and convenient further study. 
+
+1. Introduction 
+
+A Hyperspectral image (HSI) plays an important role in the remote sensing (RS) field because it is, unlike RGB images, in the form of 3D data cubes and contains abundant spatial and spectral information revealing unique characteristics of various land covers Landgrebe (2002). It is widely applied across different application domains such as mining, biology, and natural disasters, etc. The challenge of the HSI classification task is to assign a label to each pixel, which incurs high labeling costs. Early approaches to HSI classification problems make use of traditional machine learning methods Samaniego, Bárdossy and Schulz (2008); Melgani and Bruzzone (2004) combined with manual feature extraction techniques. Nonetheless, such approaches are over-dependent on prior knowledge and suffer from significant bottlenecks in handling high-dimensional data such as HSIs. The advent of deep learning (DL) has revolutionized the RS field and has been successful across different RS problems, including the HSI classification problems. In contrast to traditional approaches, the DL methods feature an automatic feature engineering process, making it possible for deep and nonlinear features to be automatically extracted, learned, and classified Chen, Lin, Zhao, Wang and Gu (2014). Various models have been proposed to cope with the HSI classification problems, including CNN Lee and Kwon (2016); Zhao, Zhu and Feng (2022); Zhang, Li and Du (2018), transformer Hong, Han, Yao, Gao, Zhang, Plaza and Chanussot (2021); Wang, Zhang, Du, Zhang and Tao (2023a), graph neural network Liu, Xiao, Yang and Wei (2020); Dong, Liu, Du and Zhang (2022), etc. Nonetheless, the success of DL approaches is attributed to the availability of 
+
+> ∗
+
+Corresponding Author. 
+
+naeem.paeedeh@adelaide.edu.au (N. Paeedeh); dhika.pratama@adelaide.edu.au (M. Pratama); 
+
+ary.shiddiqi@its.ac.id (A. Shiddiqi); jimmy.cao@adelaide.edu.au (Z. Cao); Mukesh.Prasad@uts.edu.au (M. Prasad); 
+
+wisnuj@cs.ui.ac.id (W. Jatmiko) 
+
+> ORCID
+
+(s): 0000-0001-9891-3294 (N. Paeedeh); 0000-0001-6531-5087 (M. Pratama); 0000-0002-8762-3141 (A. Shiddiqi); 0000-0003-3656-0328 (Z. Cao); 0000-0002-7745-9667 (M. Prasad); 0000-0002-0530-7955 (W. Jatmiko) 
+
+N. Paeedeh et al.: Preprint submitted to Elsevier Page 1 of 19 
+
+> arXiv:2601.22581v2 [cs.CV] 7 Apr 2026 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+large datasets hindering their practical applications in the real-world HSI classification problems, imposing prohibitive labeling costs Paeedeh, Pratama, Wibirama, Mayer, Cao and Kowalczyk (2024b). Such an issue has motivated the development of various methods to reduce the labeling cost problem. The semi-supervised learning (SSL) Yao, Chen, Chen, Sun, Xie and Lu (2023); Wei, Zhao, Xu, Zhang and Zhang (2023) and self-supervised learning (SSL) Li, Zhang, Wang, Li, Du, Fang and Chen (2024c); Ma, Tong, Zhou, Yu and Xiao (2023) methods have been proposed in the realm of the HSI classification problems. Although these approaches are capable of reducing the labeling cost to some extent, they call for a lot of samples. It is not well-suited to the HSI classification problem, where the cost of data collection is also expensive. This issue has led to the development of few-shot learning methods Snell, Swersky and Zemel (2017); Sung, Yang, Zhang, Xiang, Torr and Hospedales (2017) for the HSI classification problems. The few-shot learning approach relies on an episodic learning procedure based on the so-called meta-learning approach. That is, the training process is divided into a number of episodes having very few samples, i.e., support and query sets. Such approaches allow to quickly generalize to unseen classes with limited samples because a model is trained to acquire meta-knowledge. Nevertheless, conventional few-shot learning methods aren’t prepared to address the domain shift problem where the source and target domains are drawn from different distributions. This bottleneck is not in line with the fact that data collection of HSIs might be influenced by external factors, e.g., weather, lighting, sensor nonlinearities, etc., causing the issue of domain shifts. Cross-scene HSI classification methods Yang and Crawford (2016); Ma, Mou, Wang, Liu, Geng and Wang (2021); Huang, Peng, SUN, Chen, Du, Ning and Su (2022) are proposed to address the domain shift problem. This approach transfers knowledge of a label-rich domain known as the source domain to a label-scarce domain known as the target domain. The underlying assumption is that there are no labels at all in the target domain, and the presence of domain shifts between the source domain and the target domain. Usually, such approaches are driven by the domain adaptation (DA) method Huang, Peng, Chen, SUN, Du, Ren and Huang (2023b) to align the distributional discrepancies between the source domain and the target domain. The key limitation of the cross-scene HSI classification lies in the closed-set assumption, where the source domain and the target domain share the same label space. Cross-Domain Few-Shot Learning (CDFSL) Zhang, Li, Zhang, Wang, Tao and Du (2022b); Paeedeh, Pratama, Ma’sum, Mayer, Cao and Kowlczyk (2024a) aims to overcome this limitation, where the goal is to cope with the issue of data scarcity and domain shift simultaneously. It goes one step ahead of cross-scene HSI classification method,s where the label space between the source domain and the target domain can be completely different. The CDFSL Paeedeh et al. (2024a) for HSI classification has grown rapidly, where numerous works have been proposed to deal with this problem. Existing works can be categorized into three groups: discrepancy-based methods Li, Zhang, Song, Li and Du (2024a); Hu, He, Zhang and Zhang (2023); Li, He, Liu, Zhang and Li (2024b); Dang, Li, Liu and Zhang (2025); Qin, Yuan, Li, Luo, Yang, Song and Gao (2024a); Zhang et al. (2022b); Qin, Feng, Zhao, Li, Tao and Xiang (2024b); Feng, Zhang, Xi, Zhao, Li and Chanussot (2024), adversarial-based methods Peng, Liu, Tu and Zhang (2023); Shi and Ren (2025); Qin et al. (2024a); Wang, Xu, Wu, Zhan and Wei (2022a); Zhang, Liu, Gong, Li, Wu and Jiang (2023); Ye, Wang, Liu, Zhang and Li (2023); Cao, Zhang, Cheng, Zhao, Li and Dong (2024); Wang, Zhao, Zhao and Song (2024b); Liu, He, Li and Bi (2025); Shi, Zhang, yun Meng, Jia and Jiao (2025b); Zhu, Li, Deng, Guan and Luo (2025) and contrastive-based methods Shi, Liu, Fang, You, Miao and Pun (2025a); Ye, Wang, Sun, Zhang and Li (2024); Huang, tian Yuan, Ren, Hou, li Duan and Yang (2023a); Zhang, Chen, Wang and Wang (2022a); Li et al. (2024c). The discrepancy-based methods are designed to minimize distributional discrepancy between the source domain and the target domain using the discrepancy metrics. The adversarial-based methods utilize the adversarial domain adaptation technique Ganin, Ustinova, Ajakan, Germain, Larochelle, Laviolette, Marchand and Lempitsky (2015), playing the minmax game between the discriminator and generator. The contrastive-based methods apply the idea of contrastive learning to guarantee the compactness of intra-class data and the separability of inter-class data. Nonetheless, existing methods suffer from at least three drawbacks: • Existing methods apply unrealistic data augmentation procedures to enlarge the size of the target domain Wang et al. (2024b). Such an approach greatly simplifies the issue of data scarcity but may be trapped in the out-of-distribution problem. The model performance may be compromised by the problem of sample diversity. In addition, the data augmentation procedure simply follows the RGB image augmentation strategy. The RGB image augmentation strategy might not be compatible with the HSI case. • Existing methods are prone to the issue of overfitting because they involve a large number of trainable parameters. The overfitting issue hinders the generalization aptitude of CDFSL models.   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 2 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+• Very few works have explored the strength of hyperspectral foundation models in the realm of CDFSL for HSI classification problems. The foundation model possesses strong generalization potential, which can be quickly adapted to downstream tasks, thus aligning very well with the spirit of the CDFSL for HSI classification problems. To the best of our knowledge, only Chen, Zhang, Chen, Wang, Liu, Wang, Zhang, Li and Hu (2025) has pioneered the use of a foundation model in the context of CDFSL for HSI classification. However, this method still utilizes the foundation model of the RGB images, hindering their generalization for HSIs. Besides, we propose a new parameter-efficient fine-tuning (PEFT) method, namely coalescent projection (CP), whereas they Chen et al. (2025) are still based on the LoRA method. This paper proposes a mixup foundation model (MIFOMO) for CDFSL of HSI classification problems. MIFOMO is built upon a hyper-spectral foundation model, HyperSIGMA Wang, Hu, Jin, Miao, Yang, Xu, Qin, Ma, Sun, Li, Fu, Chen, Han, Yokoya, Zhang, Xu, Liu, Zhang, Wu, Du, Tao and Zhang (2024a), pretrained in the HyperGlobal-450K dataset containing 450 K HSIs. This goes one step ahead of Chen et al. (2025), still relying on the foundation model of RGB images, dinoV2. To remedy the issue of overfitting, we put forward a novel PEFT technique, namely CP Paeedeh, Pratama, Mayer, Cao and Kowlczyk (2025). That is, only CPs are trainable during the training process, leaving the backbone network frozen. This strategy also allows preservation of the strong generalization power of the foundation model. CP can be seen as a successor of plain prompt Wang, Zhang, Lee, Zhang, Sun, Ren, Su, Perot, Dy and Pfister (2022c), incurring significantly fewer parameters because it relies on a single learnable matrix. In addition, the CP technique is simpler to apply than the plain prompt because there is no need to select the prompt length. Another innovation of MIFOMO lies in the domain adaptation strategy, where the mixup domain adaptation approach Furqon, Pratama, Liu, Habibullah and Do˘ gançay (2024) is put into perspective. This strategy consists of two phases: source domain and intermediate domain, in which the episodic-based meta-learning approach is undertaken. Unlike direct knowledge transfer between the source and target domains, the intermediate domain functions as a bridge between the source and target domains, making seamless knowledge transfer possible because direct domain alignment may be too intricate to perform. Last but not least, the concept of label smoothing is incorporated to combat the noisy pseudo-label problem. That is, pseudo-labels are assigned to the query set of the target domain to prevent the label leakage problem. This paper proposes at least three contributions: 1. This paper proposes the mixup foundation model (MIFOMO) for the CDFSL of HSI classification problems. This approach is unique in respect to state-of-the-art (SOTA) methods because it relies on the PEFT approach, i.e., existing works are based on the discrepancy-based methods, the adversarial-based methods, and the contrastive-based methods. It distinguishes itself from Chen et al. (2025) because of the hyperspectral foundation model and the CP technique. 2. The concept of CP is introduced to adapt the foundation model, namely HyperSIGMA, to the target domain. CP uses a single trainable matrix connecting the key and query projections in the attention map while leaving the backbone network frozen. CP offers very few trainable parameters and is easy to apply because it isn’t dependent on any hyperparameters. We extend Paeedeh et al. (2025) designed for natural images to hyperspectral images here. 3. MIFOMO advances the mixup domain adaptation Furqon et al. (2024) originally designed for unsupervised domain adaptation (UDA) scenarios, i.e., our concern is in the CDFSL of the HSI classification problem here. Moreover, the mixup domain adaptation method is generalized here using the idea of label smoothing to combat the noisy pseudo-label problem when meta-learning the target domain, while the episodic-based meta-learning approach is implemented in the source and intermediate domains. Besides, Furqon et al. (2024) still works on the traditional architecture, whereas we implement such an idea in the context of a foundation model. The remainder of this paper is structured as follows: Section 2 discusses related works, Section 3 outlines our method, MIFOMO, and Section 4 elaborates on experiments and analyses. Last but not least, some concluding remarks are drawn in the last section. 
+
+2. Related Works 
+
+Cross-Domain Few-Shot Learning (CDFSL) for the Hyperspectral Image (HSI) classification problem is meant to address the problem of data scarcity and domain shift in the HSI classification problem. It aims to leverage discriminative information of the label-rich domain (source domain) to solve the HSI classification problem within   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 3 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+the label-scarce domain (target domain). Compared to cross-scene HSI classification problems Yang and Crawford (2016); Ma et al. (2021); Huang et al. (2022),this problem features extreme domain discrepancies where the label spaces between the two domains might be completely disjoint. The CDFSL for HSI classification problems have grown rapidly where existing approaches can be divided into three categories based on how the domain alignment approach is performed: discrepancy-based methods Li et al. (2024a); Hu et al. (2023); Li et al. (2024b); Dang et al. (2025); Qin et al. (2024a); Zhang et al. (2022b); Qin et al. (2024b); Feng et al. (2024), adversarial-based methods Peng et al. (2023); Shi and Ren (2025); Qin et al. (2024a); Wang et al. (2022a); Zhang et al. (2023); Ye et al. (2023); Cao et al. (2024); Wang et al. (2024b); Liu et al. (2025); Shi et al. (2025b); Zhu et al. (2025) and contrastive-based methods Shi et al. (2025a); Ye et al. (2024); Huang et al. (2023a); Zhang et al. (2022a); Li et al. (2024c). 
+
+2.1. Discrepancy-based method 
+
+The discrepancy-based method measures the domain gap and minimizes it via a distance metric. Li et al. (2024a) utilizes the Wasserstein distance metric, Hu et al. (2023) applies the class covariance matrix, Li et al. (2024b) uses the semantic information as complementary information of prototype construction, Dang et al. (2025) implements the CORAL strategy, Qin et al. (2024a) makes use of the MMD metric. Zhang et al. (2022b) applies the graph mining strategy, Qin et al. (2024b) designs the multiorder spectral interaction block, Feng et al. (2024) uses the knowledge distillation strategy. The aforementioned works directly minimize the discrepancy between two domains, which can be difficult in the case of extreme domain gaps and often result in negative transfer. Our approach here is based on the mixup domain adaptation, consisting of two stages: the source domain and the intermediate domain. The intermediate domain is crafted through the mixup mechanism and allows smooth knowledge transfer because it functions as a bridge between the source domain and the target domain. In addition, the direct domain adaptation method performs global domain alignments, ignoring the class alignment step, i.e., local. Note that the label spaces of the two domains don’t overlap. 
+
+2.2. Adversarial-based Method 
+
+The adversarial-based method follows an adversarial domain adaptation strategy Ganin et al. (2015) which introduces a domain discriminator detecting the origin of data samples, i.e., source or target domains. It plays a minmax game with the feature extractor, and the domain alignment stage is achieved when the feature extractor successfully fools the domain discriminator. Peng et al. (2023) applies the vanilla adversarial domain adaptation method, Shi and Ren (2025) implements the conditional adversarial domain adaptation method, Qin et al. (2024a) constructs an intermediate domain, Wang et al. (2022a) devises the local and global adversarial domain adaptation method, Zhang et al. (2023) utilizes the collaborative adversarial network concept. Ye et al. (2023) inserts a varying weight to the conditional adversarial loss, Cao et al. (2024) uses a semantic-aware strategy for the domain discriminator, Wang et al. (2024b) implements the random sampling strategy to address the curse of dimensionality, and Liu et al. (2025) applies the prototype-based conditional adversarial domain adaptation method. Shi et al. (2025b) proposes a cyclic domain triplet loss combining the adversarial domain adaptation technique and the contrastive learning strategy, while Zhu et al. (2025) offers a cyclic resemblance domain adversarial network. As with the discrepancy-based method, the adversarial-based method performs the global domain alignment strategy, excluding the class alignment step. 
+
+2.3. Contrastive-based method 
+
+The contrastive-based method relies on the contrastive learning strategy to attain alignments between the two domains. Shi et al. (2025a) proposes the inter-domain contrastive loss function, Ye et al. (2024) puts forward the graph convolutional contrast module, Huang et al. (2023a) puts into perspective the kernel triplet loss function, Zhang et al. (2022a); Li et al. (2024c) make use of the supervised contrastive loss function. Although the contrastive learning strategy is deemed feasible to achieve the class alignment stage, it requires the sample diversity, which is not served by the naïve data augmentation strategy, such as the Gaussian noise. Besides, we offer a new perspective in this paper where the PEFT strategy is proposed for the hyperspectral foundation model. 
+
+3. Preliminaries 
+
+3.1. Problem Definition 
+
+The cross-domain few-shot learning (CDFSL) for the HSI classification problem is formulated as a learning problem of two distinct domains, namely the source domain 𝑆 and the target domain 𝑇 , 𝑆 ≠  𝑇 . The source   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 4 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+domain 𝑆 is fully labeled with a label space 𝑆 while the target domain 𝑇 consists of extremely few labeled samples with a label space 𝑇 . The label space of the two domains are disjoint 𝑆 ∩ 𝑇 = ∅ but the number of classes of the source domain is larger than the target domain 𝑆 ≥  𝑇 to ensure sample diversity. Given the source domain as an instantiation, the training process occurs in an episodic-based meta-learning manner. That is, each episode 𝑆 is constructed from the support set 𝑠 and the query set 𝑠 𝑠 = { 𝑠 , 𝑠 }. The support set 𝑠 is formed in the 𝑁 -way 𝐾 -shot setting 𝑠 = {( 𝑥 𝑖 , 𝑦 𝑖 )} 𝑁 ×𝐾 𝑖 =1 where 𝑁 refers to the number of classes randomly selected from the training data while 𝐾 constitutes the number of samples per classes. On the other hand, the query set 𝑠 is formulated in the 𝑁 -way 𝑄 -shot setting 𝑠 = {( 𝑥 𝑖 , 𝑦 𝑖 )} 𝑁 ×𝑄 𝑖 =1 . The same case happens in the target domain except the query set 𝑡 is unlabeled 𝑡 = {( 𝑥 𝑖 )} 𝑁 𝑞  
+
+> 𝑖 =1
+
+and there exist extremely few labeled samples as the support set 𝑡 = {( 𝑥 𝑖 , 𝑦 𝑖 )} 𝑁 ×𝐾 𝑖 =1 . That is, the pseudo-labeling strategy is implemented for 𝑡 and no data augmentation is executed to perform the episodic-based meta learning in the target domain. Our network 𝑓 𝜃 = ℎ𝜙 ◦𝑔 𝜓 is composed of a feature extractor extracting the latent vectors 𝑔 𝜓 ∶  →  and a classifier converting the latent vectors to the category labels ℎ𝜙 ∶  → . 𝜃 = { 𝜙, 𝜓 } is the network parameter. The parameter-efficient fine-tuning (PEFT) strategy is adopted, where the backbone network 𝑓 𝜃 is kept frozen during the training process and utilizes small external trainable parameters for adaptations. 
+
+3.2. Mixup Strategy 
+
+Our approach, MIFOMO, leverages the mixup strategy to enhance the sample’s diversity, deemed as the consistency-based regularization strategy, forcing the network to output the same predictions for interpolated samples Mai, Hu, Chen, Shen and Shen (2019). It has been shown to meet a lower bound of the Lipschitz constant of the gradient of the neural network. In the realm of the HSI classification problem using the deep learning approach, this strategy can be committed in both the image level or the embedding level and generates an augmented sample pair based on a linear interpolation strategy. Given two distinct HSIs (𝑥 𝑖 , 𝑥 𝑗 ) and their corresponding labels (𝑦 𝑖 , 𝑦 𝑗 ), the mixup method is described as follows: ̃𝑥 = 𝜆𝑥 𝑖 + (1 − 𝜆 )𝑥 𝑗 ̃𝑦 = 𝜆𝑦 𝑖 + (1 − 𝜆 )𝑦 𝑗 , (1) where 𝜆 is a mixup ratio playing a vital role in controlling the influence of the two samples. It is randomly drawn from the Beta distribution 𝛽 (𝛼, 𝛼 ). 𝛼 ∈ (0 , ∞) is the parameter of the Beta distribution known as the confidence level. The mixup samples can be learned akin to the original samples, i.e., via the cross-entropy loss, and thereby improving the trained network’s robustness. 
+
+3.3. Prototypical Network 
+
+MIFOMO is built upon the idea of prototypical network Snell et al. (2017) using the prototypes to classify the query samples. The prototypes are the centers of the samples of each class, quantified as follows: 
+
+𝜇 𝑐 = 1
+
+𝑁 𝑐 𝑁 𝑐 ∑
+
+> 𝑖 =1
+
+𝑔 𝜓 (𝑥 𝑖 ), (2) where 𝑁 𝑐 denotes the number of samples of the 𝑐 −𝑡ℎ class. The classification process is carried out in a distance-based manner as follows: 
+
+𝑃 (𝑦 𝑗 = 𝑐 |𝑥 𝑗 ∈ ) = exp (−𝐷 (𝜇 𝑐 , 𝑧 𝑗 ))∑𝐶 𝑐 =1 exp (−𝐷 (𝜇 𝑐 , 𝑧 𝑗 )) . (3) In the realm of episodic-based meta-learning, the prototypes are concluded from the support set, while the few-shot learning loss is calculated using the query set in each episode. The few-shot learning loss is mathematically written as follows: 
+
+fsl = 𝔼 ,
+
+[
+
+− ∑
+
+> (𝑥,𝑦 )∈ 
+
+log (𝑃 (𝑦 𝑗 = 𝑐 |𝑥 𝑗 ))]
+
+. (4) This process repeats for all episodes. In addition, MIFOMO applies this strategy for the source and intermediate domains.   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 5 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+Algorithm 1 Pseudo-code of the MIFOMO  
+
+> 1:
+
+⊳ Source domain  
+
+> 2:
+
+Input: Source dataset 𝑆  
+
+> 3:
+
+Output: Trained model  
+
+> 4:
+
+for episode id ∈ {1 , … , 𝐸 s} do  
+
+> 5:
+
+Obtain the support set 𝑠 and query set 𝑠  
+
+> 6:
+
+Calculate the prototypes from the 𝑠 ⊳ Eq. 2  
+
+> 7:
+
+Choose pairs of samples from the 𝑠  
+
+> 8:
+
+Mix the embeddings ̃𝑔 𝜓 (𝑥 ) and labels ̃𝑦 ⊳ Eq. 13  
+
+> 9:
+
+Calculate the 𝑆  
+
+> fsl
+
+and mx ⊳ Eq. 14  
+
+> 10:
+
+Calculate and optimize the 𝑆 = 𝑆  
+
+> fsl
+
++ 𝑆  
+
+> mx
+
+⊳ Eq. 15  
+
+> 11:
+
+end for  
+
+> 12:
+
+⊳ Intermediate domain  
+
+> 13:
+
+Input: Trained model from the source domain, Source dataset 𝑆 , and target dataset 𝑇  
+
+> 14:
+
+Output: Trained model  
+
+> 15:
+
+for episode id ∈ {1 , … , 𝐸 intr } do  
+
+> 16:
+
+Obtain the support sets 𝑠 and 𝑡 , and query sets 𝑠 and 𝑡  
+
+> 17:
+
+for each 𝑆 𝑇 , 𝑆 𝑇 by splitting the 𝑡 do  
+
+> 18:
+
+Train the model like the source domain ⊳ Eq. 16, 17,and 18  
+
+> 19:
+
+end for  
+
+> 20:
+
+Assign the pseudo-labels to the 𝑡  
+
+> 21:
+
+for each mini-batch 𝐵 in 𝑡 do  
+
+> 22:
+
+Concatenate 𝑡 and 𝐵  
+
+> 23:
+
+Apply label-smoothing ⊳ Eq. 20  
+
+> 24:
+
+Discard the support set and keep the query set mini-batch  
+
+> 25:
+
+end for  
+
+> 26:
+
+Find the top-k query samples with the highest confidence scores and add them to the support set as ̂ 𝑇  
+
+> 27:
+
+for each episode id ∈ {1 , … , 𝐸 intr } do  
+
+> 28:
+
+Obtain the support sets 𝑠 and ̂ 𝑡 , and query sets 𝑠 and ̂ 𝑡  
+
+> 29:
+
+Calculate the prototypes from the 𝑠 and ̂ 𝑡  
+
+> 30:
+
+Choose pairs of samples from the 𝑠 and ̂ 𝑡  
+
+> 31:
+
+Mix the pairs of source and target inputs, embeddings, and labels to obtain the ̃𝑥,̃𝑔 𝜓 (𝑥 ), and ̃𝑦 ⊳ Eq. 21, 22  
+
+> 32:
+
+Calculate and optimize the inter ⊳ Eq. 26  
+
+> 33:
+
+end for  
+
+> 34:
+
+Update the 𝜆 𝑛  
+
+> 2
+
+⊳ Eq. 23, 24  
+
+> 35:
+
+end for 
+
+4. Methodology 
+
+MIFOMO is constructed under a hyper-spectral foundation model, namely HyperSIGMA Wang et al. (2024a), pretrained using the Hyper-Global-450K dataset by means of the masked image modeling technique. HyperSIGMA is a vision transformer (ViT)-based foundation model Dosovitskiy, Beyer, Kolesnikov, Weissenborn, Zhai, Unterthiner, Dehghani, Minderer, Heigold, Gelly, Uszkoreit and Houlsby (2020), and its innovation lies in the proposal of the sparse sampling attention (SSA) method instead of the self-attention mechanism. Unlike Chen et al. (2025), using the natural-images foundation model, HyperSIGMA is meant specifically to handle HSIs. We propose a coalescent projection (CP) method as a parameter-efficient fine-tuning (PEFT) technique while leaving the HyperSIGMA backbone completely frozen. The CP method establishes a single learnable matrix that embraces the query-key interactions. We put forward the mixup strategy where the episodic-based meta-learning phase occurs in the source and intermediate domains. The intermediate domain is crafted from the mixup samples between the source and target domains and functions as a bridge between the two domains for the sake of seamless knowledge transfer.   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 6 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+4.1. Network Structure of HyperSIGMA 
+
+HyperSIGMA Wang et al. (2024a) comprises two sub-networks: SpatialNetwork and SpectralNetwork, where spatial and spectral features are ultimately fused to enhance the representation of the extracted features. Fig. 2 visualizes the architecture of MIFOMO. Both networks are based on the ViT backbone. However, the spatial tokenization is extended to the spectral domain, generating spectral tokens by embedding channels. That is, a 3-D HSI cube 𝑥 0 ∈ ℜ𝐻 ×𝑊 ×𝐶 is aggregated through the average clustering technique along the channel dimension, leading to 𝑋 ′
+
+∈ ℜ𝐻 ×𝑊 ×𝑁 spec where 𝑁 spec is the desired token number. The dimensional permutation and flattening are applied to reshape 𝑋 ′
+
+into a 2-D matrix of ℜ𝑁 spec ×( 𝐻.𝑊 ). It is then embedded through a linear mapping and generates 
+
+𝑋 ∈𝑁 spec ×𝐷 , being akin to the spatial patch embedding in normal ViT. The ViT building block consists of the self-attention layer and the feed-forward component, and splits an image into non-overlapping patches mapped to a 1 − 𝐷 vector known as the patch embedding mechanism. The tokens are added with learnable positional embeddings 𝑃 and then fed to a series of transformer blocks 𝑓 = { 𝑓 1, ..., 𝑓 𝑑 } where 
+
+𝑑 is the number of transformer blocks. 
+
+𝑈 0 = 𝑋 + 𝑃 , 𝑋 ∈ ℜ𝑁 ×𝐷 , 𝐸 ∈ ℜ𝑁 ×𝐷 
+
+𝑈 𝑖 = 𝑓 𝑖 (𝑈 𝑖 −1 ), 𝑈 𝑖 ∈ ℜ𝑁 ×𝐷 
+
+𝑍 = LN( 𝑈 𝑑 ), 𝑍 ∈ ℜ𝑁 ×𝐷 ,
+
+(5) where LN( .) stands for the layer normalization. 𝑈 𝑖 is processed by a multi-head self-attention layer and a feed-forward block as follows: 
+
+𝑈 ′ 
+
+> 𝑖 −1
+
+= MHSA (LN( 𝑈 𝑖 −1 )) + 𝑈 𝑖 −1 
+
+𝑈 𝑖 = FFN (LN( 𝑈 ′
+
+> 𝑖 −1
+
+)) + 𝑈 ′
+
+> 𝑖 −1
+
+, (6) where 𝐹 𝐹 𝑁 (.) and MHSA( .) respectively denote the feed-forward block containing two linear layers and the multi-head self-attention block. MHSA( .) comprises several self-attention layers SA( .) and operates in parallel. 
+
+SA( 𝑈 ) = Sof tmax( 𝑄𝐾 𝑇 
+
+√
+
+𝐷 ′
+
+)𝑉 , (7) where 𝑄 ∈ ℜ𝑁 ×𝐷 ′
+
+= 𝑈 𝑊 𝑄 , 𝐾 ∈ ℜ𝑁 ×𝐷 ′
+
+= 𝑈 𝑊 𝐾 , 𝑉 ∈ ℜ𝑁 ×𝐷 ′
+
+= 𝑈 𝑊 𝑉 are the query, key and value. The output of each SA( .) module is concatenated and linearly projected to generate the output of MHSA( .) module. 
+
+MHSA( 𝑈 ) = [Concat (SA 1(𝑈 ), … , SA ℎ(𝑈 ))𝑊 ]𝑇 , (8) where ℎ is the number of heads and 𝑊 ∈ ℜℎ𝐷 ′ ×𝐷 is a linear projector to recover the original embedding dimension 
+
+𝐷 . We choose to retain the SA mechanism for all layers rather than using the SSA method because the SSA method is not applied to all layers in HyperSIGMA. It includes replacing the original SA with SSA, complicating the fine-tuning process. HyperSIGMA possesses a dual-branch network structure that produces spectral and spatial features, respectively. The two features are fused to enhance their representations. To this end, the spectral enhancement module (SEM) is designed to enhance spatial features with spectral information. Suppose that we have a spatial feature 𝑍 spat ∈
+
+ℜ𝐻 ′ ×𝑊 ′ ×𝐷 and a spectral feature 𝑍 spec ∈ ℜ𝑁 spec ×𝐷 , a linear layer is applied to reduce their dimensions to 𝐷 1. We further reduce the spatial dimension of 𝑍 spec via average aggregation to produce a 1𝐷 vector 𝑍 ′
+
+∈ ℜ𝑁 spec . Lastly, another linear mapping is implemented to align the dimension of 𝑍 ′
+
+with the channel number of 𝑍 spat . The spectral enhancement process is formalized: 
+
+𝑍 ∗ = (1 + 𝑍 ′
+
+) ∗ 𝑍 spat , (9) where ∗ is the channel-wise product.   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 7 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+4.2. Coalescent Projection 
+
+MIFOMO is equipped with a coalescent projection (CP) seen as a generalization of the soft prompt Wang et al. (2022c). We start our discussion by introducing the attention map, being a crucial part of the self-attention mechanism as per (7). It can be decomposed into 4 blocks. 
+
+𝐴 = 𝑄𝐾 𝑇 
+
+√
+
+𝐷 ′
+
+=
+
+[𝑄 1𝐾 𝑇  
+
+> 1
+
+𝑄 1𝐾 𝑇 𝑝 
+
+𝑄 𝑝 𝐾 𝑇  
+
+> 1
+
+𝑄 𝑝 𝐾 𝑇 𝑝 
+
+]
+
+=
+
+[𝐴 1,1 𝐴 1,𝑝 
+
+𝐴 𝑝, 1 𝐴 𝑝,𝑝 
+
+]
+
+. (10) From Basu, Massiceti, Hu and Feizi (2023), we understand that the most crucial part of the attention map calculation is 𝐴 1,1 because the prompt can only affect 𝐴 1,1 and 𝐴 1,𝑝 due to the presence of the softmax function. Since the prompt is injected in every layer to correct the influence of the prompt in the previous layer, the bottom part of the attention map 𝐴 is deemed redundant. Figure 1 exhibits the self-attention mechanism of the plain prompt Wang et al. (2022c) and the CP in this paper. The most straightforward approach to tune 𝐴 1,1 is to learn the key and query projection 𝑊 𝑄 , 𝑊 𝐾 , but this imposes too many parameters, leading to the overfitting problem. In addition, the backbone network should be frozen to enjoy the generalization power of the foundation model. We propose to insert a single learnable matrix between the query and key to steer their directions. That is, a single learnable matrix 𝐶 is appended between the key and query matrices. 
+
+SA( 𝑈 ) = Sof tmax ( 𝑄𝐶𝐾 𝑇 
+
+√
+
+𝐷 ′
+
+)𝑉 , (11) where 𝐶 is the only learnable component. It unifies projected key and query matrices to combine them into a single concept, namely attention map. This is enabled by the coalescent projection rather than via two projections. Suppose that Δ𝑊 𝑞 and Δ𝑊 𝑘 are the ideal changes of the query and key, the CP can be initialized close to the identity matrix as follows: 
+
+𝐶 = 𝐼 + Δ 𝑊 𝑇 𝑘 𝑊 𝑇 𝑘  
+
+> †
+
++ 𝑊 † 
+
+> 𝑞
+
+Δ𝑊 𝑞 + 𝑊 † 
+
+> 𝑞
+
+Δ𝑊 𝑞 Δ𝑊 𝑇 𝑘 𝑊 𝑇 𝑘 
+
+> †
+
+. (12) The CP concept is applied separately in each head, making it possible for each head to be handled without interference. In addition, the CP method is applied in each layer. Compared to the prompt method Wang et al. (2022c) inserting external trainable parameters to the patch embedding, the CP concent has at least three clear advantages: 1) the CP method doesn’t have any specific hyper-parameter whereas in the prompt method one has to select an appropriate length of the prompt token; 2) the prompts are shared across all heads hampering model’s generalization due to the gradient’s interference whereas the CP concept handles each head independently; 3) the prompt increases the size of patch dimension consuming the context window and memory whereas the CP technique doesn’t manipulate the calculation size from that of the original attention calculation; 4) the CP method can change the order of the original input tokens whereas the prompt doesn’t have such aptitude. On the other hand, the CP method also imposes significantly fewer parameters than the attention scale Basu et al. (2023). This is especially important for high-resolution images such as HSIs. In addition, the attention scale method is not applicable to different input tokens. 
+
+4.3. Mixup Domain Adaptation Strategy 
+
+Motivated by Furqon et al. (2024), the mixup domain adaptation strategy is proposed to address the domain shift problem in the CDFSL for the HSI classification problem. This strategy consists of two phases, namely the source domain and the intermediate domain. Note that the episodic-based meta-learning strategy is implemented rather than the conventional training paradigm. 
+
+4.3.1. Source Domain 
+
+The mixup strategy is applied in the source domain to improve the samples’ diversity. Because the source domain already contains plentiful samples, the mixup strategy is only applied in the feature space. That is, it is similar to (1), yet the mixup mechanism is carried out in the embedding space. In addition, the embedding space is usually lower-dimensional than the image space. ̃𝑔 𝜓 (𝑥 ) = 𝜆 1𝑔 𝜓 (𝑥 𝑆 𝑖 ) + (1 − 𝜆 1)𝑔 𝜓 (𝑥 𝑆 𝑗 )̃𝑦 = 𝜆 1𝑦 𝑆 𝑖 + (1 − 𝜆 1)𝑦 𝑆 𝑗 , (13)   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 8 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+where 𝜆 1 is the mixup ratio drawn from the Beta distribution. Note that the mixup mechanism produces a convex combination of a pair of samples (𝑥 𝑖 , 𝑦 𝑖 ) and (𝑥 𝑗 , 𝑦 𝑗 ) from the query set. The augmented samples can be learned in a supervised manner via the cross-entropy loss function as per (4). 
+
+𝑆  
+
+> mx
+
+= 𝔼 (𝑥,𝑦 )∽ 𝑆 
+
+[
+
+𝑙 
+
+(
+
+𝑓 𝜙 
+
+(̃𝑔 𝜓 (𝑥 )),̃𝑦 
+
+)] 
+
+, (14) where 𝑙 (.) is the cross-entropy loss function. The mixup loss function also functions as a consistency regularization, where the network is forced to produce consistent outputs to the interpolated samples. The total loss function of the source domain is defined as follows: 
+
+𝑆 = 𝑆  
+
+> fsl
+
++ 𝑆  
+
+> mx
+
+(15) (15) is solved using the episodic-based meta-learning strategy for both original and mixup samples. That is, the loss is calculated from the query set of both original and mixup samples. This strategy enhances the robustness of the network because it aids the network in reserving the uncharted latent space uncovered by the original samples Paeedeh et al. (2025). That is, it increases the complexity of the decision boundaries. Fig. 3 shows the flowchart of the source domain training phase. 
+
+4.3.2. Intermediate Domain 
+
+The mixup domain strategy involves creating an intermediate domain via the mixup mechanism between source-domain and target-domain samples. The intermediate sample is designed to enable seamless knowledge transfer between the source and target domains and to bridge the two domains. Unlike directly learning the discrepancy between the domains, having a problem in the case of large domain gaps, the intermediate domain allows the network to learn the representation of the source domain to the target domain smoothly. By extension, the mixup mechanism occurs in both image and embedding levels to enforce strong consistency regularization since both image and embedding levels should generate similar outputs. The first step is performed by assigning high-quality pseudo-labels to the target domain’s query set. Next, the network is trained on the intermediate domain. To assign pseudo-labels, the network is trained only on the support set of the target domain. This is done by sampling smaller support set 𝑆 𝑇 = {( 𝑥 𝑖 , 𝑦 𝑖 )} 𝑁 ×𝐾 𝑠  
+
+> 𝑖 =1
+
+and query sets 
+
+𝑆 𝑇 = {( 𝑥 𝑖 , 𝑦 𝑖 )} 𝑁 ×𝐾 𝑞  
+
+> 𝑖 =1
+
+per episode as subsets of the current support set and using mixup in the feature space, as in the source-domain phase, where 𝐾 𝑠 and 𝐾 𝑞 are the number of support and query subset shots, respectively, and 
+
+𝐾 𝑠 + 𝐾 𝑞 = 𝐾 .The mixup is done in the embedding space as follows: ̃𝑔 𝜓 (𝑥 ) = 𝜆 1𝑔 𝜓 (𝑥 𝑇 𝑖 ) + (1 − 𝜆 1)𝑔 𝜓 (𝑥 𝑇 𝑗 )̃𝑦 = 𝜆 1𝑦 𝑆 𝑖 + (1 − 𝜆 1)𝑦 𝑆 𝑗 , (16) and the mixup loss function is expressed as follows: 
+
+̂𝑇  
+
+> mx
+
+= 𝔼 (𝑥,𝑦 )∽ ̂ 𝑇 
+
+[
+
+𝑙 
+
+(
+
+𝑓 𝜙 
+
+(̃𝑔 𝜓 (𝑥 )),̃𝑦 
+
+)] 
+
+, (17) 
+
+̂𝑇 = ̂𝑇  
+
+> fsl
+
++ ̂ 𝑇 
+
+> mx
+
+. (18) The pseudo-label is generated based on a small number of samples of the support set of the target domain. That is, the prototypes are calculated based on the support set of the target domain 𝑡 = {( 𝑥 𝑖 , 𝑦 𝑖 )} 𝑁 ×𝐾 𝑖 =1 . However, these pseudo-labels are noisy because of the domain shift problem, i.e., the network is not yet trained to the target domain, and the target domain shares no overlapping label space with the source domain. To this end, the label smoothing strategy Zhou, Bousquet, Lal, Weston and Scholkopf (2003) is utilized and enforces consistent predictions of adjacent samples. That is, neighboring samples must be labeled similarly or be smooth. A graph 𝐺 = ( 𝑉 , 𝐸 )
+
+is constructed where 𝐸 is the nodes of the graph defined by all images in 𝑡 and 𝐸 is the edges weighted by an   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 9 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+adjacency matrix 𝐴 ∈ ℜ𝑁 𝑄 ×𝑁 𝑄 whose elements are derived from the distance between two images in the feature space 𝑎 𝑖,𝑗 = exp (− (𝑔 𝜓 (𝑥 𝑖 )− 𝑔 𝜓 (𝑥 𝑗 )) 2 
+
+> 2𝜎 2
+
+), 𝑗 ≠ 𝑖, 𝑎 𝑖,𝑖 = 0 . 𝜎 is the spread of the latent space. The adjacency matrix is normalized as per ̂ 𝐴 = 𝐷 −1∕2 𝐴𝐷 −1∕2 in which 𝐷 is a diagonal matrix whose diagonal element stands for the sum of the 𝑖 − 𝑡ℎ row of 𝐴 . The label propagation is iterated until convergence  ∗.
+
+𝑡 +1 = 𝛼̂𝐴 𝑡 + (1 − 𝛼 )̂𝑌 , (19) where  ∈ ℜ𝑁 𝑄 ×𝑇 denotes the label assignment matrix and ̂ 𝑌 ∈ ℜ𝑁 𝑄 ×𝑇 stands for the initial label assignment matrix assigned as the one-hot encoded form of the pseudo-label. 𝛼 ∈ [0 , 1] is a hyper-parameter controlling the trade-off between the smoothness constraint and the fitting constraint. This has a closed-loop solution as follows: 
+
+ ∗ = ( 𝐼 − 𝛼̂𝐴 )†̂ 𝑌 , (20) where † is the pseudo-inverse symbol. The final pseudo-label is obtained from the label assignment matrix ̂ 𝑦 𝑖 =arg max 𝑐 ∈𝑇  ∗ 
+
+> 𝑖
+
+. Note that this mechanism does not leak any true class label. Next, the pseudo-labeling step is committed to unlabeled samples of the query set of the target domain thus generating pairs of samples 𝑡 = {( 𝑥 𝑖 ,̂𝑦 𝑖 )} 𝑁 ×𝑄 𝑖 =1 , where the number of pseudo-labeled samples per class is set similarly to that of the source domain and ̂𝑦 𝑖 is a pseudo-label of the target domain samples 𝑥 𝑖 . Once concluding the pseudo-labeling step, the intermediate domain ̃  is established in the image and feature spaces as follows: ̃𝑥 =̃ 𝜆 2𝑥 𝑆 𝑖 + (1 − ̃ 𝜆 2)𝑥 𝑇 𝑗 ̃𝑦 =̃ 𝜆 2𝑦 𝑆 𝑖 + (1 − ̃ 𝜆 2)̂𝑦 𝑇 𝑗 
+
+(21) ̃𝑔 𝜓 (𝑥 ) = ̃ 𝜆 2𝑔 𝜓 (𝑥 𝑆 𝑖 ) + (1 − ̃ 𝜆 2)𝑔 𝜓 (𝑥 𝑇 𝑗 )̃𝑦 =̃ 𝜆 2𝑦 𝑆 𝑖 + (1 − ̃ 𝜆 2)̂𝑦 𝑇 𝑗 . (22) The mixup ratio 𝜆 2 plays a vital role in steering the relationship of the mixup samples to the source and target domains, determining knowledge transfer. We follow the progressive mixup strategy Zhu, Yu and Li (2023), where the Wasserstein distance 𝑑 (.) is applied to measure the discrepancies between the two domains, i.e., intermediate to source and intermediate to target. Initially, the intermediate domain is set to be close to the target domain. The mixup ratio is gradually adjusted to bring the intermediate domain closer to the source domain, thereby achieving domain alignment. This setting reduces large domain gaps because the network is trained to master the target domain and subsequently the source domain, thus ensuring seamless knowledge transfer. This is attained by introducing the weighting factor 𝑞 
+
+to portray the similarity between the two domains. 
+
+𝑞 = exp 
+
+( −𝑑 (̃ , 𝑆 )
+
+(𝑑 (̃, 𝑆 ) + 𝑑 (̃ , 𝑇 ))𝜏 
+
+)
+
+, (23) where 𝜏 is a temperature constant set at 0.05 . 𝑞 should be small initially, and the moving average formula is applied to adjust 𝜆 2 as follows: 
+
+𝜆 𝑛  
+
+> 2
+
+= 𝑛 (1 − 𝑞 )
+
+𝑁 + 𝑞𝜆 𝑛 −1 2 , (24) where 𝑁 is the total number of epochs. The uniform distribution 𝑈 (.) along with the random perturbation is introduced to stabilize the training process. ̃𝜆 𝑛  
+
+> 2
+
+= Clamp (𝑈 (𝜆 𝑛  
+
+> 2
+
+− 𝜎, 𝜆 𝑛  
+
+> 2
+
++ 𝜎 ), min = 0 .0, max = 1 .0), (25) where 𝜎 is a local perturbation fixed at 0.2.̃ 𝜆 𝑛  
+
+> 2
+
+∈ [0 , 1] is sampled from the uniform distribution and clamped at the range of [0 , 1] .Once created, the intermediate domain ̃  is learned via the episodic-based meta-learning procedure. 
+
+inter = 𝔼 (𝑥,𝑦 )∽ ̃ 
+
+[
+
+𝑙 
+
+(
+
+𝑓 𝜙 
+
+(𝑔 𝜓 (̃𝑥 ) ),̃𝑦 
+
+)
+
++ 𝑙 
+
+(
+
+𝑓 𝜙 
+
+(̃𝑔 𝜓 (𝑥 )),̃𝑦 
+
+)] 
+
+. (26)   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 10 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model
+
+This dampens the domain gap by learning an auxiliary domain, the intermediate domain, by controlling the mixup ratio. Overall, the episodic-based meta-learning strategy is implemented for all steps. First, we train the network on the source domain with 𝑆 loss. Second, we train the network on the support set of the target domain by the ̂ 𝑇 
+
+loss. This step includes pseudo-labeling, label smoothing, and refining the samples by selecting those with the highest confidence scores. Finally, we train the network on the intermediate domain by optimizing the inter . Moreover, we apply label smoothing at every inference step. Fig. 4 depicts the intermediate domain training phase. It is worth noting that when we perform mixup in the embedding space, the gradients are backpropagated to the original pair of samples, whereas when we perform mixup at the input level, the gradients flow to the single mixed sample in the middle of the two drawn samples. 
+
+4.4. Algorithm 
+
+The pseudo-code of the MIFOMO is offered in Algorithm 1. The training procedure starts with the source domain using both original samples and mixed samples. It proceeds to the intermediate domain afterward, where the pseudo-labeling phase is carried out. That is, target-domain training is executed using the support set of the target domain. This step is required since the source and the target domains have disjoint label spaces. Specifically, the support and query subsets are sampled from the original support set to train the model in the supervised mode. This allows the generation of initial pseudo-labels further refined by the label smoothing approach. We select the top-k highest confidence scores of the query samples to induce the final pseudo-labels. Once completing the pseudo-labeling step, the intermediate domain is constructed by mixing up the source and target domains using the adaptive mixup ratio. The model is then learned ordinarily using the supervised learning loss. 
+
+4.5. Time-complexity Analysis 
+
+The HyperSIGMA backbone has two ViT branches. Each branch requires the same 𝑂 (𝐿 (𝑑𝑛 2 + 𝑛𝑑 2 + 𝑛𝑑𝑑 MLP )) ,where 𝐿 is the number of layers, 𝑛 is the number of tokens, 𝑑 is the dimension of the embeddings, and 𝑑 MLP is the dimension of the hidden layers of the of MLPs. In practice, we forward only the first 4 layers of the spectral branch for fusion and use a few linear layers and 4 negligible shallow MLPs, so the utilization is less than two branches. Moreover, the CP adds only 𝑂 ( 𝑛𝑑 2
+
+> 𝑛 ℎ
+
++ 𝑛 2𝑑 ) per layer for 𝑛 ℎ heads. Therefore, the overall time-complexity is still 
+
+𝑂 (𝐿 (𝑑𝑛 2 + 𝑛𝑑 2 + 𝑛𝑑𝑑𝑑 MLP )) .
+
+5. Experiments 
+
+5.1. Datasets Specifications 
+
+To evaluate the effectiveness of the proposed method, we use a widely used, publicly available CDFSL for HSI classification datasets. We use the Chikusei dataset (CH) Yokoya and Iwasaki (2016) for the source domain. Moreover, we use the Indian Pines (IP), Salinas (SA), and Pavia University (PU) datasets for the target domain Li, Liu, Chen, Xu, Li and Du (2021). The CH dataset was collected using the Headwall Hyperpec-VNIR-C sensor in Chikusei, Ibaraki, Japan, on July 29, 2014, which comprises 128 bands spanning 340-1018 nm. The image is 2517x2335 and contains 19 categories. More details are provided in table 1. The IP dataset was acquired by AVIRIS in 1992 over Northwest Indiana and contains 200 bands spanning 400-2500 nm, with a spatial size of 145x145 and 16 classes. The SA dataset was taken by the AVIRIS sensor in the Salinas Valley, California, USA. The image size is 512x217. The spectral image contains 224 bands, of which 204 bands are useful. The PU dataset was taken by the ROSIS sensor over Pavia, in northern Italy, in 2003. It contains 103 bands after discarding the noise bands, and covers the range 430-860 nm. The image size is 620x340 and has 9 classes. More details about the target datasets are provided in Tables 1-5 Shi et al. (2025b); Li et al. (2024c). 
+
+5.2. Baseline methods 
+
+To evaluate the effectiveness of our method, we comprehensively compare it against the MGPDO Shi et al. (2025b), CFSL-KT Huang et al. (2023a), CDLA Yu, Zhang and Wang (2025), CF-Trans Zhu et al. (2025), CMTL Cheng, Zhang, Wang and Wang (2023), GMTN Wang, Wang and Cheng (2023b), DCFSL Li et al. (2021), CMFSL Xi, Li, Li, Song, Hong and Chanussot (2022), HFSL Wang, Liu, Yang, Li, Du, Chen, Li and Yang (2022b), CNN-IT Huang, Ren, Liu, Lai, Yu and Dai (2020), Gia-CFSL Zhang et al. (2022b), SSRN Zhong, Li, Luo and   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 11 of 19
+
+Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model 
+
+Table 1 
+
+Class names and samples per class for Chikusei dataset 
+
+Class Name Samples 
+
+1 Water 2845 2 Bare soil (school) 2859 3 Bare soil (park) 286 4 Bare soil (farmland) 48525 5 Natural plants 4297 6 Weeds in farmland 1108 7 Forest 20516 8 Grass 6515 9 Rice field (grown) 13369 10 Rice field (first stage) 1268 11 Row crops 5961 12 Plastic house 2193 13 Manmade (non-dark) 1220 14 Manmade (dark) 7664 15 Manmade (blue) 431 16 Manmade (red) 222 17 Manmade grass 1040 18 Asphalt 801 19 Paved ground 145 
+
+Total 77592 Table 2 
+
+Class names and samples per class for the Indian Pines dataset 
+
+Class Name Samples 
+
+1 Alfalfa 46 2 Corn-notil 1428 3 Corn-mintill 830 4 Corn 237 5 Grass pasture 483 6 Grass trees 730 7 Grass pasture mowed 28 8 Hay windrowed 478 9 Oats 20 10 Soybean notill 972 11 Soybean mintill 2455 12 Soybean clean 593 13 Wheat 205 14 Woods 1265 15 Buildings Grass Trees Drives 386 16 Stone Steel Towers 93 
+
+Total 10249 
+
+Chapman (2018), MCNN Zheng, Feng, Bai and Zhang (2020), SPRN Zhang, Shang, Tang, Feng and Jiao (2021), FDFSL Qin et al. (2024b), ADAFSL Ye et al. (2023), RPCL-FSL Liu, Peng, Chen, Sun, Ning and Du (2023), CASCL Li et al. (2024c), GLGAT-CFSL Ding, Deng, Xu, Zheng, Zhang, Cao, Wei and Zhang (2024), and DA-CFSL Qin, Lv, Wang, Wu and Du (2025). 
+
+5.3. Implementation Details 
+
+The experiments are conducted on a workstation with an NVIDIA GeForce RTX 4090 GPU and Intel Core i9-14900K. We performed the experiments with 20 episodes (random seeds). We utilize the ViT-B model from 
+
+N. Paeedeh et al.: Preprint submitted to Elsevier Page 12 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model                                                         
+
+> Table 3
+> Class names and samples per class for the Salinas dataset
+> Class Name Samples
+> 1Brocoli green weeds 1 2009 2Brocoli green weeds 2 3726 3Fallow 1976 4Fallow rough plow 1394 5Fallow smooth 2678 6Stubble 3959 7Celery 3579 8Grapes untrained 11271 9Soil vinyard develop 6203 10 Corn senesced green weeds 3278 11 Lettuce romaine 4wk 1068 12 Lettuce romaine 5wk 1927 13 Lettuce romaine 6wk 916 14 Lettuce romaine 7wk 1070 15 Vinyard untrained 7268 16 Vinyard untrained trellis 1807
+> Total 54129 Table 4
+> Class names and samples per class for the Pavia University dataset
+> Class Name Samples
+> 1Asphalt 6631 2Meadows 18649 3Gravel 2099 4Trees 3064 5Painted metal 1345 6Bare Soil 5029 7Bitumen 1330 8Self-blocking 3682 9Shadows 947
+> Total 42776
+
+HyperSIGMA as the backbone with two ViT branches pre-trained with masked autoencoder (MAE) He, Chen, Xie, Li, Doll’ar and Girshick (2021) on the HyperGlobal-450K dataset Wang et al. (2024a). Moreover, we use Principal Component Analysis (PCA) to decrease the number of bands to 50 for all datasets as a preprocessing step. 
+
+5.4. Numerical Results 
+
+This subsection discusses our numerical results encompassing comparisons with recently published works. table 6 reports numerical results of consolidated algorithms in the IP dataset as the target domain. The efficacy of our algorithm, MIFOMO, is observed where it outperforms other algorithms with a significant gap across all evaluation metrics, i.e., 15% margin to MGPDO in the second place in the realm of overall accuracy (OA). This finding clearly demonstrates the efficacy of our mixup domain adaptation strategy combined with a foundation model. table 7 shows numerical results of the consolidated algorithms in the PU dataset. It is seen that MIFOMO beats MGDPO in the second place with 6% margin. table 8 exhibits numerical results of the consolidated algorithms, confirming the advantage of our algorithm as the best-performing method with 1.5% gap while table 9 presents numerical results of the consolidated algorithms in the Houston dataset showing that MIFOMO outperforms CFSL-KT as the second-best method with a notable margin, 13% . This finding clearly substantiates our claim that MIFOMO produces state-of-the-art results over prior arts. MIFOMO features a hyper-spectral foundation model with a novel parameter fine-tuning approach, the coalescent projection. It is trained using the mixup domain adaptation method, which distinguishes itself from existing approaches, mostly using the adversarial-based domain adaptation method. That is, no domain   
+
+> N. Paeedeh et al.: Preprint submitted to Elsevier Page 13 of 19
+
+Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model 
+
+Table 5 
+
+Number of training and testing set samples per class in the Houston dataset 
+
+Class Name Training Samples Testing Samples 
+
+1 Healthy grass 198 1053 2 Stressed grass 190 1064 3 Synthetic grass 192 505 4 Trees 188 1056 5 Soil 186 1056 6 Water 182 143 7 Residential 196 1072 8 Commercial 191 1053 9 Road 193 1059 10 Highway 191 1036 11 Railway 181 1054 12 Parking Lot 1 192 1041 13 Parking Lot 2 184 285 14 Tennis Court 181 247 15 Running Track 187 473 
+
+Total 2832 12197 Table 6 
+
+Class-specific classification accuracy (%), OA (%), AA (%), and KC (%) on the Indian pines dataset (Five labeled samples per class) Class 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 OA (%) AA (%) KC (%) SSRN Zhong et al. (2018) 99.01 42.91 58.84 81.49 78.63 95.75 99.55 76.91 100 60.51 51.14 53.59 99.29 87.98 75.21 97.71 65 .72 ± 3 .77 79 .22 ± 1 .62 61 .72 ± 3 .90                                                                                                                                                                                                                                                                           
+
+> MCNN Zheng et al. (2020) 93.24 46.14 46.24 76.57 66.39 87.15 97.27 78.14 100 65.32 62.34 53.17 97.14 87.24 75.96 97.58 66 .17 ± 3 .21 80 .32 ± 2 .83 62 .57 ± 3 .67
+> SPRN Zhang et al. (2021) 98.94 54.76 51.14 83.78 73.53 90.91 99.65 84.13 100 67.95 65.22 49.22 97.58 90.22 80.18 96.51 67 .32 ± 2 .08 81 .28 ± 1 .12 63 .32 ± 2 .93
+> DCFSL Li et al. (2021) 97.8 45.14 46.88 75.60 67.74 86.50 99.57 76.03 100 57.08 61.45 48.69 95.35 89.48 67.72 96.82 64 .89 ± 3 .50 75 .75 ± 2 .44 60 .36 ± 3 .96
+> Gia-CFSL Zhang et al. (2022b) 93.41 47.98 49.35 76.51 66.65 84.14 99.57 83.76 100 58.23 61.32 45.83 96.45 87.83 70.21 96.02 65 .44 ± 2 .23 76 .08 ± 1 .48 61 .02 ± 2 .53
+> FDFSL Qin et al. (2024b) 96.59 55.62 64.05 97.07 75.17 83.52 99.57 83.11 100 66.10 64.51 59.29 98.70 88.60 80.21 98.18 71 .11 ± 2 .19 81 .27 ± 1 .84 67 .55 ± 2 .44
+> ADAFSL Ye et al. (2023) 100 51.03 64.10 81.21 79.75 92.65 100 92.30 100 59.54 69.93 59.93 97.20 87.86 71.50 97.73 71 .91 ± 5 .15 81 .54 ± 1 .49 68 .23 ± 3 .39
+> RPCL-FSL Liu et al. (2023) 98.54 62.58 57.09 93.23 78.16 90.06 100 90.51 100 73.80 69.56 64.40 98.50 90.55 80.63 97.05 75 .11 ± 1 .97 84 .04 ± 1 .10 71 .94 ± 2 .17
+> CFSL-KT Huang et al. (2023a) 98.57 44.86 72.30 88.45 74.94 96.80 100.0 99.24 100.0 78.82 73.99 61.87 100.0 91.71 83.66 99.77 76 .29 ± 1 .26 85 .36 ± 1 .21 73 .41 ± 1 .39
+> GLGAT-CFSL Ding et al. (2024) 100 78.83 91.93 95.79 96.99 95.03 99.74 98.91 99.67 79.82 80.96 70.03 98.75 97.84 68.93 100 78.5 82.96 79.98 CDLA Yu et al. (2025) 99.27 68.01 73.56 92.24 80.77 93.23 100.0 95.18 100.0 71.61 70.99 71.43 97.90 92.49 91.39 98.07 78 .94 ± 3 .88 87 .26 ± 1 .59 76 .26 ± 4 .23
+> DA-CFSL Qin et al. (2025) 99.27 73.23 73.78 91.25 82.34 91.75 100 94.29 100 71.32 70.87 74.78 97.9 90.71 84.78 98.75 79 .26 ± 3 .45 87 .19 ± 1 .29 76 .62 ± 3 .73
+> CASCL Li et al. (2024c) 97.56 73.11 62.85 95.32 77.86 94.86 100 95.32 100 76.25 78.14 63.20 98.33 89.13 86.75 97.78 79 .73 ± 1 .48 86 .34 ± 1 .73 76 .53 ± 1 .86
+> MGPDO Shi et al. (2025b) 100 71.98 63.56 90.37 83.47 96.37 100 99.93 100 75.32 80.98 59.41 99.33 92.67 91.69 95.45 81 .32 ± 1 .62 87 .53 ± 0 .31 78 .75 ± 1 .73
+> MIFOMO 88.33 83.02 93.77 73.23 81.75 77.69 91.76 97.77 83.69 94.05 96.44 87.32 87.63 89.46 91.55 98.39 95 .44 ± 3 .19 88 .74 ± 3 .93 94 .82 ± 3 .62
+
+discriminator is required in our framework. The mixup domain adaptation approach is underpinned by a two-phase training strategy, i.e., source and intermediate domains, where the intermediate domain functions as a bridge between the source domain and the target domain, enabling seamless knowledge transfer. The classification maps of MIFOMO across four datasets are respectively displayed in Fig. 5, 6, 7, 8, and compared to the ground truth. It is seen that our algorithm is capable of delivering decent classification maps with respect to the ground truth. That is, the classification errors are low, meaning that the predictions are close to the ground truth. 
+
+5.5. Ablation Studies 
+
+Table 10 reports numerical results of our ablation study in the Indian Pines dataset, where different configurations of MIFOMO are tested and compared to demonstrate the influence of each learning module of MIFOMO. We commence our ablation study with the label smoothing module, refining the quality of pseudo-labels based on the consistency of neighboring samples. Obviously, the label smoothing approach plays a pivotal role in MIFOMO, where the absence of this module results in a notable performance drop, 17% . Note that the pseudo-labels are subsequently applied to create the intermediate domain. Unreliable pseudo labels lead to dramatic performance degradation. The intermediate domain training phase also demonstrates a key contribution to the success of MIFOMO, where its removal is attributed to performance deterioration by about 3% . This configuration implies that the model loses the target domain information. The parameter efficient fine-tuning (PEFT) technique via the coalescent projection strategy contributes to 1% performance gain in the IP dataset. This configuration ignores the use of the PEFT technique, where the classification head is the only learnable module during the few-shot learning phase. Last but not least, the use of mixup for the data augmentation method and the establishment of the intermediate domain is 
+
+N. Paeedeh et al.: Preprint submitted to Elsevier Page 14 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model 
+
+Table 7 
+
+Class-specific classification accuracy (%), OA (%), AA (%), and KC (%) on the Pavia University dataset (Five labeled samples per class) Class 1 2 3 4 5 6 7 8 9 OA (%) ↓ AA (%) KC (%) SSRN Zhong et al. (2018) 91.21 93.94 55.30 95.21 99.32 45.06 77.42 73.58 95.44 76 .78 ± 2 .01 80 .08 ± 2 .54 69 .32 ± 2 .52 
+
+MCNN Zheng et al. (2020) 81.23 86.31 57.62 94.23 99.13 72.82 77.41 69.63 95.57 77 .23 ± 2 .25 80 .89 ± 2 .74 70 .25 ± 2 .62 
+
+SPRN Zhang et al. (2021) 82.63 86.85 58.88 96.13 99.03 75.97 78.64 67.61 96.81 79 .52 ± 1 .74 82 .29 ± 1 .49 73 .64 ± 2 .01 
+
+DCFSL Li et al. (2021) 80.37 85.49 63.74 94.27 99.51 76.30 79.42 59.94 98.67 81 .52 ± 2 .72 81 .97 ± 1 .23 76 .10 ± 2 .71 
+
+Gia-CFSL Zhang et al. (2022b) 88.12 85.95 66.44 92.78 99.18 75.03 74.58 72.42 94.67 83 .60 ± 2 .29 83 .21 ± 1 .86 78 .67 ± 2 .73 
+
+FDFSL Qin et al. (2024b) 86.07 83.09 65.16 89.29 99.40 75.11 88.66 85.19 78.34 83 .31 ± 1 .89 85 .19 ± 2 .23 78 .34 ± 2 .16 
+
+ADAFSL Ye et al. (2023) 87.81 86.92 59.96 88.58 99.36 78.47 86.20 82.26 99.92 85 .12 ± 1 .99 85 .50 ± 1 .78 80 .59 ± 2 .41 
+
+RPCL-FSL Liu et al. (2023) 87.57 87.53 67.62 94.44 99.02 59.45 85.88 86.89 99.36 86 .44 ± 1 .97 85 .86 ± 2 .19 82 .05 ± 1 .73 
+
+CASCL Li et al. (2024c) 89.50 86.44 75.64 93.34 99.48 85.21 91.18 86.43 99.52 89 .75 ± 1 .34 91 .32 ± 1 .86 85 .52 ± 1 .96 
+
+GLGAT-CFSL Ding et al. (2024) 95.85 96.95 85.09 91.92 98.8 92.57 92.28 90.95 98.98 88.17 91.71 88.35 CDLA Yu et al. (2025) 88.48 84.38 80.92 90.89 98.84 86.37 97.77 88.9 97.27 87 .09 ± 4 .35 90 .42 ± 1 .87 83 .40 ± 5 .13 
+
+DA-CFSL Qin et al. (2025) 92.95 87.13 83.71 88.78 99.6 84.44 97.65 90.47 96.44 88 .88 ± 2 .70 91 .24 ± 2 .57 85 .57 ± 3 .35 
+
+CFSL-KT Huang et al. (2023a) 98.79 86.36 86.71 93.95 99.25 96.92 99.92 73.78 94.42 89 .92 ± 2 .50 92 .22 ± 1 .93 87 .03 ± 3 .11 
+
+MGPDO Shi et al. (2025b) 92.09 92.50 89.85 96.14 99.46 98.71 98.91 90.75 99.61 91 .08 ± 1 .07 94 .66 ± 0 .91 88 .50 ± 1 .37 
+
+MIFOMO 96.33 99.33 98.81 95.96 98.59 97.75 99.67 98.58 97.70 97 .76 ± 2 .90 98 .08 ± 2 .00 97 .07 ± 3 .75 
+
+Table 8 
+
+Class-specific classification accuracy (%), OA (%), AA (%), and KC (%) on the Salinas dataset (Five labeled samples per class) Class 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 OA (%) AA (%) KC (%) SSRN Zhong et al. (2018) 98.53 99.67 96.87 99.31 95.79 99.66 99.90 66.17 99.79 90.73 97.34 99.88 99.01 98.13 81.47 94.43 89 .13 ± 2 .59 94 .79 ± 0 .55 87 .95 ± 2 .80 
+
+MCNN Zheng et al. (2020) 98.41 99.76 91.96 99.25 92.70 99.52 98.58 74.57 99.59 83.42 96.61 98.93 98.30 98.24 76.38 92.22 89 .34 ± 2 .19 94 .04 ± 1 .14 88 .17 ± 2 .41 
+
+SPRN Zhang et al. (2021) 99.13 99.69 97.01 99.36 94.58 99.47 99.53 78.74 99.13 84.98 96.99 99.13 98.34 98.36 80.54 91.03 90 .05 ± 1 .53 94 .11 ± 0 .96 88 .63 ± 1 .91 
+
+DCFSL Li et al. (2021) 99.45 98.82 97.31 99.26 91.52 99.84 99.69 79.48 99.32 86.78 97.01 99.17 97.85 98.43 75.73 92.75 90 .51 ± 0 .99 94 .52 ± 0 .66 89 .45 ± 1 .09 
+
+Gia-CFSL Zhang et al. (2022b) 98.09 99.41 95.46 98.52 86.55 99.25 99.28 81.31 97.76 83.73 93.56 99.19 94.27 98.46 74.51 90.32 89 .75 ± 0 .80 93 .10 ± 1 .19 88 .60 ± 0 .90 
+
+FDFSL Qin et al. (2024b) 98.96 98.78 80.10 99.32 90.47 98.41 99.76 78.85 97.98 85.40 95.51 99.64 98.29 99.00 82.53 92.04 90 .51 ± 1 .17 93 .94 ± 1 .26 89 .45 ± 1 .30 
+
+CF-Trans Zhu et al. (2025) 99.08 99.81 95.38 99.44 92.32 99.13 99.47 80.06 98.97 87.31 98.53 99.76 98.78 98.82 79.18 91,27 91 .03 ± 1 .25 94 .74 ± 0 .69 90 .03 ± 1 .38 
+
+ADAFSL Ye et al. (2023) 99.19 99.68 97.10 99.57 95.74 99.26 99.30 77.67 99.66 84.64 99.08 99.92 99.09 99.44 84.40 92.62 91 .43 ± 0 .47 95 .28 ± 0 .58 90 .49 ± 0 .52 
+
+RPCL-FSL Liu et al. (2023) 98.95 99.09 96.09 99.09 90.83 98.76 99.17 82.24 99.94 90.00 99.13 98.36 97.09 97.50 84.59 93.14 92 .33 ± 0 .78 95 .22 ± 0 .71 91 .47 ± 0 .83 
+
+CASCL Li et al. (2024c) 99.45 99.62 99.84 99.49 95.94 99.82 99.91 84.52 99.71 92.69 98.30 99.81 99.66 98.24 83.91 94.23 93 .64 ± 0 .63 95 .89 ± 0 .42 93 .07 ± 0 .69 
+
+CDLA Yu et al. (2025) 99.87 99.77 92.37 99.67 96.0 99.61 98.66 83.55 99.98 89.95 99.70 99.71 99.48 99.43 82.05 91.47 92 .62 ± 1 .38 95 .72 ± 0 .95 91 .79 ± 1 .53 
+
+CFSL-KT Huang et al. (2023a) 97.51 99.38 99.85 99.64 98.10 99.44 100.0 84.67 99.98 92.80 99.81 100.0 99.67 99.72 93.31 100.0 95 .13 ± 0 .93 97 .69 ± 0 .52 94 .60 ± 1 .03 
+
+MGPDO Shi et al. (2025b) 100 100 99.81 99.81 97.27 99.75 99.63 86.81 100 93.39 99.92 99.75 99.58 99.64 85.98 94.23 94 .19 ± 0 .94 96 .99 ± 0 .40 93 .54 ± 1 .05 
+
+MIFOMO 99.51 94.29 93.11 99.28 99.40 99.50 99.20 99.46 99.11 99.51 99.53 99.70 99.44 99.39 99.06 97.02 96 .57 ± 6 .13 98 .53 ± 1 .86 96 .23 ± 6 .73 
+
+Table 9 
+
+Class-specific classification accuracy (%), OA (%), AA (%), and KC (%) on the Houston dataset (Five labeled samples per class) Class 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 OA (%) ↓ AA (%) KC (%) SSRN Zhong et al. (2018) 73.00 83.98 92.83 80.95 94.44 77.91 67.28 25.47 81.09 52.55 49.67 25.03 81.47 99.27 98.76 68 .23 ± 4 .21 72 .25 ± 4 .16 65 .44 ± 4 .75 
+
+Gia-CFSL Zhang et al. (2022b) 88.80 82.19 94.78 89.90 94.32 73.72 63.33 42.66 59.17 63.98 62.50 72.52 88.47 93.31 92.41 75 .05 ± 1 .62 77 .47 ± 1 .69 73 .05 ± 1 .74 
+
+CNN-IT Huang et al. (2020) 82.41 78.80 98.86 77.14 93.49 90.81 74.04 53.83 67.76 93.46 84.76 68.84 53.99 99.43 99.79 79 .58 ± 2 .85 81 .16 ± 2 .62 77 .92 ± 3 .08 
+
+HFSL Wang et al. (2022b) 89.61 79.43 99.65 90.72 91.09 90.97 89.93 44.02 68.67 68.66 68.76 62.84 68.38 96.47 96.77 77 .94 ± 2 .38 80 .20 ± 2 .27 76 .16 ± 2 .56 
+
+CMFSL Xi et al. (2022) 89.74 87.47 95.78 92.28 97.38 79.93 73.76 48.04 70.12 69.35 66.73 70.94 95.60 96.00 97.72 79 .63 ± 2 .60 82 .06 ± 1 .40 77 .99 ± 2 .21 
+
+DCFSL Li et al. (2021) 89.13 83.25 97.12 92.11 97.09 80.72 70.13 41.92 64.15 63.23 62.15 74.42 88.04 91.58 97.66 77 .00 ± 1 .71 79 .51 ± 1 .62 75 .14 ± 1 .86 
+
+GMTN Wang et al. (2023b) 96.14 82.87 99.42 86.12 92.40 84.69 80.60 45.84 73.13 55.07 62.28 60.67 86.85 96.22 99.39 77.20 80.11 75.38 CMTL Cheng et al. (2023) 97.43 63.01 100.0 93.46 99.19 85.63 70.23 52.22 63.03 80.03 81.06 93.08 81.68 98.34 89.31 81.38 83.18 79.88 CF-Trans Zhu et al. (2025) 98.66 84.07 96.05 91.71 94.77 88.02 84.64 40.68 79.95 67.29 72.52 78.77 96.12 90.23 99.34 82 .02 ± 0 .53 84 .19 ± 0 .78 80 .57 ± 0 .58 
+
+CFSL-KT Huang et al. (2023a) 85.12 84.96 99.86 83.31 98.63 94.06 81.73 56.29 73.52 91.79 86.99 66.10 71.49 100.0 99.70 82 .63 ± 1 .68 84 .35 ± 1 .70 81 .23 ± 1 .80 
+
+MIFOMO 98.53 97.52 93.05 97.84 96.11 92.59 96.82 97.16 97.31 91.84 98.39 96.93 97.29 89.54 99.68 𝟗𝟓 .𝟖𝟔 ± 𝟑 .𝟎𝟏 𝟗𝟔 .𝟎𝟒 ± 𝟐 .𝟐𝟓 𝟗𝟓 .𝟓𝟏 ± 𝟑 .𝟐𝟔 
+
+Table 10 
+
+Ablation studies on the Indian Pines dataset. Label Smoothing Intermediate Domain CP Mixup OA AA KC 
+
+✓ ✓ ✓ ✓ 95 .44 ± 3 .19 88 .74 ± 3 .93 94 .82 ± 3 .62 
+
+✗ ✓ ✓ ✓ 68 .22 ± 3 .11 81 .62 ± 1 .89 64 .43 ± 3 .35 
+
+✓ ✗ ✓ ✓ 92 .29 ± 4 .83 88 .05 ± 3 .92 91 .24 ± 5 .46 
+
+✓ ✓ ✗ ✓ 94 .57 ± 5 .19 89 .90 ± 3 .75 93 .85 ± 5 .76 
+
+✓ ✓ ✓ ✗ 93 .25 ± 4 .47 87 .75 ± 5 .72 90 .92 ± 5 .12 
+
+✗ ✗ ✗ ✗ 62 .48 ± 3 .05 76 .97 ± 2 .02 58 .06 ± 3 .1
+
+linked to 2% performance improvement. The mixup technique allows creations of reliable synthetic samples via linear interpolations of two distinct samples. Note that our mixup strategy is not only limited to the intra-class samples but also the inter-class samples. In other words, the model is trained to recognize new concepts or classes. The use of a foundation model alone doesn’t suffice for cross-domain few-shot learning in hyperspectral image classification. Although the foundation model already possesses generalizable features, certain techniques are required to achieve its best potential in downstream tasks. 
+
+N. Paeedeh et al.: Preprint submitted to Elsevier Page 15 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model 
+
+5.6. T-SNE Analysis 
+
+This section discusses the T-SNE analysis of our algorithm, MIFOMO, and evaluates its embedding quality. Fig. 9 exhibits the T-SNE plots across all datasets. It is obvious that MIFOMO generates decent embedding after the training process. That is, different classes can be mapped across different regions in the feature space. In other words, MIFOMO possesses discriminative characteristics promoting correct classification decisions. This finding also demonstrates that the classification error is marginal. 
+
+6. Conclusion 
+
+This paper addresses the CDFSL problems for HSI classifications via the proposal of the MIxup FOundation MOdel (MIFOMO). MIFOMO is underpinned by a hyper-spectral foundation model, namely HyperSigma, pretrained across a large scale of RS problems via the masked image modeling approach, thus characterizing generalizable features. Our key ideas lie in the concept of coalescent projection (CP) as a parameter-efficient fine-tuning (PEFT) method. To remedy the problem of domain shifts, the mixup domain adaptation method is proposed and introduces an intermediate domain functioning as a bridge between the source and target domains, thus allowing seamless knowledge transfer. The label smoothing method is integrated to avoid noisy pseudo-labels. Our rigorous numerical validations confirm the advantages of our approach, where it outperforms recently published works by up to 14% 
+
+margins across four benchmark datasets: Indian Pines, Pavia University, Salinas, and Houston. This finding is further confirmed by the ablation study, substantiating positive and cohesive contributions of each learning component. Our T-SNE analysis also shows decent and discriminative embedding qualities of MIFOMO. Albeit promising performances of MIFOMO, it is as with other works in this domain categorized as the transductive approach, where a model has access to unlabeled samples of the target domain, i.e., the query set. Our future work is devoted to studying the inductive method, where a model is disallowed to learn unlabeled samples of the query set, thus transforming it into a much more challenging problem than the transductive setting. 
+
+References 
+
+Basu, S., Massiceti, D., Hu, S.X., Feizi, S., 2023. Strong baselines for parameter efficient few-shot fine-tuning, in: AAAI Conference on Artificial Intelligence. URL: https://api.semanticscholar.org/CorpusID:257921197. Cao, M., Zhang, X., Cheng, J., Zhao, G., Li, W., Dong, X., 2024. Spatial-spectral–semantic cross-domain few-shot learning for hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 62, 1–15. URL: https://api.semanticscholar.org/CorpusID:271565009. Chen, B., Zhang, G., Chen, T., Wang, M., Liu, J., Wang, Y., Zhang, R., Li, S., Hu, B., 2025. Spectraldino: Dual mixture-of-subspaces low-rank adaptation for cross-domain hyperspectral image few-shot classification. IEEE Transactions on Geoscience and Remote Sensing 63, 1–14. URL: https://api.semanticscholar.org/CorpusID:281822400. Chen, Y., Lin, Z., Zhao, X., Wang, G., Gu, Y., 2014. Deep learning-based classification of hyperspectral data. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing 7, 2094–2107. URL: https://api.semanticscholar.org/CorpusID:44935336. Cheng, Y., Zhang, W., Wang, H., Wang, X., 2023. Causal meta-transfer learning for cross-domain few-shot hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 61, 1–14. URL: https://api.semanticscholar.org/CorpusID:261331535. Dang, Y., Li, H., Liu, B., Zhang, X., 2025. Cross-domain few-shot learning for hyperspectral image classification based on global-to-local enhanced channel attention. IEEE Geoscience and Remote Sensing Letters 22, 1–5. URL: https://api.semanticscholar.org/CorpusID:275537834. Ding, C., Deng, Z., Xu, Y., Zheng, M., Zhang, L., Cao, Y., Wei, W., Zhang, Y., 2024. Glgat-cfsl: Global-local graph attention network-based cross-domain few-shot learning for hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 62, 1–19. URL: https://api.semanticscholar.org/CorpusID:270539347. Dong, Y., Liu, Q., Du, B., Zhang, L., 2022. Weighted feature fusion of convolutional neural network and graph attention network for hyperspectral image classification. IEEE Transactions on Image Processing 31, 1559–1572. URL: https://api.semanticscholar.org/CorpusID:246286897. Dosovitskiy, A., Beyer, L., Kolesnikov, A., Weissenborn, D., Zhai, X., Unterthiner, T., Dehghani, M., Minderer, M., Heigold, G., Gelly, S., Uszkoreit, J., Houlsby, N., 2020. An image is worth 16x16 words: Transformers for image recognition at scale. ArXiv abs/2010.11929. URL: https://api.semanticscholar.org/CorpusID:225039882. Feng, S., Zhang, H., Xi, B., Zhao, C., Li, Y., Chanussot, J., 2024. Cross-domain few-shot learning based on decoupled knowledge distillation for hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 62, 1–14. URL: https://api.semanticscholar.org/ CorpusID:273251258. Furqon, M.T., Pratama, M., Liu, L., Habibullah, H., Do˘ gançay, K., 2024. Mixup domain adaptations for dynamic remaining useful life predictions. Knowl. Based Syst. 295, 111783. URL: https://api.semanticscholar.org/CorpusID:269005807. Ganin, Y., Ustinova, E., Ajakan, H., Germain, P., Larochelle, H., Laviolette, F., Marchand, M., Lempitsky, V.S., 2015. Domain-adversarial training of neural networks, in: Journal of machine learning research. URL: https://api.semanticscholar.org/CorpusID:2871880. He, K., Chen, X., Xie, S., Li, Y., Doll’ar, P., Girshick, R.B., 2021. Masked autoencoders are scalable vision learners. 2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 15979–15988URL: https://api.semanticscholar.org/CorpusID:243985980. Hong, D., Han, Z., Yao, J., Gao, L., Zhang, B., Plaza, A.J., Chanussot, J., 2021. Spectralformer: Rethinking hyperspectral image classification with transformers. IEEE Transactions on Geoscience and Remote Sensing 60, 1–15. URL: https://api.semanticscholar.org/CorpusID:235755242. 
+
+N. Paeedeh et al.: Preprint submitted to Elsevier Page 16 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model 
+
+Hu, L., He, W., Zhang, L., Zhang, H., 2023. Cross-domain meta-learning under dual-adjustment mode for few-shot hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 61, 1–16. URL: https://api.semanticscholar.org/CorpusID:263295977. Huang, K.K., Ren, C.X., Liu, H., Lai, Z.R., Yu, Y.F., Dai, D.Q., 2020. Hyperspectral image classification via discriminative convolutional neural network with an improved triplet loss. Pattern Recognit. 112, 107744. URL: https://api.semanticscholar.org/CorpusID:228834289. Huang, K.K., tian Yuan, H., Ren, C.X., Hou, Y.E., li Duan, J., Yang, Z., 2023a. Hyperspectral image classification via cross-domain few-shot learning with kernel triplet loss. IEEE Transactions on Geoscience and Remote Sensing 61, 1–18. URL: https://api.semanticscholar.org/ CorpusID:265891548. Huang, Y., Peng, J., Chen, N., SUN, W., Du, Q., Ren, K., Huang, K., 2023b. Cross-scene wetland mapping on hyperspectral remote sensing images using adversarial domain adaptation network. ISPRS Journal of Photogrammetry and Remote Sensing URL: https://api.semanticscholar.org/ CorpusID:260217897. Huang, Y., Peng, J., SUN, W., Chen, N., Du, Q., Ning, Y., Su, H., 2022. Two-branch attention adversarial domain adaptation network for hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 60, 1–13. URL: https://api.semanticscholar.org/ CorpusID:253250784. Landgrebe, D.A., 2002. Hyperspectral image data analysis. IEEE Signal Process. Mag. 19, 17–28. URL: https://api.semanticscholar.org/CorpusID: 62165049. Lee, H., Kwon, H., 2016. Going deeper with contextual cnn for hyperspectral image classification. IEEE Transactions on Image Processing 26, 4843–4855. URL: https://api.semanticscholar.org/CorpusID:5856281. Li, J., Zhang, Z., Song, R., Li, Y., Du, Q., 2024a. Scformer: Spectral coordinate transformer for cross-domain few-shot hyperspectral image classification. IEEE Transactions on Image Processing 33, 840–855. URL: https://api.semanticscholar.org/CorpusID:266997240. Li, Y., He, J., Liu, H., Zhang, Y., Li, Z., 2024b. Semantic guided prototype learning for cross-domain few-shot hyperspectral image classification. Expert Syst. Appl. 260, 125453. URL: https://api.semanticscholar.org/CorpusID:272962267. Li, Z., Liu, M., Chen, Y., Xu, Y., Li, W., Du, Q., 2021. Deep cross-domain few-shot learning for hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 60, 1–18. URL: https://api.semanticscholar.org/CorpusID:233935479. Li, Z., Zhang, C., Wang, Y., Li, W., Du, Q., Fang, Z., Chen, Y., 2024c. Cross-domain few-shot hyperspectral image classification with cross-modal alignment and supervised contrastive learning. IEEE Transactions on Geoscience and Remote Sensing 62, 1–19. URL: https://api.semanticscholar.org/CorpusID:270157684. Liu, H., He, J., Li, Y., Bi, Y., 2025. Multilevel prototype alignment for cross-domain few-shot hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 63, 1–15. URL: https://api.semanticscholar.org/CorpusID:274895813. Liu, Q., Peng, J., Chen, N., Sun, W., Ning, Y., Du, Q., 2023. Category-specific prototype self-refinement contrastive learning for few-shot hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 61, 1–16. Liu, Q., Xiao, L., Yang, J., Wei, Z., 2020. Cnn-enhanced graph convolutional network with pixel- and superpixel-level feature fusion for hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 59, 8657–8671. URL: https://api.semanticscholar. org/CorpusID:229653781. Ma, S., Tong, L., Zhou, J., Yu, J., Xiao, C., 2023. Self-supervised spectral–spatial graph prototypical network for few-shot hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 61, 1–15. URL: https://api.semanticscholar.org/CorpusID:260009959. Ma, X., Mou, X., Wang, J., Liu, X., Geng, J., Wang, H., 2021. Cross-dataset hyperspectral image classification based on adversarial domain adaptation. IEEE Transactions on Geoscience and Remote Sensing 59, 4179–4190. URL: https://api.semanticscholar.org/CorpusID:226688043. Mai, Z., Hu, G., Chen, D., Shen, F., Shen, H.T., 2019. Metamixup: Learning adaptive interpolation policy of mixup with metalearning. IEEE Transactions on Neural Networks and Learning Systems 33, 3050–3064. Melgani, F., Bruzzone, L., 2004. Classification of hyperspectral remote sensing images with support vector machines. IEEE Transactions on Geoscience and Remote Sensing 42, 1778–1790. URL: https://api.semanticscholar.org/CorpusID:6906514. Paeedeh, N., Pratama, M., Ma’sum, M.A., Mayer, W., Cao, Z., Kowlczyk, R., 2024a. Cross-domain few-shot learning via adaptive transformer networks. Knowl. Based Syst. 288, 111458. URL: https://api.semanticscholar.org/CorpusID:267211635. Paeedeh, N., Pratama, M., Mayer, W., Cao, J., Kowlczyk, R., 2025. Cross-domain few-shot learning with coalescent projections and latent space reservation. ArXiv abs/2507.15243. URL: https://api.semanticscholar.org/CorpusID:280269504. Paeedeh, N., Pratama, M., Wibirama, S., Mayer, W., Cao, Z., Kowalczyk, R., 2024b. Few-shot class incremental learning via robust transformer approach. Inf. Sci. 675, 120751. URL: https://api.semanticscholar.org/CorpusID:269741067. Peng, Y., Liu, Y., Tu, B., Zhang, Y., 2023. Convolutional transformer-based few-shot learning for cross-domain hyperspectral image classification. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing 16, 1335–1349. URL: https://api.semanticscholar.org/ CorpusID:255738700. Qin, A., Yuan, C., Li, Q., Luo, X., Yang, F., Song, T., Gao, C., 2024a. Few-shot learning with prototype rectification for cross-domain hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 62, 1–15. URL: https://api.semanticscholar.org/CorpusID: 270532262. Qin, B., Feng, S., Zhao, C., Li, W., Tao, R., Xiang, W., 2024b. Cross-domain few-shot learning based on feature disentanglement for hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 62, 1–15. URL: https://api.semanticscholar.org/CorpusID: 269012329. Qin, R., Lv, M., Wang, C., Wu, Y., Du, H., 2025. Dual-alignment cross-domain few-shot learning with lightweight domain-specific attention for hyperspectral image classification. Neurocomputing 647, 130722. URL: https://api.semanticscholar.org/CorpusID:279210585. Samaniego, L., Bárdossy, A., Schulz, K., 2008. Supervised classification of remotely sensed imagery using a modified $k$-nn technique. IEEE Transactions on Geoscience and Remote Sensing 46, 2112–2125. URL: https://api.semanticscholar.org/CorpusID:16372737. Shi, C., Liu, W., Fang, L., You, Z., Miao, Q., Pun, C.M., 2025a. Few-shot learning based on multilevel contrast for cross-domain hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 63, 1–18. URL: https://api.semanticscholar.org/CorpusID:280810914. 
+
+N. Paeedeh et al.: Preprint submitted to Elsevier Page 17 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model 
+
+Shi, K., Zhang, X., yun Meng, H., Jia, C., Jiao, L., 2025b. Multi-gaussian prototype metric with dual optimization for cross-domain few-shot hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 63, 1–19. URL: https://api.semanticscholar.org/ CorpusID:281107662. Shi, M.X., Ren, J., 2025. Multi-branch feature transformation cross-domain few-shot learning for hyperspectral image classification. Pattern Recognit. 160, 111197. URL: https://api.semanticscholar.org/CorpusID:274168009. Snell, J., Swersky, K., Zemel, R.S., 2017. Prototypical networks for few-shot learning, in: Neural Information Processing Systems. URL: https://api.semanticscholar.org/CorpusID:309759. Sung, F., Yang, Y., Zhang, L., Xiang, T., Torr, P.H.S., Hospedales, T.M., 2017. Learning to compare: Relation network for few-shot learning. 2018 IEEE/CVF Conference on Computer Vision and Pattern Recognition , 1199–1208URL: https://api.semanticscholar.org/CorpusID:4412459. Wang, B., Xu, Y., Wu, Z., Zhan, T., Wei, Z., 2022a. Spatial–spectral local domain adaption for cross domain few shot hyperspectral images classification. IEEE Transactions on Geoscience and Remote Sensing 60, 1–15. URL: https://api.semanticscholar.org/CorpusID:252487046. Wang, D., Hu, M., Jin, Y., Miao, Y., Yang, J., Xu, Y., Qin, X., Ma, J., Sun, L., Li, C., Fu, C., Chen, H., Han, C., Yokoya, N., Zhang, J., Xu, M., Liu, L., Zhang, L., Wu, C., Du, B., Tao, D., Zhang, L.Y., 2024a. Hypersigma: Hyperspectral intelligence comprehension foundation model. IEEE Transactions on Pattern Analysis and Machine Intelligence 47, 6427–6444. URL: https://api.semanticscholar.org/CorpusID:270560828. Wang, D., Zhang, J., Du, B., Zhang, L., Tao, D., 2023a. Dcn-t: Dual context network with transformer for hyperspectral image classification. IEEE Transactions on Image Processing 32, 2536–2551. URL: https://api.semanticscholar.org/CorpusID:258236407. Wang, H., Wang, X., Cheng, Y., 2023b. Graph meta transfer network for heterogeneous few-shot hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 61, 1–12. URL: https://api.semanticscholar.org/CorpusID:255598678. Wang, Y., Liu, M., Yang, Y., Li, Z., Du, Q., Chen, Y., Li, F., Yang, H., 2022b. Heterogeneous few-shot learning for hyperspectral image classification. IEEE Geoscience and Remote Sensing Letters 19, 1–5. URL: https://api.semanticscholar.org/CorpusID:243299899. Wang, Z., Zhang, Z., Lee, C.Y., Zhang, H., Sun, R., Ren, X., Su, G., Perot, V., Dy, J.G., Pfister, T., 2022c. Learning to prompt for continual learning. 2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 139–149URL: https://api.semanticscholar.org/CorpusID: 245218925, doi: https://doi.org/10.48550/arXiv.2112.08654 .Wang, Z., Zhao, S., Zhao, G., Song, X., 2024b. Dual-branch domain adaptation few-shot learning for hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 62, 1–16. URL: https://api.semanticscholar.org/CorpusID:267144982. Wei, W., Zhao, S., Xu, S., Zhang, L., Zhang, Y., 2023. Semi-supervised neural architecture search for hyperspectral imagery classification method with dynamic feature clustering. IEEE Transactions on Geoscience and Remote Sensing 61, 1–14. URL: https://api.semanticscholar.org/ CorpusID:258903260. Xi, B., Li, J., Li, Y., Song, R., Hong, D., Chanussot, J., 2022. Few-shot learning with class-covariance metric for hyperspectral image classification. IEEE Transactions on Image Processing 31, 5079–5092. URL: https://api.semanticscholar.org/CorpusID:251068999. Yang, H.L., Crawford, M.M., 2016. Domain adaptation with preservation of manifold geometry for hyperspectral image classification. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing 9, 543–555. URL: https://api.semanticscholar.org/CorpusID:10567335. Yao, H., Chen, R., Chen, W., Sun, H., Xie, W., Lu, X., 2023. Pseudolabel-based unreliable sample learning for semi-supervised hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 61, 1–16. URL: https://api.semanticscholar.org/CorpusID:264086122. Ye, Z., Wang, J., Liu, H., Zhang, Y., Li, W., 2023. Adaptive domain-adversarial few-shot learning for cross-domain hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 61, 1–17. URL: https://api.semanticscholar.org/CorpusID:265347217. Ye, Z., Wang, J., Sun, T., Zhang, J., Li, W., 2024. Cross-domain few-shot learning based on graph convolution contrast for hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 62, 1–14. URL: https://api.semanticscholar.org/CorpusID:266953151. Yokoya, N., Iwasaki, A., 2016. Airborne hyperspectral data over chikusei. Space Appl. Lab., Univ. Tokyo, Tokyo, Japan, Tech. Rep. SAL-2016-05-27 5, 5. Yu, L., Zhang, X., Wang, K., 2025. Few-shot learning framework based on classifier and domain adaptive alignment for hyperspectral classification. Neurocomputing 647, 130726. URL: https://api.semanticscholar.org/CorpusID:279194098. Zhang, M., Li, W., Du, Q., 2018. Diverse region-based cnn for hyperspectral image classification. IEEE Transactions on Image Processing 27, 2623–2634. URL: https://api.semanticscholar.org/CorpusID:3839934. Zhang, M., Liu, H., Gong, M., Li, H., Wu, Y., Jiang, X., 2023. Cross-domain self-taught network for few-shot hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 61, 1–19. URL: https://api.semanticscholar.org/CorpusID:258126500. Zhang, S., Chen, Z., Wang, D., Wang, Z.J., 2022a. Cross-domain few-shot contrastive learning for hyperspectral images classification. IEEE Geoscience and Remote Sensing Letters 19, 1–5. URL: https://api.semanticscholar.org/CorpusID:254435164. Zhang, X., Shang, S., Tang, X., Feng, J., Jiao, L., 2021. Spectral partitioning residual network with spatial attention mechanism for hyperspectral image classification. IEEE transactions on geoscience and remote sensing 60, 1–14. Zhang, Y., Li, W., Zhang, M., Wang, S., Tao, R., Du, Q., 2022b. Graph information aggregation cross-domain few-shot learning for hyperspectral image classification. IEEE Transactions on Neural Networks and Learning Systems 35, 1912–1925. URL: https://api.semanticscholar.org/ CorpusID:250145582. Zhao, C., Zhu, W., Feng, S., 2022. Superpixel guided deformable convolution network for hyperspectral image classification. IEEE Transactions on Image Processing 31, 3838–3851. URL: https://api.semanticscholar.org/CorpusID:249045829. Zheng, J., Feng, Y., Bai, C., Zhang, J., 2020. Hyperspectral image classification using mixed convolutions and covariance pooling. IEEE Transactions on Geoscience and Remote Sensing 59, 522–534. Zhong, Z., Li, J., Luo, Z., Chapman, M.A., 2018. Spectral–spatial residual network for hyperspectral image classification: A 3-d deep learning framework. IEEE Transactions on Geoscience and Remote Sensing 56, 847–858. URL: https://api.semanticscholar.org/CorpusID:3212989. Zhou, D., Bousquet, O., Lal, T.N., Weston, J., Scholkopf, B., 2003. Learning with local and global consistency, in: Neural Information Processing Systems. URL: https://api.semanticscholar.org/CorpusID:508435. Zhu, Q., Li, H., Deng, W., Guan, Q., Luo, J., 2025. From intra-distinctiveness to inter-invariance: A cycle-resemblance few-shot transformation network for cross-domain hyperspectral image classification. IEEE Transactions on Geoscience and Remote Sensing 63, 1–16. URL: 
+
+N. Paeedeh et al.: Preprint submitted to Elsevier Page 18 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model 
+
+https://api.semanticscholar.org/CorpusID:272070536. Zhu, R., Yu, X., Li, S., 2023. Progressive mix-up for few-shot supervised multi-source domain transfer, in: International Conference on Learning Representations. URL: https://api.semanticscholar.org/CorpusID:259298634. 
+
+N. Paeedeh et al.: Preprint submitted to Elsevier Page 19 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model 𝑄 (𝑛+𝑝)×𝑑 𝑘 = 𝑋𝑊 𝑞 
+
+𝐾 𝑑 𝑘 ×(𝑛+𝑝) 𝑇 = (𝑋𝑊 𝑘 )𝑇 
+
+Softmax( 𝑀 
+
+𝑑 𝑘 
+
+) 𝑉 (𝑛+𝑝)×𝑑 𝑘 = 𝑋𝑊 𝑣 
+
+xx
+
+M = 𝑄𝐾 𝑇 
+
+=
+
+𝑝 Soft Prompt Tokens 
+
+𝑛 Input 
+
+Tokens 
+
+43
+
+21
+
+Attention Map 
+
+𝑑 𝑘 
+
+𝑄 𝑛×𝑑 𝑘 = 𝑋𝑊 𝑞  𝐾 𝑑 𝑘 ×𝑛 𝑇 = (𝑋𝑊 𝑘 )𝑇 
+
+x
+
+Softmax( ෡𝑀 
+
+𝑑 𝑘 
+
+) 𝑉 𝑛×𝑑 𝑘 = 𝑋𝑊 𝑣 
+
+> Scale & Softmax
+
+xx
+
+Coalescent 
+
+Projection 
+
+෡𝑀 = 𝑄𝐶𝐾 𝑇 
+
+=
+
+𝐶 𝑑 𝑘 ×𝑑 𝑘 
+
+Attention Map 
+
+> Scale & Softmax
+
+Input Token 
+
+Learnable Token 
+
+𝑑 𝑘 
+
+𝑛 
+
+𝑛  𝑝 
+
+𝑛 
+
+Figure 1: The calculation of the soft prompts on top and CP at the bottom, in the attention module. Spatial Branch 
+
+𝐵 1 𝐵 2 𝐵 𝑚  𝐵 𝑝  𝐵 𝑞  𝐵 𝐿   
+
+> CP CP CP
+
+Spectral 
+
+Branch   
+
+> CP CP CP
+
+…
+
+9x9 Sample 
+
+𝐵 𝑛 
+
+> CP
+> Linear
+
+… … … …
+
+MaxPool  MaxPool 
+
+Hyperspectral Image 
+
+> Fusion
+
+PCA 
+
+PCA 
+
+> Linear
+> MLP  MLP  MLP  MLP
+> Fusion
+> Fusion
+> Fusion
+> Linear
+> Linear
+> Linear
+> Linear
+
+𝐵 1 𝐵 2 𝐵 𝐿−1 𝐵 𝑖  𝐵 𝐿    
+
+> CP CP CP CP CP
+
+… …
+
+Output 
+
+Figure 2: The architecture of our model. The blue blocks contain learnable parameters. Backbone 
+
+> Backbone
+> Backbone
+> ℒfsl
+> 𝑆
+> ℒ𝑆
+> Source Dataset
+> Sampling
+> ℒmx
+> 𝑆
+> Mixup
+> Mixup
+> Averaging
+> Select
+> 𝑖, 𝑗
+> Prototypes
+> 𝑔 𝜓 (𝑥 𝑖 𝑆 )
+> 𝑔 𝜓 (𝑥 𝑗 𝑆 )
+> 𝑥 𝑖
+> 𝑆
+> 𝑥 𝑗 𝑆
+> 𝑦 𝑖 𝑆
+> 𝑦 𝑗 𝑆
+> ෤𝑔 ψ(𝑥)
+> ෤𝑦
+> Support Set
+> Query
+> Set
+
+Figure 3: The flowchart of the single iteration of source domain training. The red arrows indicate the backpropagated gradients. N. Paeedeh et al.: Preprint submitted to Elsevier Page 20 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model Target Dataset 
+
+Sampling 
+
+Support Set 
+
+Query Set 
+
+Splitting 
+
+Support Set 2 
+
+Query Set 2 
+
+Step1: Training on the support set to prepare for assigning the pseudo-labels 
+
+Mixup in the embedding space 
+
+Prepared Backbone 
+
+Psuedo-labeling 
+
+Label Smoothing 
+
+Top High-Confidence Samples 
+
+Pseudo-labelled Samples 
+
+Source 
+
+Dataset 
+
+Sampling 
+
+Support Set 
+
+Query 
+
+Set 
+
+Merging 
+
+New Target 
+
+Dataset 
+
+Sampling 
+
+Support Set 
+
+Query Set 
+
+Backbone  Averaging  Prototypes 
+
+Backbone  Averaging  Prototypes 
+
+Select 
+
+𝑖 
+
+Select j
+
+𝑥 𝑖 𝑆 
+
+𝑦 𝑖 𝑆 
+
+Mixup 
+
+𝑥 𝑗 𝑇 
+
+𝑦 𝑗 𝑇 
+
+Backbone 
+
+𝑔 𝜓 (𝑥 𝑗 𝑇 )
+
+𝑔 𝜓 (𝑥 𝑖 
+
+> 𝑆
+
+)Backbone 
+
+Backbone 
+
+෤𝑥 
+
+෤𝑦 
+
+Backbone 
+
+Mixup  ෤𝑔 ψ(𝑥) 
+
+Mixup 
+
+𝑔 𝜓 ( ෤ 𝑥) 
+
+ℒinter 
+
+ℒinp 
+
+ℒfeat 
+
+Step2: Training on the intermediate domain with the updated backbone 
+
+Figure 4: The flowchart of the single iteration of intermediate domain training. The red arrows indicate the backpropagated gradients. 
+
+(a) Ground Truth (b) MIFOMO 
+
+Figure 5: Classification maps for the Indian Pines dataset. N. Paeedeh et al.: Preprint submitted to Elsevier Page 21 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model  
+
+> (a) Ground Truth (b) MIFOMO
+
+Figure 6: Classification maps for the Salinas dataset. N. Paeedeh et al.: Preprint submitted to Elsevier Page 22 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model  
+
+> (a) Ground Truth (b) MIFOMO
+
+Figure 7: Classification maps for the Pavia Univesity dataset. N. Paeedeh et al.: Preprint submitted to Elsevier Page 23 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model 
+
+> (a) Ground Truth
+> (b) MIFOMO
+
+Figure 8: Classification maps for the Houston dataset. N. Paeedeh et al.: Preprint submitted to Elsevier Page 24 of 19 Cross-Domain Few-Shot Learning for Hyperspectral Image Classification Based on Mixup Foundation Model   
+
+> (a) Indian Pines (b) Pavia University
+> (c) Salinas (d) Houston
+
+Figure 9: t-SNE plot for the Indian Pines, Pavia University, Salinas, and Houston datasets. N. Paeedeh et al.: Preprint submitted to Elsevier Page 25 of 19

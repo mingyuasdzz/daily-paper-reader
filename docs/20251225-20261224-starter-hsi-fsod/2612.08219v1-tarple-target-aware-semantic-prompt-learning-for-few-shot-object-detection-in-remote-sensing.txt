@@ -1,0 +1,190 @@
+Title: TARPLE: Target-Aware Semantic Prompt Learning for Few-Shot Object Detection in Remote Sensing
+
+URL Source: https://arxiv.org/pdf/2612.08219v1
+
+Published Time: Fri, 11 Dec 2026 17:20:35 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# TARPLE: Target-Aware Semantic Prompt Learning for Few-Shot Object Detection in Remote Sensing 
+
+Madeline Anderson 1,* Miriam Cha 2 Nathaniel Maidel 2 William T. Freeman 1
+
+Sara Beery 1 J. Taylor Perron 1 Kerri Cahoy 11Massachusetts Institute of Technology, Cambridge, MA 02139 
+
+> 2
+
+MIT Lincoln Laboratory, Lexington, MA 02421 
+
+> *
+
+Corresponding author: mloui@mit.edu 
+
+Abstract 
+
+Vision-language models align visual and textual representations, yet prior remote sensing detection methods in low-label settings typically rely on either zero-shot text prompting or visual feature comparisons, rather than jointly leveraging both modalities. We introduce TARget-aware Prompt LEarning (TARPLE), which learns semantic prototypes adapted to target objects using the aligned vision and text encoders of a pretrained VLM for few-shot object detection. We further study richer semantic supervision through object descriptions and find that, while class labels alone perform best, description-based prototypes become increasingly effective with more visual examples. Second, we examine robustness to image degradations common in satellite imagery and find that semantic prototypes remain substantially more stable than visual prototypes. This robustness is associated with improved vision-language alignment, measured by the shift between learned and hand-crafted prompt embeddings relative to target-object images. Across four remote sensing benchmarks, TARPLE consistently improves few-shot detection, with particularly strong gains for fine-grained categories that are difficult to distinguish visually. 
+
+1 Introduction 
+
+Figure 1: Motivation for semantic prototypes. Object detection in remote sensing supports ap-plications ranging from disaster response to in-frastructure monitoring [Jing et al., 2022, Gupta et al., 2019, Paolo et al., 2022], but progress is limited by the scarcity of labeled data. Conse-quently, effective learning from very few exam-ples is critical. Existing few-shot detectors typ-ically rely on either visual or text features alone [Bou et al., 2024, Gu et al., 2021]. However, vision-only prototypes struggle to distinguish similar objects and are sensitive to image pertur-bations, while text-only prototypes lack context for rare, domain-specific classes. As illustrated in Figure 1, we hypothesize that jointly leveraging both visual and textual context with VLMs can provide more robust, fine-grained representations. We introduce TARget-aware Prompt LEarning (TARPLE), which extends prompt learn-ing—automatically learning effective text prompts—to few-shot object detection using domain-adapted VLMs, localized object crops, and descriptive text, jointly leveraging visual and textual features. Across four benchmarks, TARPLE consistently improves few-shot detection performance. 
+
+> 40th Conference on Neural Information Processing Systems (NeurIPS 2026). Workshop: 2nd Workshop on Advances in Representation Learning for Earth Observation. arXiv:2612.08219v1 [cs.CV] 4 Dec 2026
+
+Figure 2: Overview of TARPLE. We further study TARPLE’s semantic prototypes under richer descriptive supervision and sensor degradations, and find that (1) while simple labels perform best overall, descriptions improve with more examples, and (2) semantic prototypes remain much more stable than visual representations under corruption. We relate this to improved vision-language alignment in the multimodal embedding space. In summary, our contributions are: (1) We introduce TARPLE, which extends prompt learning to few-shot object detection by jointly leveraging visual supervision and textual context through aligned vision and text encoders, while supporting domain adapted VLMs and richer semantic su-pervision from descriptive text; (2) we demonstrate that TARPLE outperforms various baselines across four remote sensing benchmarks, with particularly strong gains for fine-grained categories; and (3) we analyze semantic prototypes through richer descriptive supervision, robustness to image degradations, and a cosine delta measure of vision-language alignment. 
+
+2 Related Work 
+
+Few-Shot Learning. Few-shot learning aims to recognize new concepts from limited examples using methods like Bayesian inference [Fei-Fei et al., 2006, Lake et al., 2015] or meta-learning [Vanschoren, 2018, Santoro et al., 2016]. Meta-learning approaches include metric learning [Snell et al., 2017, Vinyals et al., 2016], optimization-based methods [Finn et al., 2017, Nichol and Schulman, 2018], and parameter prediction methods [Qiao et al., 2018]. 
+
+Prompt Learning. Prompt learning optimizes text prompts using visual examples rather than relying on hand-crafted text prompts alone. CoOp [Zhou et al., 2022b] learns continuous prompts tokens from labeled images using a pretrained VLM, while related approaches optimize discrete vocabulary words [Liao et al., 2024] or condition prompts on individual images [Zhou et al., 2022a]. Most prompt-learning methods are limited to image-level classification for general-domain tasks. 
+
+Object Detection. Modern fully-supervised detectors include two-stage [Girshick et al., 2014, Lin et al., 2017], and single-stage methods [Redmon et al., 2016]. Few-shot detection localizes objects from a few examples per class through approaches such as weak supervision [Yan et al., 2019, Tang et al., 2023b] and semi-supervision [Liu et al., 2021, Tang et al., 2023a], while zero-shot (open-vocabulary) detection requires no target-class examples [Zhong et al., 2022, Gu et al., 2021, Liu et al., 2024b]. In few-shot remote sensing object detection, prior work combines visual and textual embeddings using separate classifiers and aggregation modules [Liu et al., 2024c]; TARPLE instead adapts text prototypes directly to localized object features in the VLM embedding space. Another approach uses visual prototypes from VLM and vision-only encoders, finding DINOv2 [Oquab et al., 2023] outperforms CLIP [Bou et al., 2024], but leaves the aligned text encoder unused. 
+
+3 Method 
+
+TARPLE is an object detection framework using semantic prototypes, illustrated in Figure 2. Text prompt embeddings are learned by combining a learnable context with each class name (and optional description) and aligning them with corresponding few-shot target crops using a pretrained VLM (Figure 2A). At inference, a region proposal network (RPN) generates object proposals classified by cosine similarity to semantic prototypes, followed by non-maximum suppression (NMS) (Figure 2B). 
+
+Problem Setup. We consider a few-shot support set S = {(xi, y i)}N K i=1 , where yi ∈ { 1, . . . , K } is the class label and xi is a localized target object crop. In the N -shot setting, each of the K classes contains N examples. Given an input image I ∈ R3×H×W , the detector predicts bounding boxes 
+
+bi ∈ R4 and corresponding class labels ci ∈ { 1, . . . , K }.2Table 1a: Few-shot detection performance (mAP50).                                                                                                                 
+
+> Method Model DIOR NWPU SIMD MAR20 1510 1510 1510 1510
+> Visual Prototype CLIP 0.197 0.242 0.248 0.366 0.434 0.477 0.115 0.211 0.230 0.119 0.201 0.228 RemoteCLIP 0.216 0.258 0.262 0.434 0.479 0.495 0.109 0.184 0.198 0.066 0.095 0.110 GeoRSCLIP 0.203 0.250 0.249 0.408 0.448 0.472 0.120 0.179 0.189 0.114 0.161 0.183 DINOv2 0.220 0.280 0.297 0.397 0.473 0.473 0.201 0.305 0.323 0.114 0.191 0.223 DINOv3 0.169 0.247 0.261 0.415 0.468 0.486 0.193 0.325 0.341 0.140 0.229 0.289 Semantic Prototype (TARPLE) CLIP 0.240 0.261 0.259 0.476 0.484 0.504 0.283 0.326 0.368 0.227 0.293 0.336 RemoteCLIP 0.302 0.302 0.308 0.489 0.495 0.506 0.316 0.379 0.413 0.128 0.260 0.310 GeoRSCLIP 0.268 0.284 0.285 0.489 0.518 0.527 0.369 0.425 0.448 0.227 0.328 0.393
+
+Table 1b: Zero-shot detection perfor-mance (mAP50).                            
+
+> Method Model DIOR NWPU SIMD MAR20
+> Text Prototype CLIP 0.269 0.460 0.244 0.206
+> RemoteCLIP 0.326 0.513 0.190 0.009 GeoRSCLIP 0.280 0.468 0.268 0.062 Open-Set Detector GroundingDINO 0.034 0.116 0.128 0.029 Multimodal LLM Gemma-4 0.149 0.150 0.207 0.020
+
+Semantic Prototypes (TARPLE). To construct semantic prototypes (Figure 2A), TARPLE extends CoOp Zhou et al. [2022b] by incorporating few-shot target crops S, domain-adapted VLM encoders, and additional descriptive supervision. We represent the context as M vectors in the continuous token embedding space, Vcontext = [ V ]1... [V ]M . For class k, the context is combined with its class token: tk = [ V ]1... [V ]M [CLASS k]. Class descriptions may replace or supplement the class label for semantic supervision (Appendix D). We then optimize Vcontext using a contrastive classification loss over target crops and corresponding class labels: p(y = k|x) = exp (cos (g(tk ),f (x)) /τ )
+
+PKj=1 exp (cos (g(tj ),f (x)) /τ ) where τ
+
+is CLIP’s temperature parameter, g(t) is the text embedding, and f (x) is the visual embedding. 
+
+Detection. After training, the learned prompts are encoded as semantic prototypes P =[p1, . . . , p K ]⊤ ∈ RK×D, where pk = g(tk). At inference (Figure 2B), the RPN generates J class-agnostic object proposals with VLM visual features fi ∈ R1×D. Each proposal is assigned to the class with highest cosine similarity to P : sim (fi, P ) = fi·P
+
+|| fi|| || P || ∈ R1×K .
+
+4 Experiments 
+
+Baselines. We compare TARPLE against visual-only, text-only, and zero-shot baselines. Visual prototypes average visual features from N target examples per class using a pretrained image encoder [Bou et al., 2024]. Text prototypes use the fixed prompt “a satellite image of a [CLASS]”, embedded by a VLM text encoder. We also compare with Grounding DINO [Liu et al., 2024b], an open-vocabulary detector, and Gemma-4 [Team et al., 2024], a multimodal large language model, which are zero-shot. 
+
+Implementation Details For TARPLE, we use M = 4 context tokens with end class placement. We train for 100 epochs using SGD with batch size 32, a learning rate of 2 × 10 −3, and a cosine warm-up schedule [Zhou et al., 2022b]. We evaluate three random splits for 1, 5, and 10 shots and primarily report mAP50 scores [Everingham et al., 2010]. Appendix A has additional implementation details. 
+
+Datasets. We use four remote sensing benchmarks with varying levels of semantic granularity: DIOR [Li et al., 2020], NWPU VHR-10 [Cheng et al., 2014], SIMD [Haroon et al., 2020], and MAR20 [Wenqi et al., 2024], with additional dataset details in Appendix B. 
+
+5 Results 
+
+Few-Shot Object Detection Results. Tables 1a and 1b summarize few-shot and zero-shot perfor-mance, comparing TARPLE with visual prototypes, text prototypes, GroundingDINO, and Gemma-4. TARPLE can outperform alternative approaches by leveraging both image and text encoders, adapting pretrained semantic context to target objects. These results suggest that explicitly incorporating semantic information during adaptation is more effective than relying solely on visual features from language-pretrained encoders. Domain-adapted VLMs, particularly GeoRSCLIP, further improve over general-domain CLIP. Gains are largest on fine-grained SIMD and MAR20, with mAP50 im-provements of approximately 10% over visual prototypes and 18% over zero-shot text prototypes. Qualitative results and ablations are provided in Appendices C and G. 
+
+Descriptive Semantic Supervision. We investigate whether richer semantic supervision can improve TARPLE by replacing or supplementing class labels with object descriptions (Appendix D). Table 2 reports the best mAP50 across VLM backbones on SIMD and MAR20. Simple class labels perform best overall; adding descriptions provides no additional 3Figure 3: Robustness under synthetic degradation on SIMD with 10 shots. Table 2: Semantic supervision results.                                
+
+> SIMD MAR20 Supervision 1510 1510
+> Visual prototype 0.201 0.325 0.341 0.140 0.229 0.289 Description only 0.271 0.361 0.370 0.080 0.302 0.361 Label + description 0.317 0.372 0.379 0.200 0.305 0.381 Label only 0.369 0.425 0.448 0.227 0.328 0.393
+
+gains. However, when a user can describe a target object but does not know its class name, description-only TARPLE improves substan-tially from 1 to 5 shots. Even with descriptions alone, TARPLE surpasses the best visual pro-totype at 5 shots on MAR20 and 1 shot on SIMD. This suggests that descriptions provide weaker class anchors at extremely low shots but become competitive with more examples. 
+
+Robustness Under Visual Degradation. In real-world remote sensing, few-shot samples may be degraded by environmental effects or sensor limitations. To evaluate robustness, we apply varying levels of brightness changes, occlusion, and pixelation to SIMD 10-shot support samples, keeping other settings fixed (Appendix E). We compare TARPLE with visual prototypes and zero-shot text prototypes. As shown in Figure 3, TARPLE remains substantially more stable than visual prototypes across all corruption settings, with performance remaining nearly flat and consistently above zero-shot text prototypes, while DINOv3 performance degrades sharply as degradation increases. This suggests that semantic priors from image-text pretraining help stabilize representations when visual signals are degraded. 
+
+Figure 4: UMAP visualizations on a subset of MAR20 classes for 10 shots. 
+
+Modality Alignment Gap. To assess how TARPLE improves vision-language alignment, we measure the reduction in the modality gap between text and im-age embeddings. For each class, we compute the co-sine similarity delta : ∆Cosim = cos  vt
+
+> TARPLE
+
+, ¯vi −
+
+cos  vt
+
+> ZERO-SHOT
+
+, ¯vi, where vt 
+
+> TARPLE
+
+is the TARPLE semantic prototype embedding, vt 
+
+> ZERO-SHOT
+
+is the hand-crafted zero-shot prompt embedding, and ¯vi is the mean image embedding for the k-shot samples in a given class. Figure 4 visualizes target images (dots), TARPLE prompts (triangles), and hand-crafted prompts (stars) in UMAP space. TARPLE prompts consistently shift closer to image embeddings, yield-ing positive cosine deltas across all classes and sug-gesting that continuous learned prompts adapt more ef-fectively to target data than fixed hand-crafted prompts. Appendix F provides additional details and insights. 
+
+6 Conclusion 
+
+We revisit few-shot remote sensing object detection through vision-language models and introduce TARget-aware Prompt LEarning (TARPLE), which learns semantic prototypes by leveraging both image and text encoders. Across four benchmarks, TARPLE outperforms most vision-only and text-only baselines, with strong gains for fine-grained categories and greater robustness to visual corruptions. Cosine-delta analysis further shows that learned prompts align better with target image features than hand-crafted prompts. Future work will extend TARPLE to additional sensor modalities. 47 Acknowledgement 
+
+Research was sponsored by the Department of the Air Force Artificial Intelligence Accelerator and was accomplished under Cooperative Agreement Number FA8750-19-2-1000. The views and conclusions contained in this document are those of the authors and should not be interpreted as representing the official policies, either expressed or implied, of the Department of the Air Force or the U.S. Government. The U.S. Government is authorized to reproduce and distribute reprints for Government purposes notwithstanding any copyright notation herein. 
+
+References 
+
+Xavier Bou, Gabriele Facciolo, Rafael Grompone Von Gioi, Jean-Michel Morel, and Thibaud Ehret. Exploring robust features for few-shot object detection in satellite imagery. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 430–439, 2024. Kai Chen, Jiaqi Wang, Jiangmiao Pang, Yuhang Cao, Yu Xiong, Xiaoxiao Li, Shuyang Sun, Wansen Feng, Ziwei Liu, Jiarui Xu, et al. Mmdetection: Open mmlab detection toolbox and benchmark. 
+
+arXiv preprint arXiv:1906.07155 , 2019. Gong Cheng, Junwei Han, Peicheng Zhou, and Lei Guo. Multi-class geospatial object detection and geographic image classification based on collection of part detectors. ISPRS Journal of Photogrammetry and Remote Sensing , 98:119–132, 2014. Mark Everingham, Luc Van Gool, Christopher KI Williams, John Winn, and Andrew Zisserman. The pascal visual object classes (voc) challenge. International journal of computer vision , 88(2): 303–338, 2010. Li Fei-Fei, Robert Fergus, and Pietro Perona. One-shot learning of object categories. IEEE transac-tions on pattern analysis and machine intelligence , 28(4):594–611, 2006. Chelsea Finn, Pieter Abbeel, and Sergey Levine. Model-agnostic meta-learning for fast adaptation of deep networks. In International conference on machine learning , pages 1126–1135. PMLR, 2017. Ross Girshick, Jeff Donahue, Trevor Darrell, and Jitendra Malik. Rich feature hierarchies for accurate object detection and semantic segmentation. In Proceedings of the IEEE conference on computer vision and pattern recognition , pages 580–587, 2014. Ross B. Girshick. Fast r-cnn. 2015. URL https://api.semanticscholar.org/CorpusID: 206770307 .Xiuye Gu, Tsung-Yi Lin, Weicheng Kuo, and Yin Cui. Open-vocabulary object detection via vision and language knowledge distillation. arXiv preprint arXiv:2104.13921 , 2021. Ritwik Gupta, Richard Hosfelt, Sandra Sajeev, Nirav Patel, Bryce Goodman, Jigar Doshi, Eric Heim, Howie Choset, and Matthew Gaston. xbd: A dataset for assessing building damage from satellite imagery. arXiv preprint arXiv:1911.09296 , 2019. Muhammad Haroon, Muhammad Shahzad, and Muhammad Moazam Fraz. Multisized object detection using spaceborne optical imagery. IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , 13:3032–3046, 2020. Yafei Jing, Yuhuan Ren, Yalan Liu, Dacheng Wang, and Linjun Yu. Automatic extraction of damaged houses by earthquake based on improved yolov5: A case study in yangbi. Remote Sensing , 14(2): 382, 2022. Brenden M Lake, Ruslan Salakhutdinov, and Joshua B Tenenbaum. Human-level concept learning through probabilistic program induction. Science , 350(6266):1332–1338, 2015. Ke Li, Gang Wan, Gong Cheng, Liqiu Meng, and Junwei Han. Object detection in optical remote sensing images: A survey and a new benchmark. ISPRS journal of photogrammetry and remote sensing , 159:296–307, 2020. 5Christopher Liao, Theodoros Tsiligkaridis, and Brian Kulis. Descriptor and word soups: Overcoming the parameter efficiency accuracy tradeoff for out-of-distribution few-shot learning. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 27015–27025, 2024. Tsung-Yi Lin, Piotr Dollár, Ross Girshick, Kaiming He, Bharath Hariharan, and Serge Belongie. Feature pyramid networks for object detection. In Proceedings of the IEEE conference on computer vision and pattern recognition , pages 2117–2125, 2017. Fan Liu, Delong Chen, Zhangqingyun Guan, Xiaocong Zhou, Jiale Zhu, Qiaolin Ye, Liyong Fu, and Jun Zhou. Remoteclip: A vision language foundation model for remote sensing. IEEE Transactions on Geoscience and Remote Sensing , 62:1–16, 2024a. Shilong Liu, Zhaoyang Zeng, Tianhe Ren, Feng Li, Hao Zhang, Jie Yang, Qing Jiang, Chunyuan Li, Jianwei Yang, Hang Su, et al. Grounding dino: Marrying dino with grounded pre-training for open-set object detection. In European conference on computer vision , pages 38–55. Springer, 2024b. Yanxing Liu, Zongxu Pan, Jianwei Yang, Peiling Zhou, and Bingchen Zhang. Multi-modal prototypes for few-shot object detection in remote sensing images. Remote Sensing , 16(24):4693, 2024c. Yen-Cheng Liu, Chih-Yao Ma, Zijian He, Chia-Wen Kuo, Kan Chen, Peizhao Zhang, Bichen Wu, Zsolt Kira, and Peter Vajda. Unbiased teacher for semi-supervised object detection. arXiv preprint arXiv:2102.09480 , 2021. Alex Nichol and John Schulman. Reptile: a scalable metalearning algorithm. arXiv preprint arXiv:1803.02999 , 2(3):4, 2018. Maxime Oquab, Timothée Darcet, Théo Moutakanni, Huy Vo, Marc Szafraniec, Vasil Khalidov, Pierre Fernandez, Daniel Haziza, Francisco Massa, Alaaeldin El-Nouby, et al. Dinov2: Learning robust visual features without supervision. arXiv preprint arXiv:2304.07193 , 2023. Fernando Paolo, Tsu-ting Tim Lin, Ritwik Gupta, Bryce Goodman, Nirav Patel, Daniel Kuster, David Kroodsma, and Jared Dunnmon. xview3-sar: Detecting dark fishing activity using synthetic aperture radar imagery. Advances in Neural Information Processing Systems , 35:37604–37616, 2022. Adam Paszke, Sam Gross, Francisco Massa, Adam Lerer, James Bradbury, Gregory Chanan, Trevor Killeen, Zeming Lin, Natalia Gimelshein, Luca Antiga, et al. Pytorch: An imperative style, high-performance deep learning library. Advances in neural information processing systems , 32, 2019. Siyuan Qiao, Chenxi Liu, Wei Shen, and Alan L Yuille. Few-shot image recognition by predicting parameters from activations. In Proceedings of the IEEE conference on computer vision and pattern recognition , pages 7229–7238, 2018. Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervision. In International conference on machine learning , pages 8748–8763. PmLR, 2021. Joseph Redmon, Santosh Divvala, Ross Girshick, and Ali Farhadi. You only look once: Unified, real-time object detection. In Proceedings of the IEEE conference on computer vision and pattern recognition , pages 779–788, 2016. Adam Santoro, Sergey Bartunov, Matthew Botvinick, Daan Wierstra, and Timothy Lillicrap. Meta-learning with memory-augmented neural networks. In International conference on machine learning , pages 1842–1850. PMLR, 2016. Oriane Siméoni, Huy V Vo, Maximilian Seitzer, Federico Baldassarre, Maxime Oquab, Cijo Jose, Vasil Khalidov, Marc Szafraniec, Seungeun Yi, Michaël Ramamonjisoa, et al. Dinov3. arXiv preprint arXiv:2508.10104 , 2025. 6Jake Snell, Kevin Swersky, and Richard Zemel. Prototypical networks for few-shot learning. Advances in neural information processing systems , 30, 2017. Yingbo Tang, Zhiqiang Cao, Yuequan Yang, Jierui Liu, and Junzhi Yu. Semi-supervised few-shot object detection via adaptive pseudo labeling. IEEE Transactions on Circuits and Systems for Video Technology , 34(4):2151–2165, 2023a. Zongheng Tang, Yifan Sun, Si Liu, and Yi Yang. Detr with additional global aggregation for cross-domain weakly supervised object detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 11422–11432, 2023b. Gemma Team, Thomas Mesnard, Cassidy Hardin, Robert Dadashi, Surya Bhupatiraju, Shreya Pathak, Laurent Sifre, Morgane Rivière, Mihir Sanjay Kale, Juliette Love, et al. Gemma: Open models based on gemini research and technology. arXiv preprint arXiv:2403.08295 , 2024. Joaquin Vanschoren. Meta-learning: A survey. arXiv preprint arXiv:1810.03548 , 2018. Oriol Vinyals, Charles Blundell, Timothy Lillicrap, Daan Wierstra, et al. Matching networks for one shot learning. Advances in neural information processing systems , 29, 2016. YU Wenqi, Cheng Gong, Wang Meijun, Yao Yanqing, Xie Xingxing, Yao Xiwen, and Han Junwei. Mar20: A benchmark for military aircraft recognition in remote sensing images. National Remote Sensing Bulletin , 27(12):2688–2696, 2024. Gui-Song Xia, Xiang Bai, Jian Ding, Zhen Zhu, Serge J. Belongie, Jiebo Luo, Mihai Datcu, Marcello Pelillo, and Liangpei Zhang. Dota: A large-scale dataset for object detection in aerial images. 
+
+2018 IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 3974–3983, 2017. URL https://api.semanticscholar.org/CorpusID:32378562 .Xiaopeng Yan, Ziliang Chen, Anni Xu, Xiaoxi Wang, Xiaodan Liang, and Liang Lin. Meta r-cnn: Towards general solver for instance-level low-shot learning. In Proceedings of the IEEE/CVF international conference on computer vision , pages 9577–9586, 2019. Zilun Zhang, Tiancheng Zhao, Yulong Guo, and Jianwei Yin. Rs5m and georsclip: A large-scale vision-language dataset and a large vision-language model for remote sensing. IEEE Transactions on Geoscience and Remote Sensing , 62:1–23, 2024. Yiwu Zhong, Jianwei Yang, Pengchuan Zhang, Chunyuan Li, Noel Codella, Liunian Harold Li, Luowei Zhou, Xiyang Dai, Lu Yuan, Yin Li, et al. Regionclip: Region-based language-image pre-training. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition ,pages 16793–16803, 2022. Kaiyang Zhou, Jingkang Yang, Chen Change Loy, and Ziwei Liu. Conditional prompt learning for vision-language models. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 16816–16825, 2022a. Kaiyang Zhou, Jingkang Yang, Chen Change Loy, and Ziwei Liu. Learning to prompt for vision-language models. International journal of computer vision , 130(9):2337–2348, 2022b. 7A Additional Implementation Details 
+
+Environment and Hardware. Experiments used Python 3.9.19, PyTorch 2.0.1 Paszke et al. [2019] with CUDA 11.7, and MMDetection 2.28.2 Chen et al. [2019]. DINOv3 experiments were run separately with Python 3.11+. Training and inference used an NVIDIA Volta V100 GPU on a 64-bit x86-64 Linux system. 
+
+Training Details. Training samples are normalized without augmentation. For visual prototypes, for each class ck with N examples, we average the visual patch embeddings of its target objects and normalize the result: pk = ˆpk   
+
+> || ˆpk|| 2
+
+, where ˆpk =  
+
+> PNn=1 ˆfk,n
+> N
+
+. Here, ˆf k, n is the average patch embedding within the bounding box of the nth object in class k. We also construct 200 background prototypes using K-Means on randomly sampled non-overlapping background crops Bou et al. [2024]. 
+
+Detection Settings. All prototype-based experiments use Faster R-CNN Girshick [2015] trained on DOTA Xia et al. [2017] to generate class-agnostic object proposals. We use an object proposal confidence threshold of 0.01 , a final detection confidence threshold of 0.5, and non-maximum suppression (NMS) with an IoU threshold of 0.2, following Bou et al. [2024]. 
+
+Backbone Compatibility. Prototype variants use different pretrained backbones depending on encoder availability. CLIP Radford et al. [2021], RemoteCLIP Liu et al. [2024a], and GeoRSCLIP Zhang et al. [2024] provide both image and text encoders and therefore support visual, text, and semantic prototypes. DINOv2 Oquab et al. [2023] and DINOv3 Siméoni et al. [2025] provide only visual encoders and are therefore used only for visual prototypes. GroundingDINO Liu et al. [2024b] and Gemma-4 Team et al. [2024] are evaluated separately as zero-shot detection baselines. 
+
+B Additional Dataset Details 
+
+Table 3 summarizes the datasets used in our experiments, including their object classes, numbers of images and annotations, and class granularity (coarse, medium, or fine). DIOR and NWPU consist of coarse-grained classes (e.g., “airplane”, “vehicle”, “stadium”) with relatively large visual class distinctions. SIMD introduces moderate granularity with more specific categories such as “bus”, “van”, “fighter”, and “helicopter”. MAR20 represents a fine-grained setting with 20 aircraft variants (e.g., “F-16”, “C-130”, “B-52”), requiring increased discrimination between classes. Table 3: Overview of remote sensing object detection datasets, ordered by increasing semantic granularity.                      
+
+> Dataset # Classes Classes # Images # Annotations Granularity
+> DIOR 20 airplane, airport, baseball field, basketball court, bridge, chim-ney, dam, expressway service area, expressway toll station, golf field, ground track field, harbor, overpass, ship, stadium, storage tank, tennis court, train station, vehicle, windmill 17,402 38,320 Coarse-grained NWPU 10 airplane, baseball diamond, basketball court, bridge, ground track field, harbor, ship, storage tank, tennis court, vehicle 650 3,896 Coarse-grained SIMD 15 airliner, boat, bus, car, chartered, fighter, helicopter, long vehi-cle, other, propeller, pushback truck, stair truck, trainer, truck, van 5,000 45,310 Medium-grained MAR20 20 B-1B, B-52, C-130, C-17, C-5, E-3, E-8, F-15, F-16, F-22, FA-18, KC-1, KC-135, P-3C, SU-24, SU-34, SU-35, TU-160, TU-22, TU-95 3,842 22,341 Fine-grained
+
+C Qualitative Results 
+
+Figure 5 shows qualitative examples of visually similar aircraft classes in MAR20. Visual prototypes confuse aircraft with subtle differences, misclassifying P-3C as C-130 and E-8 as E-3. Although P-3C and C-130 are both four-engine turboprops, the P-3C has a slimmer fuselage, while the C-130 has a broader body and rear cargo ramp. E-3 and E-8 share Boeing 707-derived airframes, but only the E-3 has a top-mounted rotodome. TARPLE correctly distinguishes both pairs. 8Figure 5: Qualitative examples of fine-grained aircraft detection on MAR20. 
+
+D Descriptive Semantic Supervision Details 
+
+To replace or supplement class labels with descriptive context of object classes, we use the following tokens during training and inference with TARPLE: (1) for label only, tk = [ V ]1... [V ]M [CLASS k]
+
+(the original setting), (2) for description only, tk = [ V ]1... [V ]M [description k], and (3) for label and description, tk = [ V ]1... [V ]M [CLASS k][ description k].Class descriptions are approximately 20 words or fewer and describe visible features of each object. In SIMD, examples of descriptions are (1) bus: "a long passenger road vehicle with a large enclosed body and many windows" and (2) truck: "a large road vehicle with a cargo bed or box-shaped rear section". In MAR20, examples of descriptions are: (1) TU-160: "An aircraft with large variable-sweep wings, four rear-mounted jet engines, a long narrow streamlined fuselage, and one swept vertical tail" and (2) FA-18: "An aircraft with swept trapezoidal wings, two rear-mounted jet engines, a broad pointed fuselage, and two outward-angled vertical tails". 
+
+E Robustness Experiment Details 
+
+Figure 6 shows examples of image degradations from the MAR20 dataset. We synthetically degrade support samples using the following settings: For brightness and darkness variation, we increase or decrease image gain by 0.2, 0.4, and 0.6. For occlusion, we randomly generate opaque boxes covering 10%, 20%, and 30% of the target bounding box. For pixelation, we down-sample targets to 0.9, 0.8, and 0.7 of their original resolution. We evaluate TARPLE and text prototypes using CLIP, RemoteCLIP, and GeoRSCLIP, along with DINOv3 for visual prototypes, across all degradation levels on SIMD with 10 shots over three splits. Apart from degrading the training samples, all other experimental settings remain unchanged. 
+
+Figure 6: Examples of degraded target objects from MAR20. 9F Modality Gap Experiment Details 
+
+For the modality-gap alignment analysis, we compare TARPLE prompts against three hand-crafted zero-shot prompts: “an image of a [CLASS],” “a satellite image of a [CLASS],” and “an aerial photo of a [CLASS].” The UMAP visualization (Figure 7) shows embeddings for all MAR20 classes, with target image embeddings and class means shown as circles, TARPLE semantic prompts as triangles, and hand-crafted prompts as stars. TARPLE prompts consistently move closer to the image embeddings, as reflected by positive cosine similarity deltas across all classes. 
+
+Figure 7: UMAP visualization on the MAR20 dataset showing positive cosine similarity delta scores. 
+
+G Ablation Studies 
+
+We conduct ablations on the same 10-shot splits and CLIP models across all four datasets. We compare 
+
+middle and end class-token placement and context lengths M ∈ { 4, 8, 16 }, using a unified context shared across classes Zhou et al. [2022b]. Table 4a shows that end placement performs best on three of four datasets, while context length has a smaller effect, with shorter contexts generally performing better. We also evaluate random flip and crop augmentations. Table 4b shows that augmentation slightly reduces overall performance, suggesting that in low-shot settings, perturbations may alter learned prototypes rather than improve generalization. 
+
+Table 4a: Effect of context length and class token place-ment on average mAP50 with 10 shots.                                     
+
+> Class Placement Context Length ( M)DIOR NWPU SIMD MAR20 Overall
+> middle 40.2505 0.4892 0.3689 0.3012 0.3525 80.2860 0.4770 0.3860 0.1355 0.3211 16 0.2893 0.4773 0.3724 0.1297 0.3172 end 40.2837 0.5122 0.4095 0.3461 0.3879
+> 80.2834 0.5123 0.4084 0.3427 0.3867 16 0.2842 0.5116 0.4059 0.3440 0.3864
+
+Table 4b: Effect of data augmentation on average mAP50 with 10 shots.                     
+
+> Augmentation DIOR NWPU SIMD MAR20 Overall
+> None 0.2837 0.5122 0.4095 0.3461 0.3879
+> Random flip 0.2831 0.5060 0.4026 0.3474 0.3848 Random crop 0.2596 0.5120 0.3936 0.3204 0.3714
+
+10

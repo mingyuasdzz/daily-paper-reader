@@ -25,3 +25,56 @@ subscriptions:
     stage: A
     diff_threshold_pct: 15
   keyword_recall_mode: or
+  intent_profiles:
+    - tag: HSI-FSOD
+      description: 查找与高光谱少样本目标检测相关的论文
+      enabled: true
+      paper_sources:
+        - arxiv
+      keywords:
+        - keyword: hyperspectral object detection
+          keyword_cn: 高光谱目标检测
+          query: hyperspectral image object detection methods for remote sensing scenes
+        - keyword: few-shot object detection
+          keyword_cn: 少样本目标检测
+          query: few-shot object detection with limited annotated training samples
+        - keyword: hyperspectral few-shot learning
+          keyword_cn: 高光谱少样本学习
+          query: few-shot learning for hyperspectral image analysis and classification
+      intent_queries:
+        - query: few shot object detection methods for hyperspectral imagery with scarce labeled samples
+          query_cn: 面向标注样本稀缺的高光谱影像少样本目标检测方法
+          enabled: true
+          source: manual
+          note: ''
+        - query: meta learning and prototype based approaches for hyperspectral few shot target detection
+          query_cn: 基于元学习与原型学习的高光谱少样本目标检测方法
+          enabled: true
+          source: manual
+          note: ''
+        - query: spectral spatial feature representation for small sample object detection in hyperspectral remote sensing
+          query_cn: 高光谱遥感小样本目标检测中的空谱特征表示
+          enabled: true
+          source: manual
+          note: ''
+        - query: benchmark datasets and evaluation protocols for few shot hyperspectral object detection
+          query_cn: 高光谱少样本目标检测的基准数据集与评估协议
+          enabled: true
+          source: manual
+          note: ''
+      updated_at: '2026-12-25T07:13:05.026Z'
+source_backends:
+  arxiv:
+    papers_table: arxiv_papers
+    use_vector_rpc: true
+    vector_rpc: match_arxiv_papers
+    vector_rpc_exact: match_arxiv_papers_exact
+    use_bm25_rpc: true
+    bm25_rpc: match_arxiv_papers_bm25
+    sync_table: arxiv_sync_status
+    sync_success_value: success
+    schema: public
+    kind: supabase
+    enabled: true
+    url: https://lyucdwgefyfbmaiopjbk.supabase.co
+    anon_key: sb_publishable_lX-oi64Uxyd7SIVv3_w2Uw_MTOojeKq

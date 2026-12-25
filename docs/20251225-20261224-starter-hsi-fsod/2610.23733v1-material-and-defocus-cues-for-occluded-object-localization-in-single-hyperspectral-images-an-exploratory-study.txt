@@ -1,0 +1,289 @@
+Title: Material and Defocus Cues for Occluded Object Localization in Single Hyperspectral Images: An Exploratory Study
+
+URL Source: https://arxiv.org/pdf/2610.23733v1
+
+Published Time: Fri, 11 Dec 2026 18:22:20 GMT
+
+Number of Pages: 8
+
+Markdown Content:
+> MATERIAL AND DEFOCUS CUES FOR HYPERSPECTRAL OBJECT LOCALIZATION 1
+
+# Material and Defocus Cues for Occluded Object Localization in Single Hyperspectral Images: An Exploratory Study 
+
+Ali Zia and Jun Zhou 
+
+Abstract —Partial occlusion makes object detection difficult when visible regions have weak texture or similar appearance. Hyperspectral imaging provides material-dependent spectra and wavelength-dependent optical blur, which offer complemen-tary evidence for separating objects. We investigate a pipeline that combines nonnegative-matrix-factorization-based material grouping, divergence-based optical cues, and graph Laplacian propagation. The propagated scores support region extraction and bounding-box localization without requiring a separate depth sensor at inference. A collection of 30 indoor and six outdoor hyperspectral scenes acquired using two camera systems provides qualitative examples spanning different materials, depth arrangements, and partial occlusions. The examples illustrate how material information can support separation when optical cues are weak, and how optical cues can distinguish some surfaces with similar material properties. Objects sharing both material and depth remain challenging. This exploratory study establishes the sensing rationale and mathematical formulation, while identifying the quantitative evaluation and implementation details needed to assess detection performance systematically. 
+
+Index Terms —Hyperspectral imaging, partial occlusion, object localization, material grouping, defocus, graph Laplacian. 
+
+I. I NTRODUCTION 
+
+Partial occlusion removes contours and appearance cues needed to separate objects from one another and from the background. This difficulty affects tracking, face localization, pedestrian detection, and pose estimation [1]–[5]. Distinctive local features can support matching on textured surfaces [6], but uniform surfaces and similar-looking objects provide weaker evidence. Part-based models, explicit occlusion rea-soning, and temporal information address aspects of this prob-lem [7]–[10]. Depth information offers additional geometric cues [11], although an additional sensor introduces acquisition and registration requirements. A hyperspectral image (HSI) records a spectrum at each spatial pixel. Material-dependent spectral variation can dis-tinguish surfaces that look similar in RGB images. The same acquisition may also contain wavelength-dependent fo-cus changes caused by chromatic aberration and defocus. These measurements motivate combining material and optical cues for localization in partially occluded scenes. Figure 1 illustrates representative ambiguities. In both examples, an occluded object retains visible evidence, but overlap interrupts its contour. The relevant question is whether the exposed 
+
+Ali Zia and Jun Zhou are with the School of Information and Communi-cation Technology, Griffith University, Queensland, Australia. Corresponding author: Ali Zia (e-mail: alizia369@gmail.com). 
+
+(a) (b) Fig. 1. Examples of partially occluded objects motivating the localization task. Visible contours and appearance alone may be ambiguous. 
+
+region can be distinguished from adjacent surfaces. This motivates localization from complementary cues rather than reconstruction of unseen object geometry. 
+
+A. Scope and Relationship to Prior Work 
+
+This study concerns class-agnostic localization of objects that retain visible evidence in a static scene. “Single image” means one hyperspectral cube, potentially assembled by se-quential band acquisition; it does not imply a snapshot or real-time capture. The output is a set of image regions and bounding boxes. We do not infer semantic object categories, reconstruct fully hidden surfaces, or claim amodal object extent estimation. The spectral-depth premise builds on earlier work by Zia et al. [12], [13]. In particular, the 2021 journal study already integrates chromatic and defocus cues and uses material infor-mation for graph-based depth propagation. These ingredients are therefore prior work, rather than independent contributions of the present manuscript. The present focus is their use in an exploratory localization pipeline and the analysis of conditions under which object separation succeeds or fails. The study originates from the author’s doctoral research [14]; the present paper provides a self-contained account of the localization study. Related work has also used hyperspectral sensing to detect partially exposed objects in clutter. Hanson et al. [15] combine hyperspectral data with registered RGB-D observations for anomaly detection and robotic exposure of objects. Sun et al. [16] study a hyperspectral-guided grasping system. The present setting uses optical and material cues within one hyperspectral acquisition, without a separate depth observation at inference. This difference in sensing configuration does not arXiv:2610.23733v1 [cs.CV] 15 Oct 2026 MATERIAL AND DEFOCUS CUES FOR HYPERSPECTRAL OBJECT LOCALIZATION 2
+
+establish better performance: no direct comparison is available here. Likewise, the rank-two NMF clustering strategy follows Gillis et al. [17]; its role is to provide material-related features, not a new general-purpose clustering algorithm. This paper describes a material–optical-cue localization pipeline, formulates its main processing stages, and examines qualitative results from indoor and outdoor scenes. The exper-iments establish a preliminary account of cue complementarity and associated failure modes. Section II introduces the cues, Section III specifies the framework, and Sections IV and V discuss observations and outstanding validation. II. M ATERIAL AND OPTICAL CUES 
+
+A. Spectral Mixing and Material Grouping 
+
+Let M ∈ RB×N 
+
+> +
+
+contain B retained spectral bands and N
+
+spatial pixels. A linear mixing approximation is 
+
+M = YA + E, (1) where Y ∈ RB×K 
+
+> +
+
+contains candidate material spectra, 
+
+A ∈ RK×N 
+
+> +
+
+contains material coefficients, and E represents noise and model error. Nonnegativity supports an NMF inter-pretation [18], [19]. Physical abundance fractions additionally require suitable normalization and a justified mixing model. Hard spectral clustering alone does not estimate fractional abundances. Mixed pixels arise when several surfaces contribute to a spatial sample or when distinct materials are mixed within a surface. Figure 2 illustrates this interpretation. In prac-tice, illumination, specularities, spatial blur, and nonlinear interactions may also generate components. Accordingly, the experimental images are described here as material maps 
+
+or material scores ; their interpretation as measured chemical composition is not validated. Figure 2 also makes an important distinction: a material component can extend across several disconnected regions, whereas an object is a spatial entity. Spectral separation must therefore be combined with spatial connectivity before assigning object regions.  
+
+> Fig. 2. Illustration of the linear mixing model: mixed pixels, candidate endmember spectra, and corresponding material maps. Estimated scores need not be calibrated physical fractions.
+
+Figure 3 shows examples of material maps for artificial and real fruit. The component maps respond differently to the two fruit surfaces, while some responses emphasize background or bright highlights. This suggests that spectral decomposition captures both material-related variation and imaging effects. A component should not be assigned a physical material identity solely because it isolates one object in a displayed example. The useful observation is that the maps provide contrast not directly represented by the RGB appearance; calibrated material fractions are not established. 
+
+B. Chromatic Aberration and Defocus 
+
+Defocus changes spatial sharpness according to scene dis-tance and the optical configuration [20], [21]. Chromatic aberration changes the focus condition with wavelength [13], [22], [23]. Figure 4 illustrates wavelength-dependent appear-ance. Blur magnitude is not generally a globally monotonic function of depth: positions on opposite sides of the focal plane can have similar blur. Spectral reflectance, illumination, noise, and registration error also alter apparent sharpness. Relative-depth interpretation therefore requires a controlled or calibrated operating range; a local variation score alone is not a metric depth measurement. The repeated structures in Figure 4 provide a useful visual reference for assessing edge sharpness across wavelengths. Their changing contrast must nevertheless be distinguished from changing focus. A controlled analysis would hold the scene and optics fixed and examine the band-wise edge profiles, rather than interpret intensity variation alone as a depth cue. III. L OCALIZATION FRAMEWORK 
+
+The pipeline extracts material features and local optical scores, propagates sparse observations on a material-aware spatial graph, and forms candidate regions. Figure 5 sum-marizes these stages. The two input branches play different roles: material features regulate which neighbouring pixels are coupled, while optical scores anchor the propagated field. This distinction explains why a visually smooth output is not sufficient evidence of correct localization. Errors in either the graph connectivity or the seed scores can remain smooth after propagation. 
+
+A. Material Features from Hierarchical Clustering 
+
+Following the rank-two NMF framework of Gillis et al. [17], recursively split a set of spectral samples into material-related groups. A useful measure of departure from a single spectral direction is the best rank-one residual. For MC = M(: , C ),
+
+E(C) = min  
+
+> rank( X)≤1
+
+∥MC − X∥2
+
+> F
+
+= ∥MC ∥2 
+
+> F
+
+− σ1(MC )2,
+
+(2) where σ1 is the largest singular value. This residual defines an approximation error; selecting the largest residual is a heuris-tic, not a guarantee of the greatest possible error reduction after a split. The classical separability assumption requires at least one pure pixel per material under the mixing model, not that every pixel is pure [24], [25]. For a selected cluster C, obtain a rank-two nonnegative approximation 
+
+MC ≈ UH , U ≥ 0, H ≥ 0, (3) MATERIAL AND DEFOCUS CUES FOR HYPERSPECTRAL OBJECT LOCALIZATION 3          
+
+> (a) (b) (c) (d) (e)
+> (f) (g) (h) (i) (j) Fig. 3. Material-score examples for real and artificial fruit. (a), (f) RGB views; (b)–(e), (g)–(j) estimated material maps. Components can also encode background and illumination effects.
+> Fig. 4. Wavelength-dependent focus and appearance in a hyperspectral acquisition. Wavelengths are indicated in nanometres. Spectral reflectance and optical blur both affect the observed changes.
+
+with two columns in U. Fix the factor scaling by normalizing each nonzero column of U to unit ℓ1 norm and multiplying the corresponding row of H by its pre-normalization norm. This preserves UH and makes the coefficient ratio independent of arbitrary NMF rescaling. A split with a zero factor column is rejected. For column i of H, define 
+
+si = H1i
+
+H1i + H2i
+
+,C1 = {i : si ≥ δ}, C2 = {i : si < δ }.
+
+(4) Columns for which the denominator is zero carry no factor-ization evidence and must be assigned by an explicit imple-mentation rule or excluded from the split criterion. Cluster indices above are local and are mapped back to the original pixel indices after splitting. To describe the balance–stability criterion, let nC be the number of valid columns and let 0 < h < 1/2. Define 
+
+F (δ) = 1
+
+nC
+
+X
+
+> i
+
+1{si ≤ δ}, (5) 
+
+G(δ) = 
+
+P 
+
+> i
+
+1{δ− ≤ si ≤ δ+}
+
+nC (δ+ − δ−) , (6) where δ− = max(0 , δ − h) and δ+ = min(1 , δ + h). Here 
+
+G is a local density estimate and need not lie in [0 , 1] . The criterion recorded in the exploratory description is 
+
+g(δ) = 16  F (δ) − 12
+
+2 + G(δ)2. (7) This is a reweighted balance–stability criterion related to Gillis et al. [17], whose paper also discusses a quadratic alternative. It is not claimed as a separate clustering contribution. A split is admissible only if both child clusters are nonempty; if no such split exists, recursion stops. Figure 6 illustrates the hierarchy. Recursion permits a large spectral group to be refined, but the balance term does not explicitly protect small visible object fragments. A heavily occluded object can occupy far fewer pixels than its background. Favouring balanced child clusters may therefore conflict with extracting a rare material region; the hierarchy itself does not resolve that trade-off. Let av ∈ RK 
+
+> +
+
+denote the material scores at pixel v. A hard cluster assignment can be represented by a one-hot vector; soft maps require a separate coefficient-estimation step. The original record does not fully specify that step or its normalization. The graph formulation below accepts either representation but does not equate cluster membership with physical abundance. 
+
+B. Local Divergence-Based Optical Scores 
+
+The exploratory edge selection applies Canny detection band by band and retains locations supported by at least five bands. It then extracts nonoverlapping t × t neighbourhoods, as illustrated in Figure 7. The five-band rule depends on spectral sampling, and its transfer across cameras has not been evaluated. A patch crossing a depth discontinuity may contain several depths; treating its score as one depth obser-vation is an approximation. Figure 7 shows that observations are concentrated at structural edges, leaving broad uniform interiors without direct measurements. The subsequent graph stage is therefore an interpolation model, not an additional measurement source. A patch covering both an occluder and an occluded surface may mix their spectral and optical responses, MATERIAL AND DEFOCUS CUES FOR HYPERSPECTRAL OBJECT LOCALIZATION 4  
+
+> Single hyperspectral image Material grouping and material maps Local divergence and optical cues Material-aware graph propagation Region extraction and bounding boxes Fig. 5. Localization pipeline. Material maps define graph affinities, while local optical scores provide sparse observations. Graph propagation produces continuous scores used for region extraction and bounding-box localization.
+> Fig. 6. Schematic of divisive hierarchical clustering. The rank-two NMF clustering strategy is based on Gillis et al. [17].
+
+so even a stable edge is not automatically a reliable single-surface seed.   
+
+> (a) (b) Fig. 7. (a) A band image at 700 nm. (b) Edge support used to select local neighbourhoods for optical-cue extraction.
+
+For a patch with T = t2 pixels, define positive, normalized spectra 
+
+pib = max( Mbi , 0) + ϵ
+
+PBc=1 [max( Mci , 0) + ϵ] , ϵ > 0. (8) This normalization removes overall spectral magnitude and therefore changes the interpretation relative to a raw-intensity score. It does not remove wavelength-dependent reflectance variation. In the limit of negligible ϵ, spectra differing only by a positive intensity scale become identical after normalization. The resulting score can therefore miss brightness-only spatial contrast and is not a standalone measure of defocus or depth. For probability vectors pi and pj , KL divergence is [26] 
+
+DKL (pi∥pj ) = 
+
+> B
+
+X
+
+> b=1
+
+pib log pib 
+
+pjb 
+
+. (9) A dimensionally explicit version of the pairwise symmetric score is 
+
+dr = 1
+
+T (T − 1) 
+
+X
+
+> i̸=jB
+
+X
+
+> b=1
+
+κb(pib − pjb ) log pib 
+
+pjb 
+
+, (10) where r indexes the patch, T > 1, κb ≥ 0, and P 
+
+> b
+
+κb = 1 .The weighted expression is nonnegative, symmetric in the pixel pair, and interpreted as a spectral-variation score. It is not itself a calibrated probability distribution or a metric depth. Band weights can emphasize a wavelength range se-lected by optical calibration; the exploratory account describes Gaussian-shaped weights but does not provide their fitted cen-tre, width, or covariance adjustment. No unreported calibration procedure is assumed here. Under controlled material and imaging conditions, blur can reduce local variation, motivating use of dr as an optical cue. Material boundaries and noise can also increase it. Assign patch scores to a sparse image vector ξ, and separately record which pixels carry observations. Unobserved entries must not be interpreted as measured zero depth. Without a metric depth calibration, ξ is interpreted as an optical score map. 
+
+C. Material-Aware Graph Propagation 
+
+Graph-based propagation is established in segmentation and matting [27]–[30]. Construct a local undirected spatial graph with material scores av and pixel coordinates xv . A permutation-invariant affinity specification is 
+
+Wuv = 1{u ∼ v} exp 
+
+
+
+− ∥au − av ∥22
+
+2σ2
+
+> a
+
+− ∥xu − xv ∥22
+
+2σ2
+
+> x
+
+
+
+,
+
+(11) where σa, σ x > 0, Wvv = 0 , and u ∼ v is a symmetric neighbourhood relation. The widths and neighbourhood are parameters requiring explicit selection in an implementation. Using the full material vector avoids dependence on arbitrary component numbering. MATERIAL AND DEFOCUS CUES FOR HYPERSPECTRAL OBJECT LOCALIZATION 5
+
+Define the degree matrix and combinatorial Laplacian by 
+
+Dvv = X
+
+> u
+
+Wvu , L = D − W. (12) For nonnegative symmetric weights, L is positive semidef-inite, rather than necessarily positive definite. Let C =diag( c1, . . . , c N ), with cv > 0 at observed seed locations and 
+
+cv = 0 elsewhere. The corrected sparse-observation objective is 
+
+min 
+
+> ν
+
+12 ν⊤Lν
+
++ η
+
+2 (ν − ξ)⊤C(ν − ξ), η > 0,
+
+(13) which yields 
+
+(L + ηC)ν = ηCξ. (14) The system has a unique solution if every connected compo-nent of the graph contains a seed with positive confidence. A component without a seed is unobserved and should be flagged or processed using a separately stated prior, rather than assigned a claimed depth estimate. The distinction between C and D is substantive. Replac-ing the seed mask by the degree matrix, as in the earlier description, penalizes unobserved pixels toward the zero-filled entries of ξ. Equation (14) corrects that modelling issue, but the original qualitative figures cannot establish its empirical effect. Moreover, a single propagated scalar does not guarantee unique object identities: objects sharing material and optical scores can remain merged. 
+
+D. Regions and Bounding Boxes 
+
+The exploratory implementation discretizes the continuous map, applies binary-image operations, and draws boxes around connected regions. Its quantization thresholds, connectivity, morphological operations, and minimum region sizes were not fully documented. We therefore do not present box extraction as a fully specified detector. A reproducible implementation must state these settings, retain spatial connectivity, and distin-guish visible-region boxes from any claimed full-object extent. No semantic recognition or recovery of completely hidden objects follows from this step. IV. Q UALITATIVE EXPERIMENTS 
+
+A. Scene Collection and Acquisition 
+
+The exploratory collection contains 30 indoor and six outdoor hyperspectral scenes. Indoor scenes include toys, containers, fruit, and plants; outdoor scenes include boards, structural elements, and vegetation. All scenes were static during acquisition. The first camera combines a Brimrose acousto-optical tunable filter with a visible-to-near-infrared imaging system and records 61 bands from 400 to 1000 nm at 10 nm intervals. The second is an IMEC Snapscan VNIR system described as supporting up to 150 bands over 470–900 nm. These are acquisition-system descriptions, not a complete per-scene record of retained bands. The original account reports removing low-signal bands near the ends of the first system’s range. It does not report the exact retained indices for each scene, exposure settings, patch size, complete optical calibration, material-map estimation settings, or camera-stratified results. This limits reproducibility and prevents a claim of validated cross-camera transfer. The collection is described as a study dataset; no public download or annotation release is claimed. 
+
+B. Evidence and Evaluation Scope 
+
+The following figures are qualitative observations from the original exploratory runs. There are no reported ground-truth instance masks, standardized occlusion levels, detection AP, precision–recall curves, depth errors, runtime measurements, or baseline comparisons. Consequently, the examples cannot establish superiority, statistical significance, or a quantitative gain from cue fusion. 
+
+C. Different Materials and Depth Arrangements 
+
+Figure 8 illustrates three indoor arrangements and separates the information contributed by each stage. The band images in column (a) contain the visible scene structure; column (b) contains sparse optical responses; columns (c)–(e) show selected material maps; and columns (f)–(g) show propagated scores and region boxes. The comparison should be read across each row, since colours in the score maps are visualization values rather than persistent object identities across scenes. In the first row, the plastic bottle partly occludes a metal container. Selected material maps respond to different ex-posed surfaces, while the sparse optical map mainly supports boundaries. The dense map fills regions that have few di-rect observations. This is consistent with the intended role of material-aware propagation: retaining spectral separation while extending sparse information spatially. The bounding box around the partly visible container does not demonstrate recovery of its hidden shape or true full-object extent. The second row is informative because the optical map provides limited interior evidence, yet material maps distin-guish several visible regions. The final map therefore cannot be interpreted as a visualization of independently measured depth at every pixel. It combines local optical evidence with the spatial structure of the spectral grouping. The scene motivates cue complementarity, but does not isolate how much each branch contributes without a material-only and optical-only comparison. The third row includes wood and cardboard, whose related spectral behaviour can reduce material contrast. Its propagated map contains broad transitions, and the region boxes are sensitive to how the continuous values are discretized. This example exposes the distinction between material separation and instance localization: one material response can cover sev-eral surfaces, while one object can generate several responses. The qualitative boxes establish an output of the pipeline, not a measured localization accuracy. 
+
+D. Similar Depth: Different or Similar Materials 
+
+Figure 9 examines two objects at similar depth but with different material composition. The optical responses do not MATERIAL AND DEFOCUS CUES FOR HYPERSPECTRAL OBJECT LOCALIZATION 6
+
+(a) (b) (c) (d) (e) (f) (g)  
+
+> Fig. 8. Qualitative results from the original exploratory implementation. (a) Band image at 770 nm; (b) sparse optical cue map; (c)–(e) material maps; (f) continuous graph-propagated scores; (g) resulting bounding boxes. Colours visualize scores, not semantic classes or metric depth.
+
+provide a strong, independently verified depth distinction between the apples, whereas the material maps provide con-trasting responses over their visible surfaces. The resulting spatial separation is therefore consistent with the value of spectral information when depth contrast is weak. A bright response within an apple also indicates sensitivity to surface reflection: an interior optical response should not automatically be interpreted as a separate depth layer. The experiment illustrates a useful operating condition for cue fusion, but it does not prove that the optical branch improves this particular scene. Both material-only processing and the complete pipeline would need to be evaluated on the same annotations to establish that incremental benefit. The displayed red and green regions encode different output scores; they are not predicted fruit classes. Figure 10 provides a complementary stress case: two cups share similar material and depth. Their propagated values overlap, leaving a weak basis for separating the instances by a scalar score alone. Distinct boxes can still arise from spatial boundaries and connected-region processing, but such a result depends on the postprocessing rule. If the exposed regions became connected, or if an occlusion removed the separating contour, the same evidence could support a merged region. This example identifies a limitation of representing object identity through a single continuous field, rather than demon-strating robust instance separation under both ambiguities. 
+
+E. Different Depths and Outdoor Scenes 
+
+Figure 11 examines the converse setting: similar material appearance with different depth arrangements. In the repeated-block scene, a material map can respond to several exposed structures simultaneously, while the sparse optical map sup-plies location-dependent responses around their boundaries. The propagated field assigns different values across parts of the arrangement. This is consistent with optical cues helping to distinguish surfaces that material grouping alone might join, although the colours do not establish measured depth ordering or error. The cup scene highlights an additional interaction between the cues. Saturated regions lose useful spectral variation and can also distort an optical score computed from the same mea-surements. The two branches are therefore complementary but not statistically independent: one acquisition defect can affect both. Smooth propagation can extend an erroneous seed into a larger region when the graph strongly couples neighbouring pixels. Neither scene reports bounding-box performance, so these panels support analysis of the intermediate representation rather than a complete detection claim. Figure 12 presents an outdoor scene with overlapping structures and heterogeneous surfaces. The sparse responses cover only part of the scene, whereas the final field contains broad, smoothly varying regions. The dense appearance is consequently evidence of propagation, not of a dense indepen-dent depth measurement. Some material maps respond across several structural elements, illustrating again that a material component is not equivalent to an object instance. Outdoor illumination and surface-dependent reflectance make interpretation especially difficult. An apparent score change can reflect a material boundary, a brightness difference, an optical effect, or their combination. Without independent depth measurements and common display scaling, the final colours cannot verify geometric ordering or be compared numerically with colours in other scenes. Thin structures and partially exposed surfaces also test whether the neighbourhood graph preserves useful boundaries. MATERIAL AND DEFOCUS CUES FOR HYPERSPECTRAL OBJECT LOCALIZATION 7
+
+(a) (b) (c) (d) (e) (f) (g) Fig. 9. Original exploratory result for objects at similar depth with different materials. (a) Band image; (b) sparse optical cues; (c)–(e) material maps; (f) propagated scores; (g) bounding boxes. 
+
+(a) (b) (c) (d) (e) (f) (g) Fig. 10. Original exploratory result for objects at similar depth and with the same material. (a) Band image; (b) sparse optical cues; (c)–(e) material maps; (f) propagated scores; (g) bounding boxes. Instance separation remains difficult in this setting. 
+
+(a) (b) (c) (d) (e) 
+
+(f) (g) (h) (i) (j) Fig. 11. Original exploratory results for objects with similar material and different depths. (a), (f) band images; (b), (g) sparse optical cues; (c)–(d), (h)–(i) material maps; (e), (j) propagated scores. These examples do not include a bounding-box evaluation. 
+
+(a) (b) (c) (d) (e) (f) (g) Fig. 12. Original exploratory outdoor result. (a) Band image; (b) sparse optical cues; (c)–(f) material maps; (g) propagated scores. No detection boxes or quantitative depth errors are reported. 
+
+V. L IMITATIONS 
+
+Material identity is not object identity: one object may contain several materials, and several objects may share one material. Similarly, optical variation is influenced by depth, texture, illumination, reflectance, saturation, noise, and camera calibration. When material and optical evidence are both ambiguous, graph smoothing can merge instances or spread an incorrect seed. A single view provides no direct evidence of a fully occluded surface. The present observations there-fore support investigating cue complementarity, not a general solution to occlusion. MATERIAL AND DEFOCUS CUES FOR HYPERSPECTRAL OBJECT LOCALIZATION 8
+
+VI. C ONCLUSION 
+
+This exploratory study considers material and wavelength-dependent optical cues for localising partially occluded objects from one hyperspectral acquisition. The original qualitative ex-amples suggest complementary information in selected scenes and expose limitations when objects share both material and depth. The formulation builds on established clustering and spectral-depth components and makes their mathematical as-sumptions explicit. Quantitative validation, reproducible im-plementation, and independent depth or instance annotations remain necessary before broader performance claims can be made. REFERENCES [1] Y. Xu, L. Qin, G. Li, and Q. Huang, “An efficient occlusion detection method to improve object trackers,” in IEEE International Conference on Image Processing , 2013, pp. 2445–2449. [2] G. Ghiasi and C. C. Fowlkes, “Occlusion coherence: Localizing oc-cluded faces with a hierarchical deformable part model,” in IEEE Conference on Computer Vision and Pattern Recognition , 2014, pp. 2385–2392. [3] X. P. Burgos-Artizzu, P. Perona, and P. Dollár, “Robust face landmark estimation under occlusion,” in IEEE International Conference on Com-puter Vision , 2013, pp. 1513–1520. [4] J. Noh, S. Lee, B. Kim, and G. Kim, “Improving occlusion and hard negative handling for single-stage pedestrian detectors,” in IEEE Conference on Computer Vision and Pattern Recognition , 2018, pp. 966– 974. [5] M. Oberweger, M. Rad, and V. Lepetit, “Making deep heatmaps robust to partial occlusions for 3D object pose estimation,” in The European Conference on Computer Vision , 2018. [6] D. Lowe, “Distinctive image features from scale-invariant keypoints,” 
+
+International Journal of Computer Vision , vol. 60, no. 2, pp. 91–110, 2004. [7] R. B. Girshick, P. F. Felzenszwalb, and D. McAllester, “Object detection with grammar models,” in Proceedings of the 24th International Con-ference on Neural Information Processing Systems , ser. NIPS’11, 2011, p. 442–450. [8] P. Felzenszwalb, D. McAllester, and D. Ramanan, “A discriminatively trained, multiscale, deformable part model,” in IEEE Conference on Computer Vision and Pattern Recognition , 2008. [9] D. Meger, C. Wojek, J. Little, and B. Schiele, “Explicit occlusion rea-soning for 3D object detection,” in Proceedings of the British Machine Vision Conference 2011 , 2011. [10] G. Shu, A. Dehghan, O. Oreifej, E. Hand, and M. Shah, “Part-based multiple-person tracking with partial occlusion handling,” in IEEE Conference on Computer Vision and Pattern Recognition , 2012. [11] T. Wang, X. He, and N. Barnes, “Learning structured hough voting for joint object detection and occlusion reasoning,” in IEEE Conference on Computer Vision and Pattern Recognition , 2013. [12] A. Zia, J. Zhou, and Y. Gao, “Relative depth estimation from hyper-spectral data,” in International Conference on Digital Image Computing: Techniques and Applications . IEEE, Nov. 2015. [13] A. Zia, J. Zhou, and Y. Gao, “Exploring chromatic aberration and defocus blur for relative depth estimation from monocular hyperspectral image,” IEEE Transactions on Image Processing , vol. 30, pp. 4357– 4370, 2021. [14] A. Zia, “Exploring extrinsic spectral properties of hyperspectral image for 3D computer vision,” Ph.D. dissertation, Griffith University, 2020. [Online]. Available: https://research-repository.griffith.edu.au/items/6c4 ccabf-f952-4780-8592-ac6f8ea62dae [15] N. Hanson, G. Lvov, and T. Padir, “Occluded object detection and ex-posure in cluttered environments with automated hyperspectral anomaly detection,” Frontiers in Robotics and AI , vol. 9, p. 982131, 2022. [16] Z. Sun, Z. Dong, S. Wang, Z. Chu, and F. Chen, “A hyperspectral imaging guided robotic grasping system,” IEEE Robotics and Automation Letters , 2025. [Online]. Available: https://arxiv.org/abs/25 12.05578 [17] N. Gillis, D. Kuang, and H. Park, “Hierarchical clustering of hyper-spectral images using rank-two nonnegative matrix factorization,” IEEE Transactions on Geoscience and Remote Sensing , vol. 53, no. 4, pp. 2066–2078, 2015. [18] Y. Qian, S. Jia, J. Zhou, and A. Robles-Kelly, “Hyperspectral unmixing via L-1/2 sparsity-constrained nonnegative matrix factorization,” IEEE Transactions on Geoscience and Remote Sensing , vol. 49, no. 11, pp. 4282–4297, 2011. [19] L. Tong, J. Zhou, Y. Qian, X. Bai, and Y. Gao, “Nonnegative ma-trix factorization based hyperspectral unmixing with partially known endmembers,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 54, no. 11, pp. 6531–6544, 2016. [20] A. P. Pentland, “A New Sense for Depth of Field,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 9, no. 4, pp. 523–531, 1987. [21] N. Persch, C. Schroers, S. Setzer, and J. Weickert, “Physically inspired depth-from-defocus,” Image and Vision Computing , vol. 57, pp. 114– 129, 2017. [22] J. Garcia, J. Sanchez, X. Orriols, and X. Binefa, “Chromatic aberration and depth extraction,” in Proceedings 15th International Conference on Pattern Recognition. ICPR-2000 , vol. 1. IEEE Comput. Soc, 2000, pp. 762–765. [23] P. Trouvé, F. Champagnat, G. L. Besnerais, J. Sabater, T. Avignon, and J. Idier, “Passive depth estimation using chromatic aberration and a depth from defocus approach,” Applied Optics , vol. 52, no. 29, pp. 7152–7164, Oct. 2013. [24] N. Gillis and S. A. Vavasis, “Fast and robust recursive algorithms for separable nonnegative matrix factorization,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 36, no. 4, pp. 698–714, 2014. [25] S. Arora, R. Ge, R. Kannan, and A. Moitra, “Computing a nonnegative matrix factorization—provably,” SIAM Journal on Computing , vol. 45, no. 4, pp. 1582–1611, 2016. [26] S. Kullback and R. A. Leibler, “On information and sufficiency,” The Annals of Mathematical Statistics , vol. 22, no. 1, pp. 79–86, 1951. [27] L. Grady, “Random walks for image segmentation,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 28, no. 11, pp. 1768– 1783, 2006. [28] O. Duchenne, J.-Y. Audibert, R. Keriven, J. Ponce, and F. Segonne, “Segmentation by transduction,” in IEEE Conference on Computer Vision and Pattern Recognition . IEEE, 2008. [29] A. Levin, D. Lischinski, and Y. Weiss, “A Closed-Form Solution to Natural Image Matting,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 30, no. 2, pp. 228–242, Feb. 2008. [30] D. Singaraju, L. Grady, and R. Vidal, “P-brush: Continuous valued MRFs with normed pairwise distributions for image segmentation,” in 
+
+IEEE Conference on Computer Vision and Pattern Recognition , 2009.

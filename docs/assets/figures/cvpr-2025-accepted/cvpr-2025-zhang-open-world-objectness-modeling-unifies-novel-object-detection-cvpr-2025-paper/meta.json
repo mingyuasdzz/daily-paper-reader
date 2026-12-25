@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhang-open-world-objectness-modeling-unifies-novel-object-detection-cvpr-2025-paper/fig-001.webp",
+      "caption": "",
+      "page": 1,
+      "index": 1,
+      "width": 384,
+      "height": 385
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhang-open-world-objectness-modeling-unifies-novel-object-detection-cvpr-2025-paper/fig-002.webp",
+      "caption": "",
+      "page": 1,
+      "index": 2,
+      "width": 640,
+      "height": 425
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhang-open-world-objectness-modeling-unifies-novel-object-detection-cvpr-2025-paper/fig-003.webp",
+      "caption": "",
+      "page": 5,
+      "index": 3,
+      "width": 384,
+      "height": 385
+    },
+    {
+      "url": "assets/figures/cvpr-2025-accepted/cvpr-2025-zhang-open-world-objectness-modeling-unifies-novel-object-detection-cvpr-2025-paper/fig-004.webp",
+      "caption": "",
+      "page": 5,
+      "index": 4,
+      "width": 384,
+      "height": 385
+    }
+  ]
+}

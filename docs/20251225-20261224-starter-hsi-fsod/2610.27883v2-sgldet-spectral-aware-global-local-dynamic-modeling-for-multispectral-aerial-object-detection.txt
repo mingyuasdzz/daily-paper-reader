@@ -1,0 +1,1026 @@
+Title: SGLDet: Spectral-aware Global-Local Dynamic Modeling for Multispectral Aerial Object Detection
+
+URL Source: https://arxiv.org/pdf/2610.27883v2
+
+Published Time: Fri, 11 Dec 2026 18:37:19 GMT
+
+Number of Pages: 13
+
+Markdown Content:
+# SGLDet: Spectral-aware Global-Local Dynamic Modeling for Multispectral Aerial Object Detection 
+
+Peng Zhang, Shuaihao Han, Tingfa Xu *, and Jianan Li *
+
+Abstract —Multispectral aerial object detection aims to exploit spectral–spatial cues to address object detection challenges in complex aerial scenes. Existing methods mainly focus on spectral– spatial decoupling and object-aware spectral–spatial fusion to improve spectral utilization. However, two critical issues remain underexplored: 1) severe foreground–background imbalance caused by large scene coverage hinders reliable object recognition; 2) aerial objects exhibit substantial local variations in scale, orientation, and structure, which hinder accurate localization. To address these issues, we propose SGLDet, a spectral-aware global–local dynamic modeling framework for multispectral aerial object detection, which is motivated by the observation that object semantics are jointly determined by global spectral consistency and scene context, while precise localization requires dynamic feature modulation conditioned on the input spectral and spatial properties. To realize these properties, SGLDet consists of three coordinated components: a Spectral-driven Global Dynamic Modeling module that aggregates spectrally related features across the scene via similarity-guided sparse matching; a Multi-scale Global Context Integration module that constructs a compact scene memory for scene-guided contextual reasoning; and a Spectral-aware Input-dependent Calibration Aggregation module that performs expert-kernel aggregation with scene-guided spectral–spatial calibration to enable adaptive local feature modulation. Extensive experiments on MODA, HOD3K, and DroneVehicle demonstrate that SGLDet achieves superior performance with competitive computational cost. Code is available at https://github.com/Riiluo/SGLDet. 
+
+Index Terms —Multispectral aerial object detection, spectral-aware modeling, global-local dynamic modeling. 
+
+I. I NTRODUCTION 
+
+# AERIAL object detection is a fundamental task in remote sensing, with applications in urban management, traffic surveillance, maritime monitoring, and disaster response. Most existing methods rely on RGB inputs, whose limited spectral representation often struggles under illumination changes, oc-clusions, and background interference, especially when objects resemble surrounding regions. Multispectral images (MSIs) provide richer spectral responses across multiple wavelengths and thus offer complementary cues beyond spatial appearance, making them a promising information source for aerial object detection. Existing methods for multispectral aerial object detection (MAOD) mainly either decouple spectral and spatial information for separate modeling or strengthen adaptive spectral-spatial fusion for target perception [1]–[3]. However, because these methods mainly focus on local spectral-spatial 
+
+Peng Zhang and Shuaihao Han are with Beijing Institute of Technology, Bei-jing 100081, China (e-mail: 3120240593@bit.edu.cn; 3120230561@bit.edu.cn). Tingfa Xu and Jianan Li are with Beijing Institute of Technology, Beijing 100081, China, and also with Chongqing Innovation Center, Beijing Institute of Technology, Chongqing 401135, China (e-mail: ciom xtf1@bit.edu.cn; lijianan@bit.edu.cn). Peng Zhang and Shuaihao Han contributed equally to this work. 
+
+> *
+
+Corresponding authors: Tingfa Xu and Jianan Li. (a) Global Spectral Relations + Contextual Reasoning           
+
+> RGB
+> 0.1
+> 0.2
+> 0.4
+> 0.5
+> 0.6
+> 0.3
+> Building
+> Car
+> 12345678
+> 0.1
+> 0.2
+> 0.3
+> 0.4
+> 0.5
+> 0.6 Building
+> Car
+> A
+> (b) Local
+> Dynamic Modulation Car
+> B
+
+Fig. 1. (a) Global spectral relations associate objects or regions with similar spectral responses across spatial locations, while global scene context further helps disambiguate visually confusing regions. SGDM and MGCI perform these two operations, respectively. (b) Local dynamic modulation produces more object-aligned responses and facilitates more accurate localization for objects in complex backgrounds. SICA implements this input-adaptive refinement. 
+
+interaction and emphasize feature enhancement within limited receptive fields, they remain inherently insufficient for resolving global semantic ambiguity in complex real-world aerial scenes. Concretely, aerial images usually cover large spatial extents, and aerial objects often appear at small scales and are embedded in complex scenes. In MODA [2], for example, objects occupy only 0.15% of the image area on average, resulting in severe foreground–background imbalance, so local spectral– spatial cues alone are often insufficient for reliable recognition. Fortunately, MSI data provide a clue that is difficult to obtain from RGB imagery: objects composed of similar materials often exhibit consistent spectral signatures even across distant spatial locations, while scene context can further suppress visually confusing background regions. As shown in Figure 1(a), linking distant regions with similar spectral responses can reinforce objects with ambiguous local appearances while suppressing visually similar but spectrally distinct background responses. Scene context further resolves the remaining semantic ambi-guity. These observations indicate that robust MAOD should integrate scene-wide spectral relations with scene-level context to better resolve semantic ambiguity in aerial scenes. Motivated by this observation, we introduce two complementary designs for global reasoning in multispectral aerial object detection. The first is a Spectral-driven Global Dynamic Modeling (SGDM) module, which retrieves spectrally similar responses through similarity-guided sparse matching to encourage semantically coherent representations for spectrally similar objects. The second is a Multi-scale Global Context Integration (MGCI) module, which consolidates cross-scale evidence into a compact 
+
+1arXiv:2610.27883v2 [cs.CV] 22 Oct 2026 30  40  50  60  70 20                                                                          
+
+> FLOPs (G)
+> 58
+> 60
+> 62
+> 64
+> 66
+> 68
+> 70
+> 72
+> Parameters (M) FLOPs (G)
+> mAP50 (%)
+> 196 272 348 424 500 120
+> 58
+> 60
+> 62
+> 64
+> 66
+> 68
+> 70
+> 72
+> Parameters (M)
+> mAP50 (%)
+> 84.0
+> 85.5
+> 87.0
+> 88.5
+> 90.0
+> 91.5
+> 93.0
+> 94.5
+> 84.0
+> 85.5
+> 87.0
+> 88.5
+> 90.0
+> 91.5
+> 93.0
+> 94.5
+> 32.4 44.8 57.2 69.6 82.0 20.0 88 136 184 232 280 40
+> 71.8%
+> 69.0%
+> 71.8%
+> 69.0%
+> 94.0%
+> 93.4% 93.4%
+> 94.0%
+> DCFL Ori -DETR R3Det S2ANet OSSDet SGLDet
+> RTMDet S2ADet ReDet StripRCNN Ori. Reppoints
+> ATSS C-RCNN Fovea VFNet OSSDet SGLDet
+> D-DETR RepPoints S2ADet DINO RetinaNet MethaneMapper 30 40 50 60 70 20
+> FLOPs (G)
+> 37
+> 38.5
+> 40
+> 41.5
+> 43
+> 44.5
+> Parameters (M) FLOPs (G)
+> mAP50:95 (%)
+> 196 272 348 424 500 120
+> 37
+> 38.5
+> 40
+> 41.5
+> 43
+> 44.5
+> Parameters (M)
+> mAP50:95 (%)
+> 45
+> 54
+> 60
+> 60.8
+> 61.2
+> 61.6
+> 45
+> 54
+> 60
+> 60.8
+> 61.2
+> 61.6
+> 32.4 44.8 57.2 69.6 82.0 20.0 88 136 184 232 280 40
+> 57
+> 51
+> 48
+> 57
+> 51
+> 48
+> 35.5 35.5
+> 34 34
+> DCFL Ori -DETR R3Det S2ANet OSSDet SGLDet
+> RTMDet S2ADet ReDet StripRCNN Ori. Reppoints
+> ATSS C-RCNN Fovea VFNet OSSDet SGLDet
+> D-DETR RepPoints S2ADet DINO RetinaNet MethaneMapper
+> 61.3%
+> 60.9%
+> 61.3%
+> 60.9%
+> 44.3%
+> 42.7%
+> 44.3%
+> 42.7% (a) MODA Training Scheme (b) HOD3K Training Scheme
+
+Fig. 2. Accuracy–complexity comparisons on MODA and HOD3K using mAP 50 (left) and mAP (right). 
+
+scene memory and enhances scene-guided contextual reasoning through contextual retrieval. However, resolving global semantic ambiguity is still insuf-ficient for MAOD. Aerial objects often vary substantially in scale, orientation, and structure, whereas standard convolutions apply fixed kernels and receptive fields to all inputs. This mismatch makes it difficult to produce object-aligned responses in cluttered backgrounds, as shown in Figure 1(b). Local dynamic modulation therefore complements global reasoning by improving object localization. To address this issue, we further introduce a Spectral-aware Input-dependent Calibration Aggregation (SICA) module, which performs scene-dependent dynamic feature modulation through input-adaptive expert aggregation with spectral–spatial calibration for precise local-ization. Together, SGDM, MGCI, and SICA constitute SGLDet, a spectral-aware global-local dynamic modeling framework for multispectral aerial object detection. Overall, SGLDet unifies global spectral dependency model-ing, scene-guided contextual reasoning, and scene-dependent local feature modulation within a single framework. To evaluate the proposed method, we conduct extensive experiments on three benchmark datasets: MODA [2], HOD3K [1], and Dron-eVehicle [4]. The results demonstrate that SGLDet achieves superior detection performance with competitive computational cost. As shown in Figure 2, SGLDet achieves stronger detection performance on both MODA and HOD3K with comparable computational cost. The main contributions are summarized as follows:  
+
+> •
+
+We propose SGLDet, a spectral-aware global-local dy-namic modeling framework for multispectral aerial object detection that unifies global spectral dependency modeling, scene-guided contextual refinement, and scene-dependent dynamic local modulation.  
+
+> •
+
+We develop a spectral-driven global reasoning design coupling similarity-guided sparse retrieval with scene-guided refinement, strengthening semantic consistency across spectrally similar objects and alleviating global semantic ambiguity in aerial scenes.  
+
+> •
+
+We develop a spectral-aware input-dependent calibration aggregation mechanism with input-adaptive expert ag-gregation and spectral–spatial calibration for accurate localization under local variations. II. R ELATED WORK 
+
+A. Object Detection in Aerial Images 
+
+Object detection in RGB images has achieved remarkable progress in recent years, driven by advances in single-stage [5], two-stage [6], and Transformer-based detectors [7]. In aerial imagery, however, objects frequently appear with arbitrary orientations, necessitating specialized representations beyond horizontal bounding boxes. Two-stage approaches such as RoI Transformer [8] address rotation through region transformation, while single-stage oriented detectors such as R3Det [9], S2ANet [10], Oriented RepPoints [11], and CFA [12] improve oriented localization and dense object modeling. More recently, LSKNet [13] and Strip R-CNN [14] explore large-kernel designs to better capture broader spatial context in remote sensing scenes. Beyond geometric modeling, recent aerial detectors further improve dense-instance perception through stronger spatial context modeling and feature aggregation [13]–[15]. However, these methods primarily rely on RGB spatial features and therefore remain limited when objects share similar visual appearances with cluttered backgrounds. 
+
+2B. Multispectral Object Detection 
+
+Leveraging information from continuous spectral bands, multispectral imagery holds significant potential for scene characterization and interpretation [16]. However, due to the limitations of multispectral image acquisition and resolution, datasets and methods for multispectral object detection remain relatively scarce. Multispectral data usually exhibit high corre-lation and redundancy among adjacent bands, and early studies mainly focused on pixel-level analysis such as spectral matching or anomaly detection, rather than object-level localization. Yan et al. [17] explored spectral image object detection at the object level. He et al. [1] proposed S2ADet and the HOD3K dataset, introducing a two-stream architecture that separately extracts spectral and spatial features before aggregating dual detection branches. Han et al. [2] further introduced MODA and proposed OSSDet to enhance target perception and suppress background interference through spectral-spatial interaction and object-aware cues. Xu et al. [3] subsequently proposed DAHNet, which decomposes multispectral data and aggregates complementary spectral-spatial representations through cross-domain synergistic attention. Despite these advances, spectral information is still mainly used as an auxiliary cue for local feature enhancement through dimensionality reduction or channel reweighting, rather than as a global semantic prior for unifying materially consistent objects across the scene [1]–[3]. 
+
+C. Spatial-Spectral Feature Learning 
+
+Spatial-spectral feature learning has been extensively studied in multispectral image analysis, where the primary objective is to jointly model spectral correlations and spatial context for pixel-level discrimination. Early deep learning methods applied 2D CNNs to extract spatial features from individual bands or reduced representations, while 3D CNNs were later introduced to capture inter-band dependencies through volumetric convolutions. Despite these advances, most spatial-spectral learning paradigms are designed for classification or restoration rather than accurate instance-level localization in aerial detection. When extended to object detection, spatial-spectral learning remains relatively underexplored. Existing methods usually treat spectral cues as auxiliary signals in feature fusion [1]–[3], so most strategies still operate at the local feature level without explicit modeling of global dependencies or adaptive local aggregation for object-specific variations across aerial scenes. III. M ETHOD 
+
+We present SGLDet, a spectral-aware global-local dynamic modeling framework for multispectral aerial object detection, as illustrated in Figure 3. SGLDet follows a global-to-local design to jointly address semantic ambiguity and localization challenges in complex aerial scenes. Specifically, the Spectral-driven Global Dynamic Modeling (SGDM) module establishes scene-wide spectral dependencies through similarity-guided sparse retrieval, encouraging semantically consistent responses for spectrally similar objects. The Multi-scale Global Context Integration (MGCI) module then consolidates cross-scale evidence into a compact scene memory and performs scene-guided contextual retrieval for coherent global reasoning. Finally, the Spectral-aware Input-dependent Calibration Aggre-gation (SICA) module adaptively refines local features through input-dependent expert aggregation and scene-guided spectral-spatial calibration, producing more object-aligned responses for accurate localization. 
+
+A. Spectral driven Global Dynamic Modeling 
+
+In multispectral aerial imagery, objects with similar spectral signatures may appear at distant spatial locations, while visually similar regions can still exhibit distinct spectral responses. This property makes purely local interactions inadequate for capturing long-range spectral dependencies across the scene. To this end, we introduce a Spectral-driven Global Dynamic Modeling (SGDM) module, which performs sparse retrieval in the spectral domain using a negative squared Euclidean affinity score, followed by token refinement that promotes spectral consistency and incorporates contextual information. 
+
+Token projection and spectral affinity. Given an input feature 
+
+F ∈ RC×H×W , SGDM first transforms it into a token sequence and linearly projects it into query, key, and value embeddings: 
+
+[Q, K, V ] = [ ϕq (F ), ϕ k(F ), ϕ v (F )] . (1) where Q, K, V ∈ RN ×C and N denotes the number of pooled spectral tokens. For multi-head modeling, we further partition them as Q = [ Q(1) , . . . , Q(H)], K = [ K(1) , . . . , K(H)], and 
+
+V = [ V (1) , . . . , V (H)], where H is the number of heads and each head lies in RN ×d with C = Hd . To explicitly model global spectral dependencies, SGDM measures token affinity in each head using the negative squared Euclidean score: 
+
+Ψ(h) 
+
+> ij
+
+= ψ
+
+
+
+Q(h) 
+
+> i
+
+, K(h)
+
+> j
+
+
+
+= 2 
+
+
+
+Q(h)
+
+> i
+
+⊤
+
+K(h) 
+
+> j
+
+− Q(h)
+
+> i
+> 22
+
+− K(h)
+
+> j
+> 22
+
+,
+
+(2) Equation (2) is a negative squared Euclidean affinity score, i.e., 
+
+Ψ(h) 
+
+> ij
+
+= −∥ Q(h) 
+
+> i
+
+− K(h) 
+
+> j
+
+∥22, so a larger score denotes a smaller distance and a more similar query–key pair. For brevity, let 
+
+q = Q(h) 
+
+> i
+
+and k = K(h) 
+
+> j
+
+, and let θij denote the angle between them. Their squared distance can be decomposed as 
+
+∥q − k∥22 =  ∥q∥2 − ∥ k∥2
+
+2
+
++ 2 ∥q∥2∥k∥2
+
+ 1 − cos θij 
+
+.
+
+Hence, the negative squared Euclidean score accounts for both angular disagreement and norm mismatch, whereas cosine similarity and Spectral Angle Mapper (SAM) retain only angular information [18], [19]. This distinction is relevant because SGDM applies learned query and key projections without explicit L2 normalization after projection. Conversely, if both vectors were L2-normalized, Eq. (2) would reduce to 2 cos θij − 2; because the negative SAM score −θij =
+
+− arccos(cos θij ) is strictly increasing in cosine similarity, all three scores would then induce the same Top-K neighbor ordering. We therefore select the negative squared Euclidean score for the unnormalized SGDM feature space and validate this choice empirically in Section IV. 
+
+> 3
+
+× 𝐿𝐿   
+
+> … …
+> Transpose
+> Spectral
+> Similarity
+> Top-K
+> 54
+> 23
+> 4
+> 5
+> 1
+> 3
+> 2
+> 1
+> Index
+> Mapping
+> Module
+> Gathering
+> Context
+> Aggregation
+> Integration
+> i
+
+c
+
+> i
+
+q              
+
+> Softmax
+> 422
+> 2F××∈
+> HWC
+> 16 44
+> 3F××∈
+> HWC
+> 64 88
+> 4
+
+F × ×∈  
+
+> HWC
+
+F × ×∈1 C H W   
+
+> MGCI
+> SICA
+> SICA
+> SICA
+> Hierarchical Encoder Scene-conditioned Detection Decod er
+> Element-wise Addition
+> Element-wise Subtraction
+> (a) SGDM (b) MGCI
+> Scene Context Scene Content
+> C
+> Context
+> Fusion
+> Fusion
+> Content
+> p
+
+S
+
+> Scene Tokens
+> c
+
+SpS        
+
+> cpSS−cSpS
+> Scene Construction
+> N C ×∈T
+> …
+> …
+> …
+> ……
+> …
+> …
+> …
+> …
+> Group Embedding
+> …
+> Memory
+> Writing
+> Memory Reading
+> Scene Memory
+> …
+> Memory Base 0E
+> gE
+> 0g=+EEE
+> Scene Memory
+> c
+
+S         
+
+> ref Read( ,)=+⋅ccSSSM
+> γ
+> M C ×∈M
+> 2
+
+F
+
+> 3
+
+F
+
+> 4
+
+F
+
+F1
+
+F2
+
+> c
+
+S
+
+> Embedding
+> Layer Norm
+> FFN
+> SGDM
+> SGDM Block
+
+Spectral-Guided Encoder  
+
+> Pixel Shuffle
+> DownSampling Conv
+> CFeature Concatenation
+
+V
+
+K
+
+> i
+
+Q …
+
+> Layer Norm
+> Projection
+> Detection Head
+> Projection
+> C
+> ref
+
+S
+
+> Element-wise Multiplication
+
+Fig. 3. Overall architecture of SGLDet. The spectral-guided encoder first applies SGDM to establish long-range spectral dependencies through sparse retrieval of spectrally similar responses. The scene-conditioned detection decoder then couples MGCI and SICA for hierarchical refinement. (a) SGDM performs sparse spectral retrieval followed by spectral consensus formation and contextual integration. (b) MGCI consolidates distributed cross-scale scene evidence into a compact scene memory and reads out adaptive scene context, while SICA performs scene-dependent adaptive local filtering before detection. 
+
+Top-K sparse spectral retrieval. To avoid redundant global interaction, we retain only the Top-K most relevant neighbors for each query token, with K = ⌊rN ⌋. After masking out all but the Top-K entries in Ψ(h) 
+
+> i, :
+
+, we set eΨ(h) 
+
+> i,j
+
+= Ψ(h)
+
+> i,j
+
+for retained entries and −∞ otherwise. The resulting sparse retrieval distribution is then given by 
+
+Π(h) 
+
+> i,j
+
+= exp   eΨ(h)
+
+> i,j
+
+PNt=1 exp   eΨ(h)
+
+> i,t
+
+ , j = 1 , . . . , N. (3) The resulting vector Π(h) 
+
+> i, :
+
+lies on the (N − 1) -dimensional probability simplex ∆N −1 = {p ∈ RN | pj ≥ 0, PNj=1 pj =1}. Because the Top-K mask assigns zero probability to all unselected neighbors, Π(h) 
+
+> i, :
+
+is a K-sparse point on this simplex. This distribution corresponds to the Top-K spectral retrieval stage in Fig. 3(a), where only the most spectrally compatible neighbors are preserved for subsequent aggregation. After neighbor selection, sparse value aggregation retains N K query– key pairs and scales as 
+
+> N
+
+X
+
+> i=1
+
+K = O(N K ), K ≪ N. 
+
+Spectral context aggregation. Unlike conventional sparse attention, which uses query–key affinity mainly to weight values, SGDM also aggregates selected keys into a spectral context that refines the query before output mapping. Non-local similarity is also used in hyperspectral reconstruction [20]; in SGDM, learned affinity selects features for object detection. Specifically, the gathered key and value entries corresponding to the Top-K neighbors are aggregated to form a spectral context vector for each query: 
+
+c(h) 
+
+> i
+
+=
+
+
+
+K(h)⊤
+
+Π(h) 
+
+> i
+
++ β
+
+
+
+V (h)⊤
+
+Π(h) 
+
+> i
+
+, (4) where β is a learnable coefficient that balances spectral consensus from keys and contextual information from values. The spectral context c(h) 
+
+> i
+
+is then used in two complementary paths. First, it is added to the original query to obtain the spectrally refined query ¯q(h) 
+
+> i
+
+= Q(h) 
+
+> i
+
++ c(h) 
+
+> i
+
+, which aligns each query with its spectrally nearest neighborhood, strengthening global spectral consistency while preserving token identity. Second, the spectral context is passed through a mapping module ϕm(·) and then integrated with the refined query via residual-scaled injection followed by nonlinear refinement: 
+
+o(h) 
+
+> i
+
+= F
+
+
+
+¯q(h) 
+
+> i
+
++ γ ϕ m(c(h) 
+
+> i
+
+)
+
+
+
+, (5) where ϕm(·) is a linear projection that transforms the spectral context, γ is a learnable scaling coefficient initialized near zero for training stability, and F(·) denotes a nonlinear feature refinement module that enhances the fused representation. Finally, the responses across all heads are concatenated and projected back to the original embedding space: 
+
+ˆF i = ϕo
+
+
+
+Concat o(1)  
+
+> i
+
+, . . . , o(H)
+
+> i
+
+
+
+, (6) where ϕo(·) denotes the output projection. By routing the spectral context through both the query refinement path and the mapping module before integration, SGDM ensures that the final representation jointly captures spectral coherence and contextual evidence. Overall, SGDM can be interpreted as a global spectral dependency modeling module for semantic unification rather than a standard dense attention operator. By jointly aggregating key and value information into a unified spectral context and routing it through both query refinement and the final mapping module, SGDM strengthens long-range spectrally guided interaction while preserving token identity for subsequent contextual reasoning. In practice, for the ResNet backbone used in our detector, we instantiate SGDM on the last three backbone stages rather than on the earliest low-level stage, where spectral semantics are less stable and global spectral retrieval is less beneficial. 
+
+4MaxPool                              
+
+> AvgPool
+> CConv
+> Sigmoid
+> MLP & σ
+> Expert Coefficients α
+> Routing MLP
+> Expert 1 Expert 2 Expert 3 Expert 4
+> Expert Kernel Bank
+> Adaptive Local Response
+> Adaptive
+> Filtering
+> Input-dependent Expert Aggregation
+> 0-1 2
+> -1 0-2
+> 110
+> -2 10
+> 0
+> 0
+> 1-1
+> 1-2
+> 3
+> -1 10
+> 2
+> 01
+> -1
+> -2
+> 0-1 1
+> -2 02
+> 1-1 0
+> Scene-guided Calibration
+> 2F′3F′4F′
+> Cl
+> Xl
+> sGl
+> Spatial Gate Fig. 4. Illustration of the proposed SICA module. SICA performs input-dependent local expert aggregation on Xland scene-guided calibration from
+> Clto adaptively refine multilevel local features.
+
+B. Multi-scale Global Context Integration 
+
+While SGDM establishes spectrally guided long-range dependencies within each pyramid level, reliable recognition in multispectral aerial imagery further requires stable scene-level contextual reasoning, especially when tiny foreground objects are immersed in cluttered backgrounds under severe foreground-background imbalance. The responses refined by SGDM retain their pyramid levels and spatial identities and therefore remain distributed across scales rather than forming a coherent scene representation. We therefore introduce a Multi-scale Global Context Integration (MGCI) module, which aligns and consolidates this evidence into a compact scene memory and lets each spatial position retrieve an adaptive context for subsequent local refinement. 
+
+Cross-scale scene prior construction. Let {F l}4 
+
+> l=1
+
+denote the hierarchy refined by SGDM. MGCI is built upon an intermedi-ate feature scale that balances semantic abstraction and spatial detail. At this scale, a scene context Sp ∈ RC×H2×W2 collects higher-level SGDM evidence, where H2 and W2 denote the spatial size aligned with F 2:
+
+Sp = fp
+
+  ϕ2(F 2), Ps
+
+ F 3 + ϕ4(Ps(F 4))  . (7) Meanwhile, the scene content Sc ∈ RC×H2×W2 preserves spatial detail through Sc = fc([ ˜F 2, D( ˜F 1)]) , where ˜F 1 and 
+
+˜F 2 denote the corresponding features after channel alignment. Here, Ps(·) denotes pixel shuffle, D(·) denotes stride-2 down-sampling, and fp(·) and fc(·) are fusion mappings. 
+
+Role separation between context and content. The context branch summarizes cross-scale scene evidence into a scene context, whereas the content branch preserves the finer spa-tial detail used to query the compact scene memory. This complementary role separation ensures that MGCI does not simply repeat the spectral retrieval behavior of SGDM, but instead reorganizes distributed scene evidence into a global scene representation for subsequent decoding. 
+
+Scene token formation and memory initialization. Subse-quently, MGCI writes distributed scene evidence into compact scene memory and then reads an adaptive scene context from this memory, so scene-level reasoning operates on compact scene memory rather than dense token interactions. We first project the scene context as ¯Sp = ϕp(Sp) and then construct scene tokens by coupling the scene content with this projected scene context and their discrepancy at the same decoding scale: 
+
+T = R fs
+
+ [Sc, ¯Sp, |Sc − ¯Sp|] ∈ RN ×C . (8) where R(·) denotes adaptive pooling followed by tokenization and N = HsWs. The three-way concatenation couples local spatial detail ( Sc) with the projected scene context ( ¯Sp) and their absolute deviation, so that scene tokens encode both global context and local deviations from it. The M per-image scene slots are initialized by E = E0 + Eg ∈ RM ×C , where 
+
+E0 denotes learnable memory bases and Eg denotes group embeddings. These learned bases initialize a compact scene memory, which is conditioned on the current input through the write operation and used for subsequent context retrieval. 
+
+Memory writing. We use memory queries together with scene token keys and values, defined as Qw = ϕq
+
+> w
+
+(E), Kw =
+
+ϕk
+
+> w
+
+(T ), and V w = ϕv
+
+> w
+
+(T ). The write stage becomes 
+
+M = LN( E + MHCA w(Qw, Kw, V w)) ∈ RM ×C , (9) where MHCA ⋆(Q, K, V ) = Softmax( QK ⊤/√d)V denotes multi-head cross-attention for slot writing and reading, with 
+
+⋆ ∈ { w, r}. The write stage forms M input-conditioned scene slots from N scene tokens and contains O(M N ) query–key score pairs. 
+
+Memory reading and contextual refinement. For memory reading, scene content queries the compact scene memory to obtain a position adaptive scene context. We instantiate this read step with Qr = ϕq 
+
+> r
+
+(Sc), Kr = ϕk 
+
+> r
+
+(M ), and V r = ϕv 
+
+> r
+
+(M ).The read stage can be formulated as 
+
+Sref = Sc + γ ϕ o(MHCA r(Qr, Kr, V r)) . (10) where ˆS = ϕo(MHCA r(Qr, Kr, V r)) ∈ RC×H2×W2 denotes the retrieved scene context and γ is a learnable residual coefficient. Rather than uniformly broadcasting a single global context, this scene-conditioned readout lets each position query the per-image scene slots. Let P = H2W2 denote the number of scene-content queries. The read stage contains O(P M )
+
+query–key score pairs, so slot writing and reading together require O(M N + P M ) = O(M (N + P )) , compared with 
+
+O(P N ) for direct MHCA from P queries to N scene tokens. With fixed M , this compact representation reduces cross-scale interaction cost while preserving position-specific retrieval from a shared image-conditioned scene state. 
+
+C. Spectral-aware Input-dependent Calibration Aggregation 
+
+While SGDM and MGCI establish global spectral consis-tency and scene-level contextual coherence, accurate aerial object detection still depends on how local neighborhoods are aggregated. Aerial objects exhibit substantial variation in scale, orientation, aspect ratio, and surrounding clutter, whereas standard convolution applies an identical aggregation pattern to all spatial locations. Such static local modeling is often insufficient for multispectral aerial imagery, where the informative spectral–spatial structure can change significantly across scenes and object instances. To address this issue,    
+
+> 5TABLE I COMPARISON WITH OTHER METHODS ON MODA. †INDICATES METHODS ORIGINALLY DESIGNED FOR MULTISPECTRAL OBJECT DETECTION .
+
+Method car bus van aw-bike truck tricycle bike pedestrian mAP 50 ↑ mAP 75 ↑ mAP ↑ FLOPs ↓ Params ↓
+
+two-stage methods 
+
+Roi Transformer [8] 90.5 89.3 75.2 73.3 68.7 51.8 44.5 30.0 65.4 43.4 40.7 244.7G 55.3M O-RCNN [21] 90.5 89.7 74.6 72.5 66.6 54.7 45.1 30.4 65.5 44.0 40.9 244.7G 55.3M LSKNet [13] 90.4 88.5 74.5 72.5 66.0 52.5 41.0 28.2 64.2 42.8 39.4 221.9G 32.6M StripRCNN [14] 90.5 89.0 76.1 73.6 67.1 56.5 45.2 30.7 66.1 44.0 41.0 231.8G 45.2M ReDet [22] 90.6 89.6 76.8 72.9 69.6 52.4 41.5 41.0 66.8 44.1 41.3 245.2G 31.6M 
+
+one-stage methods 
+
+Rot. Retina [23] 90.2 81.9 72.4 59.0 45.5 30.8 21.7 25.4 53.4 37.3 34.1 233.5G 36.5M R3Det [9] 90.4 88.7 74.0 63.8 57.8 45.1 29.4 32.2 60.2 36.7 34.8 362.2G 42.0M S2ANet [10] 90.4 88.7 74.4 69.1 62.7 48.9 30.1 40.7 63.1 38.7 36.7 216.5G 38.8M S2ADet † [1] 90.3 86.6 72.1 71.3 57.2 54.1 35.0 40.8 63.5 41.1 38.9 406.0G 65.2M Rot. FCOS [5] 90.3 86.3 75.2 71.2 59.0 53.8 34.7 37.4 63.5 41.8 39.1 226.9G 32.2M GWD [24] 90.4 79.9 70.7 59.7 49.3 30.8 26.7 29.7 54.7 37.8 34.6 233.5G 36.5M RepPts-R [25] 89.9 70.2 67.0 66.1 50.2 41.5 33.3 40.5 57.3 34.9 33.0 213.6G 36.9M R3Det-KLD [26] 90.4 88.7 74.8 66.6 60.9 42.6 29.8 35.5 61.2 39.4 36.8 306.7G 39.6M CFA [12] 90.4 89.0 76.7 69.7 64.4 55.1 43.1 41.5 66.2 43.2 40.6 213.6G 36.9M Ori. RepPoints [11] 90.5 89.2 77.7 71.2 66.2 53.1 43.0 41.1 66.5 44.1 40.9 213.6G 36.9M RTMDet [27] 90.0 88.4 75.3 71.1 62.8 52.5 42.9 41.0 65.5 41.5 40.1 258.5G 52.3M DCFL [28] 90.6 89.7 77.5 71.3 67.2 55.5 44.2 44.0 67.5 44.8 41.5 241.0G 37.0M MessDet [15] 90.0 89.1 75.4 71.4 70.2 54.9 48.4 45.5 68.1 42.4 40.1 616.0G 15.1M 
+
+OSSDet † [2] 90.5 89.9 79.2 72.7 69.7 58.8 45.3 45.7 69.0 45.9 42.7 263.1G 36.5M 
+
+DETR-based methods 
+
+AO 2-DETR [29] 89.4 88.1 76.0 69.5 65.7 54.8 41.9 41.0 65.8 43.0 40.0 240.0G 42.0M ARS-DETR [30] 90.5 89.2 77.2 70.6 64.8 53.6 43.2 39.7 66.1 43.4 40.5 254.0G 44.2M RHINO [31] 90.7 89.1 77.3 70.8 65.6 54.0 42.9 41.0 66.4 44.0 40.8 319.5G 50.8M Ori-DETR [32] 90.8 89.3 78.8 72.8 68.0 56.0 46.6 40.1 67.8 45.1 41.9 492.0G 57.6M 
+
+SGLDet (Ours) 90.5 90.2 79.3 75.8 70.8 65.6 51.5 50.9 71.8 47.0 44.3 241.6G 37.1M 
+
+Algorithm 1 Pseudo-code of hierarchical SICA refinement                                                                                       
+
+> #X_pyr: local pyramid features at levels {2, 3, 4} #S_ref: 256-channel MGCI context at level 2#W: depth-wise expert bank with Mexperts #Gamma[3:4]: separate 3x3 stride-2 convolutions #(256->256 channels; padding 1; BN +ReLU) def hierarchical_sica(X_pyr, S_ref, W, Gamma): refined ={} C=S_ref #Gamma[2] =Identity for level in [2, 3, 4]: x_desc =GAP(X_pyr[level]) alpha =Softmax(route_mlp(x_desc)) W_mix =sum(alpha[m] * W[m] for min range(M)) Z=AdaptiveFiltering(X_pyr[level], W_mix) gate_c =Sigmoid(channel_mlp(GAP(C))) gate_s =Sigmoid(spatial_conv(cat(AvgPool(C), MaxPool(C)))) F=out_proj(Z * gate_c +C* gate_s) refined[level] =Fif level <4: C=Gamma[level +1](F) return refined
+
+we introduce a Spectral-aware Input-dependent Calibration Aggregation (SICA) module, which couples input-dependent local expert aggregation from Xl with scene-guided calibration from Cl for adaptive local refinement. As illustrated in Fig. 4, SICA decomposes local refinement into an input-dependent expert aggregation branch and a scene-guided calibration branch. The former produces adaptive local responses from Xl, while the latter injects scene priors from 
+
+Cl to modulate the routed response. 
+
+Input-dependent expert routing. Given a local feature map 
+
+Xl ∈ RC×H×W and its scene guidance Cl ∈ RC×H×W ,SICA summarizes local content via global average pooling, 
+
+¯xl = GAP( Xl). (11) Based on this descriptor, SICA predicts routing coefficients over an expert bank, 
+
+αl,m = exp( ρm(ηr(¯ xl))) 
+
+PMt=1 exp( ρt(ηr(¯ xl))) , m = 1 , . . . , M, (12) where M denotes the number of learnable depth-wise experts. Let {W m}Mm=1 be the expert kernel bank with W m ∈
+
+RC×1×k×k. The routed kernel defines an adaptive filtering operator on Xl, and the corresponding adaptive local response is written as 
+
+fW l =
+
+> M
+
+X
+
+> m=1
+
+αl,m W m, eZl = DwConv( Xl; fW l). (13) This formulation preserves the structural prior of convolution while allowing the local aggregation pattern to be adaptively selected from a compact expert bank. 
+
+Scene-guided spectral-spatial calibration. In parallel, the scene guidance Cl is used to calibrate the routed response in 
+
+> 6
+
+complementary channel and spatial manners. The channel gate is estimated from global scene statistics, 
+
+gc 
+
+> l
+
+= σ ψc
+
+  GAP( Cl) , (14) while the spatial gate is predicted from channel-wise pooled scene cues, 
+
+Gs 
+
+> l
+
+= σ ψs
+
+ [Avg( Cl); Max( Cl)]  . (15) where Avg( ·) and Max( ·) denote channel-wise average and max pooling. The final refined response is obtained by projecting the scene-calibrated local response, 
+
+F ′ 
+
+> l
+
+= ϕo
+
+ eZl ⊙ gc 
+
+> l
+
++ Gs 
+
+> l
+
+⊙ Cl
+
+
+
+, (16) where ϕo(·) denotes the output projection. Algorithm 1 sum-marizes the hierarchy. Here, Γ2 = Id , whereas Γ3 and Γ4 are independent 3 × 3 convolutions with stride 2 and padding 1, followed by batch normalization and ReLU. In practice, SICA is applied from shallow to deep levels, passing scene-aware refinement to higher-level features. Consequently, its adaptive local filtering complements the global reasoning of SGDM and MGCI with content-aware refinement. IV. E XPERIMENTS 
+
+We evaluate SGLDet on three benchmarks with different input configurations and box annotations, including multiband images that retain wavelength-resolved information [33], [34]. MODA [2] uses eight-band images with oriented boxes; HOD3K [1] uses 16-band images with horizontal boxes; and DroneVehicle [4] provides paired RGB–infrared images with oriented boxes. The MODA and HOD3K comparisons therefore follow oriented- and horizontal-box evaluation pro-tocols, respectively. Within these settings, MODA covers two-stage, one-stage, and DETR-based oriented detectors alongside multispectral methods; HOD3K covers horizontal-box detectors; and DroneVehicle includes single-modality and RGB–infrared fusion methods. We report mAP 50 and mAP on all three benchmarks. For MODA and HOD3K, we additionally report mAP 75 . We also report FLOPs, model parameters, and hardware-controlled wall-clock measure-ments. Comparison results are taken from prior studies or obtained in this work. Component ablations and detector compatibility studies are conducted on MODA; the input-modality and fusion comparison is conducted on DroneVe-hicle. Unless otherwise specified, all SGLDet training experiments and ablation variants were implemented in MMRotate with Py-Torch 1.11.0 and conducted on two NVIDIA RTX 3090 GPUs (48 GB total). SGLDet builds on Oriented RepPoints [11] while preserving the original detection head. ResNet-50 pretrained on ImageNet was adopted as the backbone, and AdamW was used with a weight decay of 0.03 and gradient clipping with a maximum norm of 25. For each benchmark, a separate model was trained using its native multichannel input. Only the first ResNet-50 convolution was randomly initialized; the remaining backbone layers inherited ImageNet-pretrained weights. The ResNet-50 input stem is adapted to each dataset’s channel count while preserving its output width. The three-module configuration (SGDM+MGCI+SICA) follows the same feature-processing flow across the three input settings. 
+
+A. Results on the MODA Dataset 
+
+Data and Setups. The MODA dataset [2] is a large-scale multispectral aerial benchmark with 14,041 images and 330,191 oriented annotations over 8 categories. Each image has a resolution of 1200 × 900 and covers 8 spectral bands from approximately 395 to 950 nm. MODA contains diverse urban scenes with small objects, low illumination, occlusion, trunca-tion, and cluttered backgrounds. Each image was normalized and zero-padded from 1200 × 900 to 1216 × 928 . The model was trained for 12 epochs with a total batch size of 4. The learning rate was initialized to 7 × 10 −5 and scheduled by cosine annealing with 700 linear warm-up iterations, a warm-up ratio of 1/3, and a minimum learning rate of 7 × 10 −7.
+
+Quantitative Results. Table I lists the quantitative results of state-of-the-art detectors and our methods on the MODA dataset. SGLDet achieves the best overall detection performance and outperforms the strongest MSI-oriented baseline, OSSDet, by 2.8%, 1.1%, and 1.6% in mAP 50 , mAP 75 , and mAP, respectively. In class-wise evaluations, SGLDet achieves the best results in seven out of eight categories, with the largest gain of 6.8% on “tricycle”, showing the effectiveness of spectral-cue-guided global and local dynamic modeling for multispectral aerial object detection. 
+
+Performance on Challenging Subsets. To construct three fixed challenging subsets, we compute three model-independent scores for each test image i:
+
+Li = 18
+
+> 8
+
+X
+
+> c=1
+
+⟨Xi,c ⟩p ,Si = median 
+
+> 1≤j≤ni
+
+pAi,j , Di = ni,
+
+(17) where Xi,c is the cth radiometrically corrected native spectral band before model normalization and padding, ⟨·⟩ p denotes its spatial mean, and Ai,j is the annotated oriented-box area. Thus, 
+
+Li averages the spatial means of all eight bands, Si is the per-image median ground-truth object scale, and Di is the instance count. Every image in the 4,885-image MODA test set contains at least one valid annotated instance, so Si is defined for every image. We rank all 4,885 images independently by Li, Si, and 
+
+Di with filename tie-breaking. The lowest 20%, lowest 20%, and highest 20% form the low-illumination, small-object, and high-density subsets, respectively (977 images each). Across these subsets, SGLDet outperforms OSSDet, with its largest gains under low illumination (3.7% mAP 50 and 2.5% mAP).                                                               
+
+> TABLE II CHALLENGING -SUBSET COMPARISON ON MODA.
+> Subset OSSDet SGLDet (Ours) mAP 50 ↑mAP 75 ↑mAP ↑mAP 50 ↑mAP 75 ↑mAP ↑
+> Full test 69.0 45.9 42.7 71.8 47.0 44.3
+> Low illum. 61.4 38.2 35.5 65.1 40.8 38.0
+> Small objects 56.2 32.5 30.8 59.0 34.8 33.0
+> High density 63.8 41.0 38.5 67.0 43.5 40.8
+> 7Low Visibility Small Objects  Cluttered Scenes
+> Ground Truth SGLDet Feat (Ours) OSSDet Feat OSSDet Result SGLDet Result (Ours)
+> car bus van awning-bike truck tricycle bike pedestrian
+> Ori. RepPoints Result
+> Low Illumination Fig. 5. Visualization comparison of detection results and feature maps obtained by different methods on MODA. -60 -40 -20 020 40 60
+> 40
+> 20
+> 0
+> -20
+> -40
+> 40
+> 20
+> 0
+> -20
+> -40
+> -40 -20 020 40 60
+> SGLDet OSSDet
+> car tricycle pedestrian bike van
+> Fig. 6. Two-dimensional t-SNE visualization of feature distributions learned by OSSDet and SGLDet on MODA. w/o SGDM
+> w SGDM
+
+(a)  (c) 
+
+(b)   
+
+> Target Object
+> SICA
+> SGDM
+> +
+> MGCI
+> w/o MGCI w MGCI
+> Fig. 7. Effectiveness visualization of key components.
+
+Efficiency Analysis. As Table I shows, two-stage methods offer high accuracy but complex architectures, while conventional one-stage detectors are efficient yet less accurate. The MSI-oriented S2ADet adopts a two-stream design to decouple spatial and spectral cues, which incurs substantial preprocessing and computational cost. In contrast, SGLDet achieves the highest mAP 50 with competitive computational cost, striking a favorable accuracy-efficiency balance. 
+
+Qualitative Results. As depicted in Figure 5, our method enhances the network’s focus on target regions while sup-pressing irrelevant background noise, even when objects are small or captured under low-visibility, low-illumination, and cluttered conditions. Fewer false positives and missed detections are observed. These improvements are consistent with the integration of spectrally guided global retrieval and input-adaptive local modulation, which jointly enhance the classification and localization of small objects with similar spectral signatures in complex backgrounds. 
+
+Visualization of Feature Distribution. T-SNE [35] visu-alization results are shown in Figure 6. Compared with OSSDet, the features extracted by SGLDet form more compact clusters within the same category, indicating enhanced intra-class consistency. Meanwhile, SGLDet shows wider inter-class separation for easily confused categories (e.g., car and van), small objects (e.g., pedestrian and bike), and few-sample categories (e.g., tricycle). This visualization supports the role of spectral-driven global dynamic modeling in making spectrally similar objects more semantically coherent while improving inter-class discriminability through adaptive global– local modulation. 
+
+Effect of Components. Figure 7 visualizes features involved in key components of SGLDet. (a) SGDM reinforces semantic coherence among spectrally similar objects through global retrieval of the most relevant spectral responses, thereby enhancing the responses of such objects across the scene. (b) MGCI integrates multi-scale features and establishes holistic scene perception through global contextual reasoning, strengthening the contrast between foreground objects and background regions. (c) SICA performs scene-guided local expert aggregation to adaptively refine local responses, enabling 
+
+> 8
+
+more discriminative local aggregation for fine-grained detection. 
+
+B. Ablation Studies and Analysis 
+
+To evaluate the practical efficiency, key components, and compatibility of SGLDet with existing detectors, we conduct a series of analysis and ablation experiments on the MODA dataset. Unless otherwise specified, all studies follow the same MODA setting used in the main comparison. 
+
+Measured Inference Efficiency. Table III reports detection accuracy, FLOPs, inference latency, and FPS. All methods are benchmarked on a single idle NVIDIA RTX 3090 GPU with batch size 1, FP32 inference, and no test-time augmentation. Each detector uses the test-time post-processing configuration adopted for its MODA accuracy evaluation, including the score threshold and NMS settings where applicable. Native 1200 ×
+
+900 inputs are normalized and padded to 1216 × 928 . Latency includes network forward propagation, prediction decoding, and NMS where applicable, while excluding I/O and memory-copy operations. After 50 warm-up iterations, all detectors are timed on the same fixed subset of 500 MODA test images in each of three independent runs. CUDA is synchronized at both timing boundaries; latency is reported as the mean ±
+
+standard deviation of the three run means, and FPS is the reciprocal of the overall mean latency. SGLDet runs at 54 ms per image (18.5 FPS). It is 2 ms faster than Ori. RepPoints (56 ms, 17.9 FPS) while improving mAP 50 by 5.3 percentage points. Compared with OSSDet, SGLDet incurs a marginal 1-ms latency increase (1.9%) while improving mAP 50 and mAP by 2.8 and 1.6 percentage points, respectively. SGDM requires Top-K neighbor selection and feature gathering, whose runtime costs are not directly reflected in FLOPs; fewer FLOPs need not imply lower latency [36]. This controlled comparison shows that SGLDet achieves a favorable overall balance between detection accuracy and measured inference efficiency.                                           
+
+> TABLE III MEASURED INFERENCE EFFICIENCY AND FLOATING -POINT OPERATION COUNT ON MODA.
+> Method mAP 50 ↑mAP ↑FLOPs ↓ms/img ↓FPS ↑
+> O-RCNN [21] 65.5 40.9 244.7G 51 ±0.719.6 Rot. Retina [23] 53.4 34.1 233.5G 42 ±0.623.8 Ori. RepPoints [11] 66.5 40.9 213.6G 56 ±0.817.9 Ori-DETR [32] 67.8 41.9 492.0G 76 ±1.513.2 S2ADet [1] 63.5 38.9 406.0G 112 ±1.88.9 OSSDet [2] 69.0 42.7 263.1G 53 ±0.818.9
+> SGLDet (Ours) 71.8 44.3 241.6G 54 ±0.818.5
+
+Component Ablation Study. As shown in Table IV, SGDM and MGCI individually improve mAP 50 from 66.5% to 68.4% and 68.0%, respectively, while their combination reaches 70.2%. SGDM strengthens within-scale spectral consistency, whereas MGCI organizes the refined responses into cross-scale scene context. Adding SICA further raises mAP 50 to 71.8%, yielding a 5.3% improvement over the baseline and demonstrating the synergy among spectrally guided global retrieval, scene-level contextual reasoning, and input-adaptive local aggregation.                                                           
+
+> TABLE IV ABLATION STUDIES ON THE KEY COMPONENTS OF SGLD ET .
+> SGDM MGCI SICA mAP 50 ↑mAP 75 ↑mAP ↑
+> ✗✗✗66.5 44.1 40.9
+> ✓✗✗68.4 44.5 41.4
+> ✗✓✗68.0 44.6 41.5
+> ✗✗✓68.3 44.8 41.7
+> ✓✓✗70.2 45.8 42.6
+> ✓✓✓71.8 47.0 44.3
+> TABLE V ABLATION STUDY OF THE TOP -KRATIO IN SGDM.
+> rmAP 50 ↑mAP 75 ↑mAP ↑
+> 0.2 70.6 45.7 42.5 0.4 71.4 46.4 43.2 0.6 71.8 47.0 44.3
+> 0.8 71.0 46.1 42.9
+
+Ablation Study on SGDM. A key design in SGDM is the spectral consensus mechanism, which aligns each query with its spectrally nearest neighborhood before contextual aggregation. As shown in Table VI, removing this consensus step and directly aggregating retrieved values leads to a 0.6% drop in mAP 50 and a 1.0% drop in mAP, confirming that explicit query-side consensus formation strengthens spectral consistency and is beneficial for subsequent content retrieval. We further evaluate the Top-K selection ratio r that controls the sparsity of spectral retrieval. As shown in Table V, a small 
+
+r restricts global interaction and may fail to capture sufficient spectrally consistent cues, while a large r introduces redundant or irrelevant features that dilute the spectral specificity of target tokens. SGLDet achieves the best results when r = 0 .6, striking a balance between retrieval coverage and noise suppression. We compare the negative squared Euclidean score with cosine similarity Ψcos  
+
+> ij
+
+= Q⊤ 
+
+> i
+
+Kj /(∥Qi∥2∥Kj ∥2) and negative SAM ΨSAM  
+
+> ij
+
+= − arccos(clip(Ψ cos  
+
+> ij
+
+, −1 + ϵ, 1 − ϵ)) , where ϵ
+
+is a small numerical constant and clip( ·) bounds its input to the displayed interval for numerical stability. All other settings are fixed, and larger scores indicate closer neighbors in every variant. As shown in Table VII, the negative squared Euclidean score achieves the highest mAP of 44.3%, outperforming cosine similarity and negative SAM by 0.8% and 1.2%, respectively. These results support its use as SGDM’s affinity function. 
+
+Ablation Study on MGCI. MGCI uses a slot-writing stage to consolidate cross-scale tokens and a context-readout stage to retrieve position-adaptive scene context. Table VIII first studies the number of scene slots. Increasing M from 8 to 16 improves all three metrics, whereas using 32 slots causes a slight decline. This suggests that too few slots limit contextual capacity, while too many may introduce redundant scene representations. We therefore use M = 16 to balance context capacity and memory compactness. Table IX then compares the complete slot write– read path with a direct-MHCA variant that removes slot writing and lets the P scene-content queries attend directly to all N
+
+scene tokens. Compared with direct MHCA, the complete design improves mAP 50 , mAP 75 , and mAP by 0.6%, 0.6%, 
+
+> 9
+
+TABLE VI ABLATION STUDY ON SPECTRAL CONSENSUS IN SGDM. 
+
+Variant mAP 50 ↑ mAP 75 ↑ mAP ↑
+
+w/o spectral consensus 71.2 46.5 43.3 w/ spectral consensus 71.8 47.0 44.3 
+
+TABLE VII ABLATION STUDY OF THE AFFINITY FUNCTION IN SGDM. 
+
+Affinity function mAP 50 ↑ mAP 75 ↑ mAP ↑
+
+Cosine similarity 71.1 46.3 43.5 Spectral Angle Mapper 70.7 46.0 43.1 Euclidean affinity 71.8 47.0 44.3 
+
+TABLE VIII ABLATION STUDY OF THE SCENE -MEMORY CARDINALITY IN MGCI. 
+
+M mAP 50 ↑ mAP 75 ↑ mAP ↑
+
+8 71.3 46.2 43.1 16 71.8 47.0 44.3 
+
+32 71.5 46.6 43.4 
+
+TABLE IX ABLATION STUDY ON THE KEY DESIGN CHOICES OF MGCI. 
+
+Compact Memory Scene Readout mAP 50 ↑ mAP 75 ↑ mAP ↑
+
+✗ ✗ 70.3 45.7 42.6 
+
+✓ ✗ 71.0 46.2 43.0 
+
+✗ ✓ 71.2 46.4 43.1 
+
+✓ ✓ 71.8 47.0 44.3 
+
+TABLE X ABLATION STUDY ON THE KEY DESIGN CHOICES OF SICA. 
+
+Variant mAP 50 ↑ mAP 75 ↑ mAP ↑
+
+Single Expert ( M =1 ) 70.4 45.8 42.7 w/o Channel Calibration 71.3 46.5 43.4 w/o Spatial Calibration 71.1 46.3 43.2 Full SICA 71.8 47.0 44.3 
+
+TABLE XI ABLATION STUDY OF THE NUMBER OF EXPERTS IN SICA. 
+
+M mAP 50 ↑ mAP 75 ↑ mAP ↑
+
+4 70.3 45.8 42.7 8 71.8 47.0 44.3 
+
+12 71.4 46.7 43.5 16 71.2 46.5 43.3 
+
+and 1.2%, respectively, supporting the use of compact scene memory for cross-scale context aggregation. 
+
+Ablation Study on SICA. SICA performs scene-guided local expert aggregation through a learnable expert bank together with lightweight channel-spatial calibration. We conduct two groups of experiments to validate these design choices. First, Table X examines the contribution of expert diversity and scene-guided calibration. Replacing the expert bank with a single expert ( M =1 ) reduces mAP 50 by 1.4% and mAP by 1.6%, indicating that a shared local filter is insufficient to capture the heterogeneous local patterns of aerial objects. Removing chan-nel calibration or spatial calibration also degrades performance, confirming that global scene cues provide complementary guidance for adaptive local refinement beyond the routed expert response alone. We further evaluate the number of experts in Table XI. Using too few experts limits the diversity of local aggregation patterns, whereas an excessively large expert bank introduces redundancy and slightly weakens generalization. The best trade-off is obtained with M =8 , which is therefore used in all experiments. 
+
+Compatibility Analysis. To assess compatibility with existing detectors, we integrate SGDM into the last three stages of the R50 backbone in five representative models; the baseline rows are taken from Table I. As shown in Table XII, SGDM improves every baseline, with mAP 50 gains ranging from 1.1% to 1.6%. The gains across different detector families support its use as a broadly compatible backbone enhancement rather than a head-specific modification. 
+
+C. Results on the HOD3K Dataset 
+
+Data and Setups. The HOD3K dataset [1] is a multi-band spectral object detection benchmark collected from urban roads, 
+
+TABLE XII COMPATIBILITY ANALYSIS ON REPRESENTATIVE R50-BASED DETECTORS ON MODA. B ASELINE RESULTS ARE TAKEN FROM TABLE I. 
+
+Detector Backbone mAP 50 ↑ mAP 75 ↑ mAP ↑
+
+O-RCNN R50 65.5 44.0 40.9 
+
+R50 SGDM 67.1 (+1.6) 45.2 (+1.2) 41.9 (+1.0) Rot. FCOS R50 63.5 41.8 39.1 
+
+R50 SGDM 64.9 (+1.4) 42.9 (+1.1) 40.0 (+0.9) CFA R50 66.2 43.2 40.6 
+
+R50 SGDM 67.7 (+1.5) 44.3 (+1.1) 41.6 (+1.0) Ori. RepPoints R50 66.5 44.1 40.9 
+
+R50 SGDM 67.8 (+1.3) 45.1 (+1.0) 41.8 (+0.9) Ori-DETR R50 67.8 45.1 41.9 
+
+R50 SGDM 68.9 (+1.1) 45.9 (+0.8) 42.7 (+0.8) SGLDet (ours) OSSDet S2ADet 
+
+> Strong Illumination
+> Small Object
+> Similar Background
+
+Fig. 8. Detection results on HOD3K. Red boxes indicate the ground truth, while green boxes denote the predictions. 
+
+campuses, and residential areas. It contains 3,242 images with 
+
+10 TABLE XIII COMPARISON WITH STATE -OF -THE -ART DETECTORS ON HOD3K.                                                                                                
+
+> Method mAP 50 ↑mAP 75 ↑mAP ↑FLOPs ↓Params ↓
+> D-DETR [7] 85.0 52.0 48.8 109.6G 40.1M CO-DETR [37] 77.9 57.3 51.7 200.7G 64.5M RetinaNet [23] 91.2 59.4 53.3 205.7G 36.2M YOLOv5 [38] 88.1 59.8 54.4 48.3G 20.9M
+> DINO [39] 89.1 61.6 56.3 114.7G 47.6M Fovea [40] 92.2 62.2 56.8 123.9G 38.0M Faster RCNN [41] 89.4 62.7 56.9 206.7G 41.1M ATSS [42] 91.2 63.0 57.4 110.6G 32.2M TOOD [43] 90.3 65.6 57.8 108.5G 32.1M Meth. Mapper [44] 88.7 63.8 57.9 267.6G 80.3M RepPoints [25] 92.0 65.5 58.4 104.5G 36.9M PAA [45] 91.2 65.0 58.4 110.6G 32.2M VFNet [46] 92.3 66.5 59.0 104.5G 32.8M C-RCNN [6] 90.9 66.9 59.6 149.5G 69.2M S2ADet [1] 93.4 -59.8 169.2G 48.6M OSSDet [2] 93.4 68.8 60.9 136.2G 37.7M SGLDet (Ours) 94.0 69.4 61.3 127.8G 37.2M DMM WaveMamba SGLDet IV-YOLO
+> Fig. 9. Detection results on DroneVehicle. Red boxes indicate the ground truth, while green boxes denote the predictions.
+
+16 spectral bands from 470 to 620 nm and a spatial resolution of 512 × 256 . The dataset provides 15,149 annotated instances from three categories (people, cars, and bikes) and is split into 2,308 training, 219 validation, and 715 testing images. All 16 spectral bands were used as input, and training was conducted for 12 epochs with a total batch size of 8 at an input resolution of 1024 × 512 . Other optimization settings followed those used on MODA, while axis-aligned IoU was adopted for evaluation. 
+
+Quantitative Results. As shown in Table XIII, SGLDet achieves state-of-the-art performance across all metrics, out-performing the second-best method by 0.6%, 0.6%, and 0.4% in mAP 50 , mAP 75 , and mAP, respectively. S2ADet obtains competitive accuracy via a dual-stream spectral–spatial decoupling design, but incurs additional preprocessing and computational overhead. OSSDet directly processes MSI data and leverages object-aware guidance to learn target-relevant spectral–spatial features, improving efficiency while maintain-ing strong performance. In contrast, SGLDet conducts unified global and local dynamic modeling under joint spectral–spatial guidance. With cost comparable to OSSDet, it achieves higher accuracy, demonstrating more effective spectral–spatial utiliza-tion and a better efficiency–performance trade-off. Small, scale-varying aerial targets [47], [48] and low-light conditions [49] complicate detection. On HOD3K, with larger relative targets and more stable backgrounds [2], SGLDet’s improvement is less pronounced than on MODA. 
+
+Qualitative Results. As shown in Figure 8, existing methods often fail to reliably detect small objects embedded in visually similar backgrounds. This limitation stems from insufficient exploitation of spectral–spatial cues under challenging con-ditions. In contrast, SGLDet enhances target discrimination through unified global–local dynamic modeling guided by spectral–spatial cues, enabling more effective separation of foreground objects from background clutter and producing results that align closely with ground truth. 
+
+D. Results on the DroneVehicle Dataset 
+
+Data and Setups. The DroneVehicle dataset [4] is a widely used RGB-infrared aerial benchmark for drone-based vehicle detection. It contains 28,439 paired visible–infrared images and 953,087 oriented annotations over 5 vehicle categories, with 17,990 training pairs, 1,469 validation pairs, and 8,980 testing pairs under the official split. Instead of using two-stream fusion, the original SGLDet concatenates each RGB-infrared pair along the channel dimension as a unified four-channel spectral input within the same single-stream framework. This design exploits complementary cues from both modalities through a shared encoder without introducing a separate infrared branch. The input image size was set to 640 × 512 , and the model was trained for 12 epochs with a total batch size of 16. Other optimization settings followed those used on MODA. 
+
+Quantitative Results. Table XIV shows that the original four-channel model achieves 81.5% mAP 50 and 61.8% mAP, exceeding MS2Fusion by 1.3% and 1.4%, respectively. The dual stem applies separate 7 × 7 convolutions to RGB and infrared, concatenates their outputs, and projects them to 64 channels with a 1 × 1 convolution before the shared backbone. The original model leads on bus; the dual stem leads on truck and freight car, while IV-YOLO and DMM lead on car and van. Early fusion improves all five class scores over both single-modal settings. Against RGB-only, it gains 2.1% in mAP 50 
+
+and 3.0% in mAP. Against IR-only, it gains 1.1% in mAP 50 
+
+and 1.5% in mAP. The dual stem reaches 81.7% mAP 50 and 61.9% mAP, adding 0.2% and 0.1%, respectively. Prior RGB– infrared detection comparisons also found that fusing modality features after extraction performed slightly better than input fusion [50], [51]. 
+
+Qualitative Results. As illustrated in Figure 9, representative RGB-infrared detectors still exhibit missed detections and false responses in densely distributed traffic scenes, especially when vehicles are small, heavily overlapped, or affected by illumination variation across modalities. In contrast, SGLDet produces more complete and accurate predictions under these challenging conditions. This qualitative advantage is consistent with the proposed global-local dynamic modeling strategy, which couples spectrally guided global reasoning with scene-aware local refinement to better preserve target completeness while suppressing cross-modal background interference. 
+
+> 11
+
+TABLE XIV PERFORMANCE COMPARISONS ON DRONE VEHICLE .
+
+Method Car Bus Truck Fre. Van mAP 50 ↑ mAP ↑
+
+C2Former [52] 90.2 89.8 68.3 64.4 58.5 74.2 47.3 YOLOv8l-RGB [53] 92.5 91.7 68.8 47.8 50.2 70.2 48.6 YOLOv8l-IR [53] 93.4 91.9 69.3 53.7 51.1 71.9 49.1 SLBAF-Net [54] 90.2 89.9 76.0 68.2 59.9 76.8 49.5 CSOM-ODAF [55] 90.1 89.8 75.6 68.2 61.8 77.1 50.1 Multi. DINO [56] 89.5 88.8 75.4 54.3 54.3 72.5 50.3 CMA [57] 95.8 93.1 75.9 59.8 59.4 76.8 50.4 CRSIOD [58] 95.6 92.2 71.7 50.5 55.8 73.2 50.8 GLFNet [59] 90.3 88.0 72.7 53.6 52.6 71.4 54.8 Dual-YOLO [60] 95.9 91.6 69.7 55.9 46.6 71.9 55.2 DMM [61] 90.4 88.7 77.8 63.0 66.0 77.2 55.8 IV-YOLO [62] 97.2 94.3 65.4 63.1 53.0 74.6 56.8 WaveMamba [63] 95.0 90.6 80.4 68.5 64.5 79.8 60.5 O-RCNN [21] 90.8 90.0 66.8 60.2 50.2 71.6 44.3 S2ANet [10] 90.6 89.5 66.2 61.8 52.9 72.2 43.8 OSSDet [2] 94.0 89.5 78.0 67.0 63.0 78.3 58.5 ICAFusion [64] 95.6 92.3 77.8 64.5 60.3 78.1 58.6 SFFR [65] 95.8 93.1 79.2 66.1 62.3 79.3 59.4 MS2Fusion [66] 96.1 93.7 80.5 67.8 62.9 80.2 60.4 IRDFusion [67] 95.7 92.2 79.4 66.3 64.1 79.5 59.7 SGLDet-RGB 95.8 93.9 78.9 65.5 62.9 79.4 58.8 SGLDet-IR 95.6 93.8 80.3 67.9 64.4 80.4 60.3 SGLDet 96.5 94.8 81.2 69.7 65.5 81.5 61.8 SGLDet-DualStem 96.6 94.7 81.5 69.9 65.8 81.7 61.9 
+
+V. C ONCLUSION 
+
+We propose SGLDet, a spectral-aware global-to-local dy-namic modeling framework for multispectral aerial object detection. To address unreliable recognition caused by severe foreground-background imbalance and inaccurate localization caused by substantial variations in target scale, orientation, and structure, SGLDet integrates three complementary modules. SGDM captures long-range spectral dependencies through similarity-guided sparse retrieval to improve semantic con-sistency among spectrally similar objects. MGCI consolidates multi-scale evidence into a compact scene memory for holistic scene understanding. SICA further performs dynamic feature modulation via input-adaptive expert aggregation and spectral-spatial calibration to handle pronounced local variations. Extensive experiments on MODA, HOD3K, and DroneVehicle demonstrate the effectiveness and generalization ability of SGLDet across diverse multispectral detection scenarios. Future work will explore extending SGLDet’s global-to-local spectral-spatial modeling to other multispectral aerial perception tasks. REFERENCES [1] X. He, C. Tang, X. Liu, W. Zhang, K. Sun, and J. Xu, “Object detection in spectral image via unified spectral-spatial feature aggregation,” IEEE Transactions on Geoscience and Remote Sensing , 2023. [2] S. Han, T. Xu, P. Liu, and J. Li, “Moda: The first challenging benchmark for multispectral object detection in aerial images,” in Proceedings of the AAAI Conference on Artificial Intelligence , vol. 40, no. 6, 2026, pp. 4574–4582. [3] M. Xu, H. Zhang, W. He, S. Zhang, and S. Jia, “Dahnet: A decomposition and aggregation hybrid network for spectral object detection,” IEEE Transactions on Geoscience and Remote Sensing , vol. 64, p. 5506217, 2026. [4] Y. Sun, B. Cao, P. Zhu, and Q. Hu, “Drone-based rgb-infrared cross-modality vehicle detection via uncertainty-aware learning,” arXiv preprint arXiv:2003.02437 , 2020. [5] Z. Tian, C. Shen, H. Chen, and T. He, “Fcos: Fully convolutional one-stage object detection,” in ICCV . IEEE Computer Society, 2019, pp. 9626–9635. [6] Z. Cai and N. Vasconcelos, “Cascade r-cnn: High quality object detection and instance segmentation,” IEEE Transactions on Pattern Analysis and Machine Intelligence , p. 1–1, 2019. [7] X. Zhu, W. Su, L. Lu, B. Li, X. Wang, and J. Dai, “Deformable detr: Deformable transformers for end-to-end object detection,” in ICLR , 2021. [8] J. Ding, N. Xue, Y. Long, G.-S. Xia, and Q. Lu, “Learning roi transformer for oriented object detection in aerial images,” in CVPR , 2019, pp. 2849– 2858. [9] X. Yang, J. Yan, Z. Feng, and T. He, “R3det: Refined single-stage detector with feature refinement for rotating object,” in AAAI , vol. 35, no. 4, 2021, pp. 3163–3171. [10] J. Han, J. Ding, J. Li, and G.-S. Xia, “Align deep features for oriented object detection,” IEEE transactions on geoscience and remote sensing ,vol. 60, pp. 1–11, 2021. [11] W. Li, Y. Chen, K. Hu, and J. Zhu, “Oriented reppoints for aerial object detection,” in CVPR , 2022, pp. 1829–1838. [12] Z. Guo, C. Liu, X. Zhang, J. Jiao, X. Ji, and Q. Ye, “Beyond bounding-box: Convex-hull feature adaptation for oriented and densely packed object detection,” in CVPR , 2021, pp. 8792–8801. [13] Y. Li, Q. Hou, Z. Zheng, M. Cheng, J. Yang, and X. Li, “Lsknet: A foundation lightweight backbone for remote sensing,” International Journal of Computer Vision , vol. 132, pp. 3736–3752, 2024. [14] X. Yuan, Z. Zheng, Y. Li, X. Liu, L. Liu, X. Li, Q. Hou, and M.-M. Cheng, “Strip r-cnn: Large strip convolution for remote sensing object detection,” arXiv preprint arXiv:2501.03775 , 2025. [15] X. Wu, X. Wang, X. Zhu, L. Yang, J. Liu, and X. Hu, “Measuring the impact of rotation equivariance on aerial object detection,” in ICCV ,2025, accepted by ICCV 2025. [16] D. Hong, Z. Han, J. Yao, L. Gao, B. Zhang, A. Plaza, and J. Chanussot, “Spectralformer: Rethinking spectral image classification with transform-ers,” IEEE Transactions on Geoscience and Remote Sensing , vol. 60, pp. 1–15, 2021. [17] L. Yan, M. Zhao, X. Wang, Y. Zhang, and J. Chen, “Object detection in spectral images,” IEEE Signal Processing Letters , vol. 28, pp. 508–512, 2021. [18] F. A. Kruse, A. B. Lefkoff, J. W. Boardman, K. B. Heidebrecht, A. T. Shapiro, P. J. Barloon, and A. F. H. Goetz, “The spectral image processing system (SIPS)—interactive visualization and analysis of imaging spectrometer data,” Remote Sensing of Environment , vol. 44, no. 2–3, pp. 145–163, 1993. [19] F. D. van der Meer, “The effectiveness of spectral similarity measures for the analysis of hyperspectral imagery,” International Journal of Applied Earth Observation and Geoinformation , vol. 8, no. 1, pp. 3–17, 2006. [20] Y. Zhang, E. Yang, H. H. Yoon, Q. Cheng, Z. Sun, T. Hasan, and W. Cai, “Reconstructive spectrometers: Hardware miniaturization and computational reconstruction,” eLight , vol. 5, 2025, art. no. 23. [21] X. Xie, G. Cheng, J. Wang, X. Yao, and J. Han, “Oriented r-cnn for object detection,” in ICCV , 2021, pp. 3520–3529. [22] J. Han, J. Ding, N. Xue, and G.-S. Xia, “ReDet: A rotation-equivariant detector for aerial object detection,” in CVPR , 2021, pp. 2786–2795. [23] T.-Y. Lin, P. Goyal, R. Girshick, K. He, and P. Doll´ ar, “Focal loss for dense object detection,” in ICCV , 2017, pp. 2980–2988. [24] X. Yang, J. Yan, Q. Ming, W. Wang, X. Zhang, and Q. Tian, “Rethinking rotated object detection with gaussian wasserstein distance loss,” in ICML .PMLR, 2021, pp. 11 830–11 841. [25] Z. Yang, S. Liu, H. Hu, L. Wang, and S. Lin, “Reppoints: Point set representation for object detection,” in ICCV , 2019, pp. 9657–9666. [26] X. Yang, X. Yang, J. Yang, Q. Ming, W. Wang, Q. Tian, and J. Yan, “Learning high-precision bounding box for rotated object detection via kullback-leibler divergence,” NeurIPS , vol. 34, pp. 18 381–18 394, 2021. [27] C. Lyu, W. Zhang, H. Huang, Y. Zhou, Y. Wang, Y. Liu, S. Zhang, and K. Chen, “RTMDet: An empirical study of designing real-time object detectors,” arXiv preprint arXiv:2212.07784 , 2022. [28] C. Xu, J. Ding, J. Wang, W. Yang, H. Yu, L. Yu, and G.-S. Xia, “Dynamic coarse-to-fine learning for oriented tiny object detection,” in CVPR , June 2023, pp. 7318–7328. [29] L. Dai, H. Liu, H. Tang, Z. Wu, and P. Song, “AO2-DETR: Arbitrary-oriented object detection transformer,” IEEE Transactions on Circuits and Systems for Video Technology , vol. 33, no. 5, pp. 2342–2356, 2022. [30] Y. Zeng, Y. Chen, X. Yang, Q. Li, and J. Yan, “ARS-DETR: Aspect ratio-sensitive detection transformer for aerial oriented object detection,” 
+
+IEEE Transactions on Geoscience and Remote Sensing , vol. 62, pp. 1–15, 2024. 12 [31] H. Lee, M. Song, J. Koo, and J. Seo, “Hausdorff distance matching with adaptive query denoising for rotated detection transformer,” in WACV ,February 2025, pp. 1872–1882. [32] Z. Zhao, Q. Xue, Y. He, Y. Bai, X. Wei, and Y. Gong, “Projecting points to axes: Oriented object detection via point-axis representation,” in ECCV , 2024, pp. 161–179. [33] L. Huang, R. Luo, X. Liu, and X. Hao, “Spectral imaging with deep learning,” Light: Science & Applications , vol. 11, 2022, art. no. 61. [34] C. Williams, R. Cousins, C. J. Mellor, S. E. Bohndiek, and G. S. D. Gordon, “Hyperpixels: Pixel filter arrays of multivariate optical elements for optimized spectral imaging,” Light: Advanced Manufacturing , vol. 6, 2025, art. no. 67. [35] L. Van der Maaten and G. Hinton, “Visualizing data using t-sne.” Journal of machine learning research , vol. 9, no. 11, 2008. [36] Z. Pan, J. Cai, and B. Zhuang, “Fast vision transformers with HiLo attention,” in Advances in Neural Information Processing Systems , vol. 35, 2022. [37] Z. Zong, G. Song, and Y. Liu, “DETRs with collaborative hybrid assignments training,” in ICCV , 2023, pp. 6748–6758. [38] G. Jocher, A. Chaurasia, A. Stoken, J. Borovec, Y. Kwon, K. Michael, J. Fang, Z. Yifu, C. Wong, D. Montes et al. , “YOLOv5,” GitHub repository, 2020, accessed: 2026-04-21. [Online]. Available: https://github.com/ultralytics/yolov5 [39] H. Zhang, F. Li, S. Liu, L. Zhang, H. Su, J. Zhu, L. M. Ni, and H.-Y. Shum, “DINO: DETR with improved denoising anchor boxes for end-to-end object detection,” in ICLR , 2023. [40] T. Kong, F. Sun, H. Liu, Y. Jiang, L. Li, and J. Shi, “Foveabox: Beyond anchor-based object detection,” IEEE Transactions on Image Processing ,vol. 29, pp. 7389–7398, 2020. [41] S. Ren, K. He, R. Girshick, and J. Sun, “Faster R-CNN: Towards real-time object detection with region proposal networks,” in Advances in Neural Information Processing Systems , 2015. [42] S. Zhang, C. Chi, Y. Yao, Z. Lei, and S. Z. Li, “Bridging the gap between anchor-based and anchor-free detection via adaptive training sample selection,” in CVPR , 2020, pp. 9759–9768. [43] C. Feng, Y. Zhong, Y. Gao, M. R. Scott, and W. Huang, “Tood: Task-aligned one-stage object detection,” in ICCV , 2021. [44] S. Kumar, I. Arevalo, A. Iftekhar, and B. Manjunath, “MethaneMapper: Spectral absorption aware transformer for methane detection,” in CVPR ,2023, pp. 17 609–17 618. [45] K. Kim and H. S. Lee, “Probabilistic anchor assignment with iou prediction for object detection,” in ECCV , 2020. [46] H. Zhang, Y. Wang, F. Dayoub, and N. S¨ underhauf, “Varifocalnet: An iou-aware dense object detector,” in CVPR , 2021, pp. 8514–8523. [47] P. Jia, D. Tian, Y. Wang, D. Yao, R. Xu, J. Sun, H. Sun, and B. Zhang, “Airborne optical imaging technology: A road map in CIOMP,” Light: Science & Applications , vol. 14, 2025, art. no. 119. [48] J. Li, S. Jiang, L. Song, P. Peng, F. Mu, H. Li, P. Jiang, and T. Xu, “Automated optical inspection of FAST’s reflector surface using drones and computer vision,” Light: Advanced Manufacturing , vol. 4, no. 1, pp. 3–13, 2023. [49] B. Jalali and C. MacPhee, “VEViD: Vision enhancement via virtual diffraction and coherent detection,” eLight , vol. 2, 2022, art. no. 24. [50] S. Woo, K. Park, I. Shin, M. Kim, and I. S. Kweon, “MTMMC: A large-scale real-world multi-modal camera tracking benchmark,” in 
+
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 2024, pp. 22 335–22 346. [51] Z. Cao, H. Yang, J. Zhao, S. Guo, and L. Li, “Attention fusion for one-stage multispectral pedestrian detection,” Sensors , vol. 21, no. 12, p. 4184, 2021. [52] M. Yuan and X. Wei, “C 2Former: Calibrated and complementary transformer for RGB-infrared object detection,” IEEE Transactions on Geoscience and Remote Sensing , vol. 62, pp. 1–12, 2024. [53] G. Jocher, A. Chaurasia, and J. Qiu, “YOLOv8,” Ultralytics, 2023, accessed: 2026-04-21. [Online]. Available: https://docs.ultralytics.com/ models/yolov8/ [54] X. Cheng, K. Geng, Z. Wang, J. Wang, Y. Sun, and P. Ding, “SLBAF-Net: Super-lightweight bimodal adaptive fusion network for UAV detection in low recognition environment,” Multimedia Tools and Applications ,vol. 82, no. 30, pp. 47 773–47 792, 2023. [55] C. Chen, J. Qi, X. Liu, K. Bin, R. Fu, X. Hu, and P. Zhong, “Weakly misalignment-free adaptive feature alignment for UAVs-based multimodal object detection,” in CVPR , 2024, pp. 26 836–26 845. [56] X. Sun, Y. Yu, and Q. Cheng, “Adaptive multimodal feature fusion with frequency domain gate for remote sensing object detection,” Remote Sensing Letters , vol. 15, no. 2, pp. 133–144, 2024. [57] C. Jiang et al. , “M2FNet: Multi-modal fusion network for object detection from visible and thermal infrared images,” International Journal of Applied Earth Observation and Geoinformation , vol. 130, p. 103918, 2024. [58] H. Wang, C. Wang, Q. Fu, D. Zhang, R. Kou, Y. Yu, and J. Song, “Cross-modal oriented object detection of UAV aerial images based on image feature,” IEEE Transactions on Geoscience and Remote Sensing ,vol. 62, pp. 1–21, 2024. [59] X. Kang, H. Yin, and P. Duan, “Global-local feature fusion network for visible-infrared vehicle detection,” IEEE Geoscience and Remote Sensing Letters , vol. 21, pp. 1–5, 2024. [60] C. Bao, J. Cao, Q. Hao, Y. Cheng, Y. Ning, and T. Zhao, “Dual-YOLO architecture from infrared and visible images for object detection,” 
+
+Sensors , vol. 23, no. 6, p. 2934, 2023. [61] M. Zhou et al. , “DMM: Disparity-guided multispectral mamba for oriented object detection in remote sensing,” 2024. [62] D. Tian, X. Yan, D. Zhou, C. Wang, and W. Zhang, “IV-YOLO: A lightweight dual-branch object detection network,” Sensors , vol. 24, no. 19, p. 6181, 2024. [63] H. Zhu et al. , “WaveMamba: Wavelet-driven mamba fusion for RGB-infrared object detection,” in ICCV , 2025, pp. 11 219–11 229. [64] J. Shen, Y. Chen, Y. Liu, X. Zuo, H. Fan, and W. Yang, “ICAFusion: Iterative cross-attention guided feature fusion for multispectral object detection,” Pattern Recognition , vol. 145, p. 109913, 2024. [65] X. Zuo, C. Qu, H. Zhan, J. Shen, and W. Yang, “SFFR: Spatial–frequency feature reconstruction for multispectral aerial object detection,” IEEE Transactions on Geoscience and Remote Sensing , vol. 63, pp. 1–11, 2025. [66] J. Shen, H. Zhan, S. Dong, X. Zuo, W. Yang, and H. Ling, “Multispectral state-space feature fusion: Bridging shared and cross-parametric inter-actions for object detection,” Information Fusion , vol. 127, p. 103895, 2026. [67] J. Shen, H. Zhan, X. Zuo, H. Fan, X. Yuan, J. Li, and W. Yang, “IRDFusion: Iterative relation-map difference guided feature fusion for multispectral object detection,” Pattern Recognition , vol. 176, p. 113189, 2026. 13
