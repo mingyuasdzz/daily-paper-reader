@@ -1,0 +1,24 @@
+{
+  "label": "2026-12-30",
+  "date": "2026-12-30",
+  "generated_at": "2026-12-30T00:08:45",
+  "count": 1,
+  "papers": [
+    {
+      "paper_id": "202612/30/2612.41675v1-phidet-profile-guided-head-intervention-for-few-shot-remote-sensing-object-detection",
+      "section": "quick",
+      "title_en": "PHIDet: Profile-Guided Head Intervention for Few-Shot Remote Sensing Object Detection",
+      "authors": "Yimeng Tao, Yan Ding, Bo Mo, Dawei Li",
+      "date": "2026-12-25",
+      "pdf": "https://arxiv.org/pdf/2612.41675v1",
+      "score": "7.0",
+      "evidence": "少样本遥感目标检测，标注监督有限",
+      "tldr": "少样本遥感目标检测中，预训练检测器在有限监督下难以充分利用潜在视觉线索，且遮蔽单个注意力头既可能提升也可能损害检测。本文提出PHIDet，通过干预式头部剖析测量每个注意力头被遮蔽后的mAP变化，并据此在微调与推理阶段自适应地正则化或保留注意力头。实验表明该策略能有效利用头部差异提升少样本检测性能，为有限标注下的遥感目标检测提供了一种可迁移的适配方法。",
+      "tags": "query:hsi-fsod",
+      "abstract_en": "Few-shot remote sensing object detection requires a pretrained detector to use visual cues that may remain latent under limited supervision. In GroundingDINO, masking a single attention head can either improve or degrade detection, raising the question of how to use this variation during adaptation. We propose PHIDet, which uses the change in detection accuracy after masking each head to guide both fine-tuning and inference. Interventional Head Profiling (IHP) measures the signed change in mean average precision (mAP) for each of 240 heads on a validation set. Profile-Guided Stochastic Regularization (PGSR) masks heads less often when their removal hurts detection and more often when it improves detection. Profile-Guided Deter- ministic Masking (PGDM) reuses the same scores at inference to suppress heads whose removal improved mAP beyond a fixed threshold. On the held-out test sets, PHIDet improves over the GroundingDINO baseline by 3.4 to 4.8 mAP points on DIOR and 3.5 to 8.1 points on NWPU-VHR-10 across the evaluated shot settings.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,25 @@
+{
+  "date": "20261230",
+  "date_label": "",
+  "generated_at": "2026-12-30 00:08:44 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.41675v1",
+      "route": "202612/30/2612.41675v1-phidet-profile-guided-head-intervention-for-few-shot-remote-sensing-object-detection",
+      "title": "PHIDet: Profile-Guided Head Intervention for Few-Shot Remote Sensing Object Detection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "hsi-fsod"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "少样本遥感目标检测，标注监督有限",
+      "first_seen_at": "2026-12-30 00:08:44 UTC",
+      "updated_at": "2026-12-30 00:08:44 UTC"
+    }
+  ]
+}

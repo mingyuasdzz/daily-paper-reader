@@ -1,6 +1,9 @@
 * <a class="dpr-sidebar-root-link" href="#/">首页</a>
 * <a class="dpr-sidebar-root-link dpr-sidebar-noactive-link" href="javascript:void(0)" data-dpr-hash="#/tutorial/README">使用教程</a>
 * Daily Papers
+  * 2026-12-30 <!--dpr-date:20261230-->
+    * 速读区
+      * <a class="dpr-sidebar-item-link dpr-sidebar-item-structured" href="#/202612/30/2612.41675v1-phidet-profile-guided-head-intervention-for-few-shot-remote-sensing-object-detection" data-sidebar-item="{&quot;title&quot;: &quot;PHIDet: Profile-Guided Head Intervention for Few-Shot Remote Sensing Object Detection&quot;, &quot;link&quot;: &quot;https://arxiv.org/abs/2612.41675v1-phidet-profile-guided-head-intervention-for-few-shot-remote-sensing-object-detection&quot;, &quot;score&quot;: &quot;7.0&quot;, &quot;tags&quot;: [{&quot;kind&quot;: &quot;query&quot;, &quot;label&quot;: &quot;hsi-fsod&quot;}], &quot;evidence&quot;: &quot;少样本遥感目标检测，标注监督有限&quot;}">PHIDet: Profile-Guided Head Intervention for Few-Shot Remote Sensing Object Detection</a>
   * 2026-12-25 <!--dpr-date:20261225-->
     * 速读区
       * <a class="dpr-sidebar-item-link dpr-sidebar-item-structured" href="#/202612/25/2612.30551v1-controllable-synthetic-data-for-data-efficient-object-detection" data-sidebar-item="{&quot;title&quot;: &quot;Controllable Synthetic Data for Data-Efficient Object Detection&quot;, &quot;link&quot;: &quot;https://arxiv.org/abs/2612.30551v1-controllable-synthetic-data-for-data-efficient-object-detection&quot;, &quot;score&quot;: &quot;6.0&quot;, &quot;tags&quot;: [{&quot;kind&quot;: &quot;query&quot;, &quot;label&quot;: &quot;hsi-fsod&quot;}], &quot;evidence&quot;: &quot;面向样本稀缺的数据高效目标检测，用可控合成数据增强&quot;}">Controllable Synthetic Data for Data-Efficient Object Detection</a>

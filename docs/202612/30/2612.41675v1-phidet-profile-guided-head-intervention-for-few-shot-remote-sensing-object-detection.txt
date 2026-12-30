@@ -1,0 +1,489 @@
+Title: PHIDet: Profile-Guided Head Intervention for Few-Shot Remote Sensing Object Detection
+
+URL Source: https://arxiv.org/pdf/2612.41675v1
+
+Published Time: Tue, 29 Dec 2026 01:25:00 GMT
+
+Number of Pages: 12
+
+Markdown Content:
+# PHIDet: Profile-Guided Head Intervention for Few-Shot Remote Sensing Object Detection 
+
+Yimeng Tao 1, Yan Ding 1, Bo Mo 1, Dawei Li 2
+
+> 1
+
+School of Aerospace Engineering, Beijing Institute of Technology 
+
+Beijing, China 
+
+{yimeng, dingyan, mobo }@bit.edu.cn 
+
+> 2
+
+Southwest Institute of Technical Physics 
+
+Chengdu, China 925521373@qq.com 
+
+Abstract —Few-shot remote sensing object detection requires a pretrained detector to use visual cues that may remain latent under limited supervision. In GroundingDINO, masking a single attention head can either improve or degrade detection, raising the question of how to use this variation during adaptation. We propose PHIDet, which uses the change in detection accuracy after masking each head to guide both fine-tuning and inference. Interventional Head Profiling (IHP) measures the signed change in mean average precision (mAP) for each of 240 heads on a validation set. Profile-Guided Stochastic Regularization (PGSR) masks heads less often when their removal hurts detection and more often when it improves detection. Profile-Guided Deter-ministic Masking (PGDM) reuses the same scores at inference to suppress heads whose removal improved mAP beyond a fixed threshold. On the held-out test sets, PHIDet improves over the GroundingDINO baseline by 3.4 to 4.8 mAP points on DIOR and 3.5 to 8.1 points on NWPU-VHR-10 across the evaluated shot settings. 
+
+Index Terms —Few-shot object detection, remote sensing im-agery, vision-language foundation models, attention-head inter-vention, profile-guided regularization. 
+
+I. I NTRODUCTION 
+
+Remote sensing detectors must localize objects that vary widely in scale and often occupy only a few pixels amid clut-ter [1, 2]. A small aircraft, for example, may be recognizable from its outline at one resolution but only from the surrounding runway at another. Collecting enough bounding boxes to cover such variation is expensive. Few-shot detection therefore seeks to adapt a detector with only a few labeled examples per category. GroundingDINO [3] and LAE-DINO [4] offer pretrained detectors for this purpose, while RemoteCLIP [5] provides aligned image and text representations for remote sensing. Few-shot detectors use support features to represent cate-gories [6–8] or restrict how the detector updates its param-eters during fine-tuning [9–11]. In remote sensing, prototype refinement and specialized classification and regression ob-jectives help distinguish visually similar categories [12–14]. More recent methods adapt detectors that recognize new cate-gories [15–17] by searching over augmentations or generating additional training images [18, 19]. These approaches leave open a question about the detector itself. Which attention heads help the detector use the visual evidence already avail-able to it, and which interfere with its predictions on the target task? The distinction between what a model has learned and what it uses under specific task conditions motivates the study of latent knowledge [20]. For detection, a useful first test is to hold the input and model weights fixed and vary which internal signals reach the prediction layers. Prior studies show that attention heads differ in their roles and sensitivity to removal [21, 22]. We therefore mask each of 240 heads in the feature enhancer and decoder of GroundingDINO in turn and measure the change in mAP on the same images. In Fig. 1, masking a single head improves mAP for 63 of 240 heads on DIOR with one shot and 30 of 240 on NWPU-VHR-10 with three shots. Removing other heads sharply reduces mAP. The sign of this change tells us whether a head helps or hinders detection at the checkpoint under evaluation. It does not establish that an individual head stores a particular visual concept. The challenge is to use these measurements after the de-tector changes. A head that appears harmful in isolation may become useful as other heads adapt, and masking several heads can have a different effect from masking each one separately. We therefore use the scores to modulate how often each head participates in training and test whether the same scores remain useful for selecting a fixed mask at inference. We propose PHIDet for few-shot adaptation of Ground-ingDINO [3]. Interventional Head Profiling (IHP) measures the change in mAP when each head is masked after an initial period of fine-tuning. Profile-Guided Stochastic Regularization (PGSR) uses two thresholds to assign three masking probabili-ties during the remaining epochs. Profile-Guided Deterministic Masking (PGDM) reuses the upper threshold at inference, so a small positive change alone does not trigger suppression. Profiling requires a labeled validation set and additional for-ward evaluations. The training loss and total number of epochs remain unchanged. Our contributions are as follows.  
+
+> •
+
+We measure how masking each of 240 heads across six attention types changes detection accuracy. The sign distinguishes heads whose removal helps detection from those whose removal hurts it. arXiv:2612.41675v1 [cs.CV] 25 Dec 2026 • We use one profile to set masking probabilities during adaptation and to select a fixed inference mask. This links the two stages without a second round of profiling at deployment.  
+
+> •
+
+We evaluate PHIDet on DIOR and NWPU-VHR-10. On DIOR, comparisons at matched masking budgets isolate the value of assigning probabilities by head, and a sepa-rate ablation measures the gain from reusing the profile at inference. II. R ELATED WORK 
+
+A. Few-Shot Object Detection in Natural and Remote Sensing Imagery 
+
+When labeled images are scarce, augmentation and global context can improve region features, as in the VIPriors de-tection challenge [23]. Few-shot object detection additionally requires adapting to categories with only a few support ex-amples. Meta R-CNN [6], Attention-RPN [7], and variational feature aggregation [8] use support features to condition detection. TFA [9], FSCE [10], and DeFRCN [11] adapt a pretrained detector through selective fine-tuning, contrastive proposal encoding, or decoupled optimization. Cross-domain benchmarks [24] test these strategies when the appearance of target objects differs from that of the training data. Remote sensing adds the difficulty of retaining spatial detail across scales. LR-FPN [25] incorporates positional cues from shallow features, while Fourier-FPN [26] combines Fourier and convolutional features to detect tiny oriented objects. Liu et al. [27] first select relevant regions and then apply attention at the pixel level within them. With few annotations, other methods aggregate features across scales [28], contrast object representations [29], balance attention between base and novel categories [30], or generate diverse regional features [31]. Prototype-CNN [12] uses class prototypes for detection, and ICPE [13] refines prototypes through interactions between support and query information. SAE-FSDet [14] addresses classification and localization with a label-consistent classifier and gradual regression. These methods improve how the detector represents an object or category. They leave open how to select individual attention heads for intervention using a common detection metric. 
+
+B. Adaptation of Foundation Models and Attention Head Intervention 
+
+DETR [32] and Deformable DETR [33] use object queries to aggregate visual evidence for detection. ViLD [34], F-VLM [35], and Detic [15] extend the recognition vocabu-lary through distillation, frozen visual encoders, or image labels. GLIP [36], OWL-ViT [37], OWLv2 [38], YOLO-World [39], and GroundingDINO [3] support localization from text queries. DE-ViT [16] and CD-ViTO [17] adapt detection to new classes with visual examples. SkyScript [40], GeoRSCLIP [41], RemoteCLIP [5], and LAE-DINO [4] bring language supervision to remote sensing. ETS [18] searches over adaptation choices, whereas Domain-RAG [19] generates training images using retrieved examples. Studies of latent knowledge distinguish evidence that a representation contains useful information from evidence that a model uses it [20]. DNA [42] identifies units sensitive to image forgery, and DiffNeuron [43] compares activation differences on targets and backgrounds to select neurons for anomaly and change detection. At the level of attention heads, ablation studies reveal variation in functional importance [21, 22]. Related work uses importance scores for pruning [44, 45] and attention maps for segmentation [46]. Our intervention measures the effect of a head on the detector’s output by changing that head’s contribution while keeping the checkpoint fixed. Stochastic regularization provides another perspective for exploiting structural redundancy in deep neural networks. Stochastic Depth [47] and LayerDrop [48] randomly bypass network layers during training, while Targeted Dropout [49] selectively applies stochastic perturbations to weights or units to improve robustness to subsequent pruning. At the attention level, Scheduled DropHead [50] randomly masks entire atten-tion heads and adjusts the masking rate throughout training to mitigate head domination and overfitting. DropKey [51] further introduces stochastic masking into the attention com-putation of vision Transformers. For few-shot detection, the direction of a change matters. A large drop in mAP after masking a head favors retaining it, whereas a large increase makes it a candidate for suppression. PHIDet uses this dis-tinction to assign masking probabilities during fine-tuning and tests whether the same ranking remains informative after adaptation. III. P ROPOSED METHOD 
+
+A. Overview 
+
+Fig. 2 and Algorithm 1 show how PHIDet adapts Ground-ingDINO. We first fine-tune the detector on the support set for 15 epochs to obtain the reference checkpoint θ0. IHP then measures the effect of masking each head at θ0 on the validation set Dval . PGSR uses these scores during the final five epochs, and PGDM uses the same scores at inference. The profile is specific to the dataset and shot setting. 
+
+B. IHP 1) Head-Level Zero-Out Intervention: We profile six at-tention types in the feature enhancer and decoder of GroundingDINO [3], covering intramodal feature enhance-ment, vision-language fusion, and object query decoding (Ta-ble I). Let T denote the set of attention types and [N ] ≜
+
+{0, 1, . . . , N − 1}. For each type t, Lt and Ht denote the number of layers and heads per layer, respectively. Its head set is Ht = {(t, l, h ) | l ∈ [Lt], h ∈ [Ht]}. The complete profiling space is 
+
+H =⋃︂ 
+
+> t∈T
+
+Ht, |H| =∑︂ 
+
+> t∈T
+
+LtHt = 240 . (1) We index each head by i = ( t, l, h ) ∈ H .Inspired by importance-based pruning and head-level ab-lation studies [21, 22, 44], we intervene on one attention 1 60 120 180 240 Global rank (descending) −12 −9 −6 −3 0Δ mAP (%) 
+
+(a) DIOR (1-shot)    
+
+> 130 60 0.0 0.4 0.8 Positive scores: 63/240
+
+1 60 120 180 240 Global rank (descending) −12 −9 −6 −3 0
+
+(b) NWPU-VHR-10 (3-shot)      
+
+> 130 60 0.0 0.4 0.8 Positive scores: 30/240 Positive: masking improves mAP |Negative: masking degrades mAP
+
+E-SA E-TSA E-FA D-SA D-TCA D-ICA Fig. 1. Effect of masking one attention head at a time on (a) DIOR with one shot and (b) NWPU-VHR-10 with three shots. Each panel ranks 240 heads across six attention types by masked minus unmasked mAP on the validation set. Positive values indicate improvements. Insets enlarge the positive scores, which include changes below the inference threshold. 
+
+head at a time by zeroing its corresponding channel slice immediately before the output projection. Let A(t,l,h ) denote the pre-projection output of head h in layer l of attention type t. For bidirectional fusion attention, A(t,l,h ) comprises the corresponding head outputs in both the visual and textual branches, which are zeroed out simultaneously as a single intervention. We express the original module output as 
+
+O(t,l ) = Φ t,l (︂ {A(t,l,h )}h∈[Ht]; R(t,l ))︂ , (2) where Φt,l denotes the module-specific output operations, including head aggregation and output projection, and R(t,l )
+
+denotes the residual inputs, if any. For a selected head i, define z(i) 
+
+> j
+
+= 0 if j = i and z(i) 
+
+> j
+
+= 1 
+
+otherwise. The intervention is ˜︁ 
+
+Aj = z(i) 
+
+> j
+
+Aj , j ∈ H . (3) For a fusion head, the same scalar mask is applied to both branch outputs. The masked head outputs are propagated through the corresponding output projections and the subse-quent detector computations. After each evaluation, we restore the selected head. The reference checkpoint, validation set, and evaluation configuration remain fixed throughout profiling. 
+
+2) Global Head Importance Profiling: Let Mθ, z denote the detector with parameters θ and binary head gate vector z ∈{0, 1}|H| . On the fixed validation set Dval , define Fθ (z) = mAP( Mθ, z; Dval ). We express Fθ on a scale from 0 to 100. For the reference checkpoint θ0, the effect of masking head i,in mAP points, is 
+
+∆i ≜ Fθ0 (1 − ei) − Fθ0 (1), (4) where ei is the unit vector corresponding to head i. Anegative ∆i means that removing head i lowers mAP, while a positive ∆i means that removing it improves mAP. Each score measures a marginal effect with all other heads active. The sum of several scores need not predict the effect of jointly masking those heads. We assemble all 240 raw signed scores into a single profile 
+
+P : H → R, i ↦ → ∆i, (5) and sort the heads across all six types in descending order of the change upon masking, 
+
+π = argsort ↓
+
+> i∈H
+
+(∆ i),
+
+∆π1 ≥ · · · ≥ ∆π|H| . (6) We retain the identity of each head and resolve ties using a fixed head order. Each profile costs 241 evaluations on Dval ,one with all heads active and 240 with a single head masked. The ordering supports the progressive masking analysis, while the two intervention rules use the raw scores. 
+
+C. PGSR 1) Masking Probability Assignment: PGSR uses P to assign nonuniform head masking probabilities during fine-tuning. We partition H into critical, neutral, and detrimental tiers using shared nonnegative thresholds τc and τn:
+
+Hcrit = {i ∈ H : ∆ i < −τc},
+
+Hneut = {i ∈ H : −τc ≤ ∆i ≤ τn},
+
+Hdet = {i ∈ H : ∆ i > τ n}.
+
+(7) The terms critical , neutral , and detrimental refer to these score intervals at θ0. In particular, a small positive score can fall in the neutral tier. Let Hdrop ⊆ H denote the heads eligible Interventional Head Profiling       
+
+> GroundingDINO
+> Visual Backbone (Swin-B) Language Backbone (BERT)
+> Individual Head Zero-Out Intervention
+> h0h1h2h4h5h6h7
+
+× Repeat for all heads  
+
+> do(A
+> （l,h
+> ）:=0)
+> Reference Model Intervened Model
+> subtract
+
+Profile-Guided Stochastic Regularization 
+
+> Global Head Importance Profile Stochastic Masking
+
+×××× × × × × 
+
+> Critical Heads:
+> Rarely dropped
+> Neutral Heads:
+> Moderately dropped
+> Detrimental Heads:
+> Frequently dropped masked(5%) masked(20%) masked(50%)
+> ACTIVE ：A=[m/(1-p)] ∙ A
+
+× DROPPED : Output = 0   
+
+> 𝐀 pgcd (Clean Checkpoint)
+> (all dropout removed)
+> Detection Loss
+> 𝐀 = 𝐀🰀𝐀𤀀 + 𝐀 𝐀𣰀𝐀 𝐀 𝐀𝐀𣰀𝐀 + 𝐀 𝐀𥀀𣰀𥠀 𝐀 𝐀𥀀𣰀𥠀
+> (5 epochs. No extral loss terms)
+
+Profile-Guided Deterministic Masking          
+
+> Hcri (Critical)
+> ∆＜− 𝐀 🰀
+> p_min = 0.05
+> Minimal perturbation
+> Hneut (Neutral)
+> −𝐀 🰀 ≤ ∆ ≤ + 𝐀 𝐀
+> Hredn (Detrimental)
+> ∆＞+ 𝐀 𝐀
+> p_max = 0.50
+> Aggressive suppression
+> p_mid = 0.20
+> Moderate regularisation
+> Head Partitioning Pruning Set Selection
+> Hprune = {(l,h | ∆(𝐀, ℎ) >+ 𝐀 𝐀 )}
+> Deterministic Head Mask
+> A(l,h
+> ）[...]←0
+> ∀(𝐀, ℎ) ∈ 𝐀 𝐀𧐀𥠀𝐀𝐀
+> K-shot Input Output
+> Feature Enhancer ………
+> Swin-B BERT
+> Enhancer Decoder
+
+×××××× × ×××  
+
+> ×× ×× ×× × × ××
+> Profile-Guided Stochastic Regularization Fine tuning Profile-Guided Deterministic Masking
+
+PHIDet      
+
+> Decoder
+> )()(001e1i
+> FFi
+
+)(0 1
+
+> 
+
+F )(0 ie1 
+
+> 
+
+F
+
+> Interventional Head Profiling
+
+Fig. 2. PHIDet uses one profile for training and inference. IHP measures the effect of masking each of 240 heads at the reference checkpoint. PGSR assigns three masking probabilities for the remaining training epochs. PGDM suppresses heads above the upper threshold at inference. The head patterns are schematic. 
+
+for masking during training. We assign each head a masking probability as follows: 
+
+pi =
+
+⎧⎪⎪⎪⎨⎪⎪⎪⎩
+
+pmin , i ∈ H crit ∩ H drop ,pmid , i ∈ H neut ∩ H drop ,pmax , i ∈ H det ∩ H drop ,
+
+0, i / ∈ H drop ,
+
+(8) where 0 < p min < p mid < p max < 1. Thus, a critical head remains active more often than a neutral or detrimental head. The expected number of masked heads per batch is ∑︁ i∈H pi.
+
+2) Stochastic Head Masking and Fine-Tuning: Following structured dropout [49, 50], we mask whole heads. The profile determines the masking probabilities, which remain fixed while the sampled masks vary across batches. We indepen-dently sample a Bernoulli variable for each head and share its value across all examples in a batch, 
+
+mi ∼ Bernoulli(1 − pi),˜︁ Ai = mi
+
+max(1 − pi, ϵ ) Ai, (9) where ϵ = 10 −6. For 1−pi > ϵ , inverted scaling preserves the conditional expectation of the masked activation, i.e., Emi [˜︁ Ai |
+
+Ai] = Ai. The scalar mask is broadcast to the corresponding output tensor (or the specified branch outputs) of the head. The native module output becomes ˜︁ 
+
+O(t,l ) = Φ t,l (︂ {˜︁ A(t,l,h )}h∈[Ht]; R(t,l ))︂ . (10) During fine-tuning on Dtrain , we freeze the Swin-B visual backbone and the BERT text encoder of GroundingDINO, while allowing the remaining model parameters to be updated. The training objective is the original detection loss: 
+
+L = Lcls + λbox Lbbox + λgiou Lgiou , (11) where Lcls , Lbbox , and Lgiou denote the focal classification, 
+
+ℓ1 bounding-box regression, and generalized IoU losses, re-spectively. After training, the PGSR masks are disabled to obtain the adapted checkpoint θpgsr . The initial profile P is not updated during fine-tuning. 
+
+D. PGDM 
+
+PGDM uses the initial importance profile P to apply a fixed head mask to the detector adapted through PGSR. Let Helig ⊆H denote the heads eligible for suppression during inference. Using the same threshold for identifying detrimental heads τn
+
+as in Eq. (7), we define the masking set as 
+
+Hmask = {i ∈ H elig : ∆ i > τ n}
+
+= Hdet ∩ H elig . (12) The threshold determines the number of suppressed heads 
+
+Nmask = |H mask |. It need not be the same across shot settings. For each inference pass, the selected head outputs are set to zero: ˜︁ 
+
+Ai ={︄ 0, i ∈ H mask ,
+
+Ai, otherwise . (13) Algorithm 1 PHIDet: Unified Head Profiling and Intervention                                                                     
+
+> Require: Reference checkpoint θ0after 15 epochs, support set
+> Dtrain , validation set Dval , head set H, eligible sets Hdrop and
+> Helig , thresholds τc, τ n, and rates pmin , p mid , p max
+> 1: Stage 1: IHP
+> 2: b←Fθ0(1)
+> 3: for each i∈ H do
+> 4: ∆i←Fθ0(1−ei)−b
+> 5: Restore the selected head
+> 6: end for
+> 7: Construct Pand global order π
+> 8: Stage 2: PGSR Fine-Tuning
+> 9: Partition Hvia Eq. (7)
+> 10: Assign {pi}via Eq. (8)
+> 11: Initialize from θ0and freeze Swin-B and BERT
+> 12: Fine-tune the remaining parameters for five epochs on Dtrain
+> with Eq. (11) and batch masks from Eq. (9)
+> 13: Disable stochastic masking and retain θpgsr
+> 14: Stage 3: PGDM
+> 15: Set Hmask ← H det ∩ H elig via Eq. (12)
+> 16: Set zmask
+> i←1[i / ∈ H mask ]for each i∈ H
+> 17: return θpgsr ,zmask
+
+Let zmask denote the binary gate vector with zmask  
+
+> i
+
+= 0 for 
+
+i ∈ H mask and zmask  
+
+> i
+
+= 1 otherwise. The final prediction is expressed as 
+
+ˆy = M(x; θpgsr , zmask ). (14) The mask and parameters remain fixed at inference. PGDM uses no inverted scaling and requires no labels for an incoming image. It zeros head outputs without removing the correspond-ing projections, so masking alone does not imply a reduction in computation. IV. E XPERIMENTS 
+
+A. Datasets and Evaluation Protocol 
+
+Initialization. The foundation detector experiments start from pretrained GroundingDINO with a Swin-B backbone [3, 52]. We distinguish these pretrained weights from θ0, the check-point obtained after 15 epochs of target adaptation. 
+
+Datasets and data splits. DIOR [1] contains 23,463 images with 192,472 annotated instances in 20 categories. In our experiments, K denotes the number of support images per category. We consider K ∈ { 1, 5, 10 }, with 800 images for validation and 4,693 images for testing. This image count and definition of a shot differ from the 5,000 test images and K annotated instances per category in the CD-ViTO protocol [17]. An image can contain multiple instances of a category. NWPU-VHR-10 [2] contains 650 positive and 150 negative images across ten object categories. We consider 3, 5, 10, and 20 shots with 40 images for validation and 66 images for testing. In the classical protocol, detectors first train on seven base categories and then adapt to novel categories. In the foundation detector protocol, GroundingDINO is fine-tuned directly on all ten categories with K support images per category. As in the comparison by Li et al. [19], both protocols report scores for the same three novel categories, namely airplane, baseball diamond, and tennis court. The training data available to the two groups differ. For both datasets, the test set is disjoint from the support and validation sets. 
+
+Profiling and evaluation. Only the support images enter the detection loss. The validation set is used to construct the head importance profile, which guides both stochastic masking during fine-tuning and deterministic masking at inference. Final detection performance is evaluated on the held-out test set. 
+
+Metrics. For our GroundingDINO experiments, we use COCO-style mean average precision (mAP), averaging over categories and ten IoU thresholds from 0.50 to 0.95 in steps of 0.05 . On DIOR, we also report AP S , AP M , and AP L
+
+for small, medium, and large objects. We express differences as percentage points. Comparisons with other studies are descriptive because their support sets, evaluation procedures, and access to target labels can differ. 
+
+B. Implementation Details 
+
+Training schedule. We train the GroundingDINO baseline and its PHIDet variant for 20 epochs each. The conventional training configuration uses an initial learning rate of 3 × 10 −4,a batch size of 8, a weight decay of 5 × 10 −4, and a warm-up period of 3 epochs. The weights of the classification, bounding-box regression, and generalized IoU losses are set to 1.0, 5.0, and 2.0, respectively. For PHIDet, the checkpoint obtained after 15 epochs of conventional fine-tuning is used as the reference model for IHP and the initialization for PGSR. The model is then fine-tuned for the remaining 5 epochs with a learning rate of 1 × 10 −5 under the PGSR configuration. During PGSR fine-tuning, the Swin-B visual backbone and the BERT text encoder are frozen, while the remaining model parameters are kept trainable. PGDM is applied to the resulting checkpoint during inference on the test set. The two runs have the same epoch count. PHIDet additionally evaluates the validation set 241 times before PGSR. The comparison with the baseline measures the entire adaptation procedure, including its training schedule and access to profiling labels. All experiments are conducted on a single NVIDIA GeForce RTX 4090 GPU. 
+
+Head Intervention Configuration. As summarized in Ta-ble I, the profiling space comprises six attention types in the feature enhancer and decoder of GroundingDINO, with a total of 240 attention heads. All profiled heads are eligible for both stochastic masking during training and deterministic suppression during inference, i.e., Hdrop = Helig = H. We set τc = 1 .0 and τn = 0 .3 in mAP points. The masking probabilities for critical, neutral, and detrimental heads are 
+
+(pmin , p mid , p max ) = (0 .05 , 0.20 , 0.50) . These settings are shared across all six attention types. 
+
+C. Comparison with Existing Methods 1) Results on DIOR: Table II reports 1-shot, 5-shot, and 10-shot results on DIOR. PHIDet reaches 23.1%, 41.0%, and 49.1% mAP. Compared with 19.7%, 37.1%, and 44.3% for the GroundingDINO baseline, the corresponding gains are 3.4, 3.9, and 4.8 points. The largest difference occurs with ten TABLE I HEADS PROFILED IN THE GROUNDING DINO FEATURE ENHANCER AND DECODER . E ACH FUSION HEAD COUNTS ONCE ACROSS THE TWO BRANCHES .
+
+Attention type Lt Ht |H t|
+
+Encoder self-attention (E-SA) 6 8 48 Encoder text self-attn. (E-TSA) 6 4 24 Encoder fusion attention (E-FA) 6 4 24 Decoder self-attention (D-SA) 6 8 48 Decoder image cross-attn. (D-ICA) 6 8 48 Decoder text cross-attn. (D-TCA) 6 8 48 
+
+Total 240   
+
+> TABLE II DIOR MAP (%). T HE SHOT COUNT FOR PHID ET SPECIFIES SUPPORT IMAGES PER CATEGORY .
+
+Method Backbone 1-shot 5-shot 10-shot 
+
+Meta-RCNN [6] ResNet-50 7.8 17.7 20.6 TFA w/cos [9] ResNet-50 8.0 18.1 20.5 FSCE [10] ResNet-50 8.6 18.7 21.9 DeFRCN [11] ResNet-50 9.3 18.9 22.9 Distill-cdfsod [24] ResNet-50 10.5 19.1 26.5 ViTDet-FT [53] ViT-B/14 12.9 23.3 29.4 Detic [15] ViT-L/14 0.1 0.1 0.1 Detic-FT [15] ViT-L/14 4.1 12.1 15.4 DE-ViT [16] ViT-L/14 2.7 7.8 8.4 CD-ViTO [17] ViT-L/14 17.8 26.9 30.8 GroundingDINO [3] Swin-B 19.7 37.1 44.3 ETS [18] Swin-B 16.4 36.2 44.7 Domain-RAG [19] Swin-B 19.3 36.7 45.0 PHIDet (Ours) Swin-B 23.1 41.0 49.1 
+
+support images per category. Among methods using the Swin-B backbone, PHIDet achieves mAP gains of 6.7, 4.8, and 4.4 points over ETS [18], and 3.8, 4.3, and 4.1 points over Domain-RAG [19], respectively. Table III breaks down DIOR performance by object size. PHIDet improves over GroundingDINO in all nine combi-nations of shot count and scale. With one shot, the largest gain is on medium objects, for which AP rises from 16.5% to 21.0%. With ten shots, the gains are 3.5, 1.6, and 5.8 points for small, medium, and large objects, respectively. Thus, the benefit extends across scales, although the scale with the largest gain varies with the support set. Fig. 3 compares predictions on scenes with adjacent sports facilities, ships in a harbor, and groups of baseball fields. In the harbor example, PHIDet retains detections on ships while producing fewer boxes on the surrounding background. The sports scenes illustrate a related challenge, distinguishing nearby objects with similar outlines. These examples illustrate individual predictions, while Table III quantifies performance across the dataset. Fig. 4 compares feature activations on the same DIOR images. In several examples, the strongest PHIDet responses coincide more closely with the annotated objects, while GroundingDINO also responds to nearby background. The         
+
+> TABLE III DIOR AP (%) FOR SMALL (S), MEDIUM (M), AND LARGE (L) OBJECTS UNDER THE EVALUATION PROTOCOL IN SEC . IV-A.
+
+1-shot 5-shot 10-shot Method AP S AP M AP L AP S AP M AP L AP S AP M AP L
+
+GroundingDINO [3] 8.3 16.5 28.4 12.6 28.7 50.3 15.1 34.2 57.2 ETS [18] 5.5 14.5 20.3 12.1 24.5 45.7 14.0 33.8 58.9 Domain-RAG [19] 7.3 16.4 25.8 12.3 27.1 47.4 16.2 35.0 60.6 PHIDet (Ours) 9.1 21.0 30.6 13.9 29.6 53.5 18.6 35.8 63.0     
+
+> TABLE IV NWPU-VHR-10 MAP (%) ON AIRPLANE ,BASEBALL DIAMOND ,AND TENNIS COURT . T HE UPPER BLOCK USES BASE CLASS TRAINING . T HE LOWER BLOCK ADAPTS THE DETECTOR ON ALL TEN CLASSES . B OLD IDENTIFIES THE HIGHEST SCORE IN THE LOWER BLOCK ONLY .
+
+Method Backbone 3-shot 5-shot 10-shot 20-shot 
+
+Meta-RCNN [6] ResNet-50 20.5 21.8 27.0 28.2 FsDetView [54] ResNet-50 24.6 29.6 31.8 32.7 TFA w/cos [9] ResNet-50 16.2 20.5 21.2 21.6 P-CNN [12] ResNet-50 41.8 49.2 63.3 66.8 FSOD [7] ResNet-50 11.0 15.1 16.2 17.1 FSCE [10] ResNet-50 41.6 48.8 60.0 79.6 ICPE [13] ResNet-50 6.1 9.1 12.0 12.2 VFA [8] ResNet-50 13.1 15.1 13.9 20.2 SAE-FSDet [14] ResNet-50 58.0 59.4 71.0 85.1 ETS [18] Swin-B 59.2 64.6 67.7 70.6 Domain-RAG [19] Swin-B 58.2 62.1 66.6 69.7 GroundingDINO [3] Swin-B 61.3 68.8 70.2 73.8 PHIDet (Ours) Swin-B 69.4 73.1 73.7 77.8 
+
+maps illustrate spatial differences between the two detectors. Attributing a gain to a particular head requires the intervention in Eq. (4). 
+
+2) Results on NWPU-VHR-10: Table IV presents the results on NWPU-VHR-10 under two different training protocols. The upper block reports classical few-shot detection methods trained on seven base categories, while the lower block re-ports foundation detector methods directly adapted to all ten categories. PHIDet achieves 69.4%, 73.1%, 73.7%, and 77.8% mAP at 3, 5, 10, and 20 shots, respectively, outperforming the GroundingDINO baseline by 8.1, 4.3, 3.5, and 4.0 mAP points. PHIDet also achieves the highest mAP among the compared foundation detector methods across all four shot settings. Notably, the largest improvement of 8.1 mAP points is observed in the 3-shot setting. Fig. 5 shows predictions in harbor, parking, airport, and sports scenes. The airport example illustrates the challenge of separating adjacent aircraft. The figure also shows detections outside the three novel categories, such as ships and vehicles. These provide visual context only and do not enter the novel class mAP in Table IV. 
+
+D. Head Importance Profiling Stability 
+
+Reusing P for PGDM raises two questions. Does fine-tuning preserve the overall ordering of heads, and do the same heads still exceed the suppression threshold? For this analysis only, we repeat IHP after PGSR to obtain P′. We use Spearman Ours Domain-RAG ETS Baseline 1-shot 5-shot 10-shot 
+
+Ground Truth Fig. 3. Visualization of detection results on the DIOR dataset under 1-shot, 5-shot and 10-shot settings. Baseline Ours  Ground Truth 
+
+Fig. 4. Comparison of feature activation maps on DIOR. The first row shows the input images with ground-truth annotations, followed by the activation maps of GroundingDINO and PHIDet. Warmer colors indicate higher displayed activation intensity. 
+
+correlation to compare the rankings of all 240 heads. Let H(0) det 
+
+and H(1) det be the sets exceeding τn before and after PGSR, 
+
+TABLE V AGREEMENT BETWEEN DIOR PROFILES BEFORE AND AFTER PGSR. RETENTION IS THE FRACTION OF INITIALLY DETRIMENTAL HEADS THAT STILL EXCEED THE SAME THRESHOLD .
+
+Metric 1-shot 5-shot 10-shot 
+
+Spearman correlation 0.914 0.887 0.861 Detrimental head retention 0.600 0.875 0.500 
+
+respectively. We measure retention as Retention =⃓⃓⃓ 
+
+H(0)  
+
+> det
+
+∩ H (1) 
+
+> det
+
+⃓⃓⃓⃓⃓⃓ 
+
+H(0) 
+
+> det
+
+⃓⃓⃓ 
+
+, (15) which quantifies the fraction of initially identified detrimental heads that remain detrimental after fine-tuning. Table V shows that the two measures capture different aspects of stability. Spearman correlations range from 0.861 to 0.914, yet only 60.0%, 87.5%, and 50.0% of the initially detrimental heads remain above the threshold at 1, 5, and 10 shots. A small change near the threshold can alter membership without substantially changing the overall ranking. Fig. 6 shows the corresponding changes for individual heads in the 1-shot setting. We therefore assess the practical value of reusing the initial mask by measuring its effect on mAP after PGSR. 3-shot 5-shot 10-shot 20-shot Baseline Ours  Ground Truth Fig. 5. GroundingDINO and PHIDet predictions on NWPU-VHR-10 at four shot counts. The visualizations include categories beyond the three used to compute novel class mAP. L0 L1 L2 L3 L4 L5                                            
+
+> Pre-PGS R
+> E-SA E-TSA E-FA D-SA D-CA D-TCA
+> L0 L1 L2 L3 L4 L5
+> Post-PGS R
+> 01234567L0 L1 L2 L3 L4 L5
+> Post  − Pre
+> 01230123012345670123456701234567
+> −4 −2 024
+> ΔmAP(%)
+> −0.4 −0.2 0.0 0.2 0.4
+> Change (%)
+> Head index
+
+Fig. 6. Head scores on DIOR with one shot. The panels show scores before PGSR, scores after PGSR, and their difference in mAP points. Rows index layers within each attention type. D-CA denotes decoder image cross-attention (D-ICA in Table I). 
+
+E. Ablation Study 1) Component-Wise Ablation: Table VI compares training and inference interventions on DIOR. Relative to Ground-ingDINO, IHP with PGSR improves mAP by 2.6, 3.0, and 3.5 points at 1, 5, and 10 shots, while IHP with PGDM alone improves it by 1.7, 2.1, and 1.9 points. Applying PGDM to the PGSR checkpoint raises mAP from 22.3%, 40.1%, and 47.8% to 23.1%, 41.0%, and 49.1%. These additional gains of 0.8, 0.9, and 1.3 points show that the initial mask remains useful in all three settings, even when only half of the selected heads remain above the threshold at ten shots. The gains from the two interventions overlap, so their individual effects cannot simply be added. 
+
+2) Comparison of Head Masking Strategies: To investigate the contribution of the importance profile to stochastic head regularization, we compare PGSR with Uniform Dropout and Random Assignment on DIOR under the 1-shot, 5-shot, and 10-shot settings. For a controlled comparison, all three masking strategies share the same expected number of masked attention heads per mini-batch within each few-shot setting. The expected masking budget for the K-shot setting is defined TABLE VI DIOR MAP (%) WITH STOCHASTIC MASKING DURING TRAINING 
+
+(PGSR), FIXED MASKING AT INFERENCE (PGDM), OR BOTH . IHP 
+
+> SUPPLIES THE SCORES FOR EITHER INTERVENTION
+
+.
+
+Method IHP PGSR PGDM 1-shot 5-shot 10-shot 
+
+GroundingDINO ✗ ✗ ✗ 19.7 37.1 44.3 
+
+✓ ✓ ✗ 22.3 40.1 47.8 PHIDet ✓ ✗ ✓ 21.4 39.2 46.2 
+
+✓ ✓ ✓ 23.1 41.0 49.1 
+
+TABLE VII MASKING STRATEGIES ON DIOR WITHOUT PGDM. B IS THE EXPECTED NUMBER OF MASKED HEADS PER BATCH , SHOWN TO ONE DECIMAL PLACE . MAP IS REPORTED IN PERCENT .
+
+Method 1-shot 5-shot 10-shot 
+
+B mAP B mAP B mAP GroundingDINO 0 19.7 0 37.1 0 44.3 Uniform Dropout 47.8 19.9 47.2 37.5 46.1 44.0 Random Assignment 47.8 19.6 47.2 37.2 46.1 44.5 PGSR (Ours) 47.8 22.3 47.2 40.1 46.1 47.8 
+
+as 
+
+BK = |H (K)crit |pmin 
+
++ |H (K)neut |pmid 
+
++ |H (K)det |pmax ,
+
+(16) where K ∈ { 1, 5, 10 } and the three head sets are obtained from the corresponding importance profile. Uniform Dropout assigns an identical masking probability 
+
+p(K)uni = BK /|H| to all attention heads, without consider-ing their individual contributions. Random Assignment ran-domly partitions attention heads into three categories while preserving the number of heads in each category and the corresponding masking probabilities of PGSR. The random category assignment remains fixed throughout fine-tuning. In contrast, PGSR assigns masking probabilities according to the signed importance scores obtained by IHP. All other training configurations remain identical, and PGDM is disabled during inference to isolate the effect of stochastic head regularization. Table VII separates the effect of assigning rates to specific heads from that of masking more heads. Relative to Ground-ingDINO, uniform masking changes mAP by +0 .2, +0 .4,and −0.3 points at 1, 5, and 10 shots. Random assignment changes it by −0.1, +0 .1, and +0 .2 points, respectively. Neither control yields a gain at every shot count. At the same expected budgets, PGSR exceeds Uniform Dropout by 2.4, 2.6, and 3.8 points and Random Assignment by 2.7, 2.9, and 3.3 points. The comparison with Random Assignment is especially informative because it preserves the number of heads assigned to each rate. The observed advantage therefore depends on which heads receive each probability, beyond the choice of the three probabilities them-selves. 
+
+3) Effect of the Number of Suppressed Heads: Fig. 7examines joint masking by progressively suppressing heads in 0 10 20 30 40 50 60                
+
+> Number of Ablated Heads
+> -3.0 -2.0 -1.0 0.0 1.0 2.0
+> Δ mAP (%)
+> (a) DIOR 1-shot
+> +2.0% (n= 5 )
+> 010 20 30 40 50 60
+> Number of Ablated Heads
+> -6.0 -5.0 -4.0 -3.0 -2.0 -1.0 0.0 1.0 2.0
+> Δ mAP (%)
+> (b) DIOR 5-shot
+> +2.2% (n= 8 )
+> 010 20 30 40 50 60
+> Number of Ablated Heads
+> -8.0 -6.0 -4.0 -2.0 0.0 2.0
+> Δ mAP (%)
+> (c) DIOR 10-shot
+> +2.1% (n= 6 )
+
+Fig. 7. Effect of progressive head suppression on DIOR under the 1-, 5-, and 10-shot settings. Attention heads are cumulatively masked in descending order of their IHP importance scores. The vertical axis denotes the mAP change relative to the unmasked detector, and the marked points indicate the maximum performance gains. TABLE VIII DIOR MAP (%) FOR FIVE THRESHOLD PAIRS . A VG . IS THE ARITHMETIC MEAN ACROSS THE THREE SHOT SETTINGS .
+
+Hyperparameters shot settings 
+
+τc τn 1-shot 5-shot 10-shot Avg. 0.5 0.2 22.6 40.4 47.5 36.8 1.0 0.2 22.9 39.8 48.6 37.1 1.0 0.3 23.1 41.0 49.1 37.7 
+
+1.0 0.5 23.0 39.8 49.1 37.3 2.0 0.7 21.4 38.3 45.3 35.0 
+
+descending order of ∆i. The largest observed improvements over the unmasked detector are 2.0, 2.2, and 2.1 mAP points when 5, 8, and 6 heads are masked at 1, 5, and 10 shots, respectively. With further suppression, mAP eventually falls below the unmasked baseline. In particular, 63 individual masks improve the DIOR 1-shot score in Fig. 1, yet the cumulative curve peaks after only five heads. Individual gains therefore do not predict the best joint mask by simple addition. The peaks describe a sweep over mask sizes. PGDM selects heads by τn and does not use the peak of each curve as its operating point. 
+
+4) Sensitivity to Partition Thresholds: Table VIII varies the cutoffs that define the three tiers. At τc = 1 .0, raising τn
+
+from 0.2 to 0.3 increases mean mAP from 37.1% to 37.7%. Raising it to 0.5 reduces the mean to 37.3%. The difference is largest at five shots, where the corresponding scores are 39.8%, 41.0%, and 39.8%. At ten shots, both 0.3 and 0.5 yield 49.1%. At τn = 0 .2, raising τc from 0.5 to 1.0 improves the mean by 0.3 points but lowers the 5-shot score by 0.6 points. The default pair (1 .0, 0.3) has the highest mean among the five pairs tested. Since τn affects both PGSR and PGDM, this sweep cannot attribute the change to either stage alone. 
+
+5) Sensitivity to Masking Probabilities p: Table IX com-pares the three masking rates in Eq. (8). With pmin = 0 .05 
+
+and pmid = 0 .15 , raising pmax from 0.30 to 0.50 increases mean mAP from 36.3% to 37.1%. With pmax = 0 .50 and 
+
+pmin = 0 .05 , raising pmid from 0.15 to 0.20 further increases the mean to 37.7%. The largest gain in this comparison occurs at five shots, where mAP rises from 39.7% to 41.0%. Starting from the default rates (0 .05 , 0.20 , 0.50) , increasing only pmin to 0.10 reduces the mean to 35.7%, while increasing only pmax to 0.70 reduces it to 35.5%. These comparisons TABLE IX DIOR MAP (%) FOR DIFFERENT MASKING PROBABILITIES . A VG . IS THE ARITHMETIC MEAN ACROSS THE THREE SHOT SETTINGS .                                     
+
+> Hyperparameters shot settings
+> pmin pmid pmax 1-shot 5-shot 10-shot Avg. 0.05 0.15 0.30 21.4 38.9 48.6 36.3 0.05 0.15 0.50 22.8 39.7 48.8 37.1 0.05 0.20 0.50 23.1 41.0 49.1 37.7
+> 0.10 0.20 0.50 21.7 39.2 46.3 35.7 0.05 0.20 0.70 21.4 38.5 46.7 35.5
+
+favor the default rates among those tested. Changing a rate also changes the expected number of masked heads, so the matched budgets in Table VII provide a more direct test of the assignment rule. V. C ONCLUSION 
+
+PHIDet uses the change in detection accuracy after masking an attention head to guide how often that head participates in fine-tuning and whether it remains active at inference. On DIOR, assigning masking rates according to these changes outperforms random assignment at the same expected budget. Reusing the initial profile at inference adds 0.8 to 1.3 mAP points after stochastic regularization, even though the set of heads above the threshold changes during adaptation. Across the evaluated settings, PHIDet improves over GroundingDINO by 3.4 to 4.8 points on DIOR and 3.5 to 8.1 points on NWPU-VHR-10. These results demonstrate the effectiveness of head profiling in guiding both few-shot adaptation and inference. REFERENCES 
+
+[1] K. Li, G. Wan, G. Cheng, L. Meng, and J. Han, “Object detection in optical remote sensing images: A survey and a new benchmark,” ISPRS Journal of Photogrammetry and Remote Sensing , vol. 159, pp. 296–307, 2020. [2] G. Cheng, J. Han, P. Zhou, and L. Guo, “Multi-class geospatial object detection and geographic image clas-sification based on collection of part detectors,” ISPRS Journal of Photogrammetry and Remote Sensing , vol. 98, pp. 119–132, 2014. [3] S. Liu, Z. Zeng, T. Ren, F. Li, H. Zhang, J. Yang, Q. Jiang, C. Li, J. Yang, H. Su, J. Zhu, and L. Zhang, “Grounding DINO: Marrying DINO with grounded pre-training for open-set object detection,” in Proceedings of the European Conference on Computer Vision (ECCV) .Springer, 2024, pp. 38–55. [4] J. Pan, Y. Liu, Y. Fu, M. Ma, J. Li, D. P. Paudel, L. Van Gool, and X. Huang, “Locate anything on earth: Advancing open-vocabulary object detection for remote sensing community,” in Proceedings of the AAAI Confer-ence on Artificial Intelligence , vol. 39, no. 6, 2025, pp. 6281–6289. [5] F. Liu, D. Chen, Z. Guan, X. Zhou, J. Zhu, Q. Ye, L. Fu, and J. Zhou, “RemoteCLIP: A vision language founda-tion model for remote sensing,” IEEE Transactions on Geoscience and Remote Sensing , vol. 62, pp. 1–16, 2024. [6] X. Yan, Z. Chen, A. Xu, X. Wang, X. Liang, and L. Lin, “Meta R-CNN: Towards general solver for instance-level low-shot learning,” in Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) ,2019, pp. 9577–9586. [7] Q. Fan, W. Zhuo, C.-K. Tang, and Y.-W. Tai, “Few-shot object detection with attention-RPN and multi-relation detector,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) ,2020, pp. 4013–4022. [8] J. Han, Y. Ren, J. Ding, K. Yan, and G.-S. Xia, “Few-shot object detection via variational feature aggregation,” in Proceedings of the AAAI Conference on Artificial Intelligence , vol. 37, no. 1, 2023, pp. 755–763. [9] X. Wang, T. E. Huang, T. Darrell, J. E. Gonzalez, and F. Yu, “Frustratingly simple few-shot object detection,” in 
+
+Proceedings of the International Conference on Machine Learning (ICML) , 2020. [10] B. Sun, B. Li, S. Cai, Y. Yuan, and C. Zhang, “FSCE: Few-shot object detection via contrastive proposal en-coding,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2021. [11] L. Qiao, Y. Zhao, Z. Li, X. Qiu, J. Wu, and C. Zhang, “DeFRCN: Decoupled faster R-CNN for few-shot object detection,” in Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) , 2021, pp. 8681– 8690. [12] G. Cheng, B. Yan, P. Shi, K. Li, X. Yao, L. Guo, and J. Han, “Prototype-CNN for few-shot object detection in remote sensing images,” IEEE Transactions on Geo-science and Remote Sensing , vol. 60, pp. 1–10, 2022. [13] X. Lu, W. Diao, Y. Mao, J. Li, P. Wang, X. Sun, and K. Fu, “Breaking immutable: Information-coupled prototype elaboration for few-shot object detection,” in 
+
+Proceedings of the AAAI Conference on Artificial Intel-ligence , vol. 37, no. 2, 2023, pp. 1844–1852. [14] Y. Liu, Z. Pan, J. Yang, B. Zhang, G. Zhou, Y. Hu, and Q. Ye, “Few-shot object detection in remote-sensing images via label-consistent classifier and gradual regres-sion,” IEEE Transactions on Geoscience and Remote Sensing , vol. 62, pp. 1–14, 2024. [15] X. Zhou, R. Girdhar, A. Joulin, P. Kr¨ ahenb¨ uhl, and I. Misra, “Detecting twenty-thousand classes using image-level supervision,” in Proceedings of the European Conference on Computer Vision (ECCV) . Springer, 2022. [16] X. Zhang, Y. Liu, Y. Wang, and A. Boularias, “De-tect everything with few examples,” arXiv preprint arXiv:2309.12969 , 2023. [17] Y. Fu, Y. Wang, Y. Pan, L. Huai, X. Qiu, Z. Shangguan, T. Liu, Y. Fu, L. Van Gool, and X. Jiang, “Cross-domain few-shot object detection via enhanced open-set object detector,” in Proceedings of the European Conference on Computer Vision (ECCV) . Springer, 2024. [18] J. Pan, Y. Liu, X. He, L. Peng, J. Li, Y. Sun, and X. Huang, “Enhance then search: An augmentation-search strategy with foundation models for cross-domain few-shot object detection,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW) , 2025. [19] Y. Li, X. Qiu, Y. Fu, J. Chen, T. Qian, X. Zheng, D. P. Paudel, Y. Fu, X. Huang, L. Van Gool, and Y.-G. Jiang, “Domain-RAG: Retrieval-guided compositional image generation for cross-domain few-shot object detection,” in Advances in Neural Information Processing Systems (NeurIPS) , 2025. [20] F. Shen, L. Xu, C. Shi, C. Cui, Y. Xiang, Y. Feng, S. Miao, J. Yu, X. Liu, J. Bi, P. Shao, Y. Sun, X. Xia, and T.-S. Chua, “Understanding and harnessing latent knowledge in large foundation models,” arXiv preprint arXiv:2612.17246 , 2026. [21] P. Michel, O. Levy, and G. Neubig, “Are sixteen heads really better than one?” in Advances in Neural Informa-tion Processing Systems (NeurIPS) , vol. 32, 2019. [22] E. Voita, D. Talbot, F. Moiseev, R. Sennrich, and I. Titov, “Analyzing multi-head self-attention: Specialized heads do the heavy lifting, the rest can be pruned,” in Proceed-ings of the 57th Annual Meeting of the Association for Computational Linguistics (ACL) , 2019, pp. 5797–5808. [23] F. Shen, X. He, M. Wei, and Y. Xie, “A competitive method to VIPriors object detection challenge,” arXiv preprint arXiv:2104.09059 , 2021. [24] W. Xiong, “CD-FSOD: A benchmark for cross-domain few-shot object detection,” in Proceedings of the IEEE International Conference on Acoustics, Speech and Sig-nal Processing (ICASSP) , 2023, pp. 1–5. [25] H. Li, R. Zhang, Y. Pan, J. Ren, and F. Shen, “LR-FPN: Enhancing remote sensing object detection with location refined feature pyramid network,” in International Joint Conference on Neural Networks (IJCNN) , 2024, pp. 1–8. [26] Y. Tang, H. Pan, J. Guo, F. Shen, Z. Zhu, and H. Jia, “Fourier-FPN: Fourier improves multi-scale fea-ture learning for oriented tiny object detection,” in Ad-vanced Intelligent Computing Technology and Applica-tions (ICIC) . Springer, 2024, pp. 450–461. [27] C. Liu, X. Qi, H. Yin, B. Song, K. Li, and F. Shen, “Fea-ture pyramid full granularity attention network for object detection in remote sensing imagery,” in Advanced Intel-ligent Computing Technology and Applications (ICIC) .Springer, 2024, pp. 332–353. [28] H. Gao, S. Wu, Y. Wang, J. Y. Kim, and Y. Xu, “Fsod4rsi: Few-shot object detection for remote sensing images via features aggregation and scale attention,” IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing , vol. 17, pp. 4784–4796, 2024. [29] J. Chen, D. Qin, D. Hou, J. Zhang, M. Deng, and G. Sun, “Multiscale object contrastive learning-derived few-shot object detection in VHR imagery,” IEEE Transactions on Geoscience and Remote Sensing , vol. 60, pp. 1–15, 2022. [30] Z. Zhu, P. Wang, W. Diao, J. Yang, L. Kong, H. Wang, and X. Sun, “Balancing attention to base and novel categories for few-shot object detection in remote sensing imagery,” IEEE Transactions on Geoscience and Remote Sensing , vol. 63, pp. 1–19, 2024. [31] S. Zhang, Z. Chu, T. He, Y. Xu, J. Liu, and S. Mei, “Few-shot object detection on remote sensing images based on diverse regional feature generation,” in IGARSS 2024-2024 IEEE International Geoscience and Remote Sensing Symposium . IEEE, 2024, pp. 9935–9939. [32] N. Carion, F. Massa, G. Synnaeve, N. Usunier, A. Kir-illov, and S. Zagoruyko, “End-to-end object detection with transformers,” in European Conference on Com-puter Vision (ECCV) , 2020, pp. 213–229. [33] X. Zhu, W. Su, L. Lu, B. Li, X. Wang, and J. Dai, “Deformable DETR: Deformable transformers for end-to-end object detection,” in International Conference on Learning Representations (ICLR) , 2021. [34] X. Gu, T.-Y. Lin, W. Kuo, and Y. Cui, “Open-vocabulary object detection via vision and language knowledge dis-tillation,” in Proceedings of the International Conference on Learning Representations (ICLR) , 2022. [35] W. Kuo, Y. Cui, X. Gu, A. J. Piergiovanni, and A. An-gelova, “F-VLM: Open-vocabulary object detection upon frozen vision and language models,” in Proceedings of the International Conference on Learning Representa-tions (ICLR) , 2023. [36] L. H. Li, P. Zhang, H. Zhang, J. Yang, C. Li, Y. Zhong, L. Wang, L. Yuan, L. Zhang, J.-N. Hwang, K.-W. Chang, and J. Gao, “Grounded language-image pre-training,” in 
+
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2022. [37] M. Minderer, A. Gritsenko, A. Stone, M. Neu-mann, D. Weissenborn, A. Dosovitskiy, A. Mahendran, A. Arnab, M. Dehghani, Z. Shen, X. Wang, X. Zhai, T. Kipf, and N. Houlsby, “Simple open-vocabulary object detection with vision transformers,” in Proceedings of the European Conference on Computer Vision (ECCV) .Springer, 2022. [38] M. Minderer, A. Gritsenko, and N. Houlsby, “Scaling open-vocabulary object detection,” in Advances in Neu-ral Information Processing Systems (NeurIPS) , vol. 36, 2023. [39] T. Cheng, L. Song, Y. Ge, W. Liu, X. Wang, and Y. Shan, “YOLO-World: Real-time open-vocabulary object detec-tion,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2024, pp. 16 901–16 911. [40] Z. Wang, R. Prabha, T. Huang, J. Wu, and R. Rajagopal, “SkyScript: A large and semantically diverse vision-language dataset for remote sensing,” in Proceedings of the AAAI Conference on Artificial Intelligence , vol. 38, no. 6, 2024, pp. 5805–5813. [41] Z. Zhang, T. Zhao, Y. Guo, and J. Yin, “RS5M and GeoRSCLIP: A large-scale vision-language dataset and a large vision-language model for remote sensing,” IEEE Transactions on Geoscience and Remote Sensing , 2024. [42] J. Dou, C. Shi, A. Yi, S. Guo, W. Wu, Y. Wang, L. Zhang, F. Shen, and T.-S. Chua, “DNA: Uncovering universal latent forgery knowledge,” in Proceedings of the 43rd International Conference on Machine Learning ,ser. Proceedings of Machine Learning Research, vol. 306. PMLR, 2026, pp. 26 250–26 268. [43] H. Gao, C. Shi, H. Chen, K. Hu, F. Shen, Z. Wang, and T.-S. Chua, “DiffNeuron: Decoding latent differential knowledge in vision foundation models,” arXiv preprint arXiv:2612.14741 , 2026. [44] P. Molchanov et al. , “Importance estimation for neural network pruning,” in CVPR , 2019. [45] R. P. Palenzuela, D. Sch¨ orkhuber, and M. Gelautz, “Importance-guided interpretability and pruning for video transformers in driver action recognition,” in Pro-ceedings of the IEEE/CVF Winter Conference on Appli-cations of Computer Vision (WACV) , 2025, pp. 5295– 5304. [46] J. Hanna and D. Borth, “Know your attention maps: Class-specific token masking for weakly supervised se-mantic segmentation,” in Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) ,2025, pp. 23 763–23 772. [47] G. Huang et al. , “Deep networks with stochastic depth,” in ECCV , 2016. [48] A. Fan et al. , “Reducing transformer depth on demand with structured dropout,” ICLR , 2020. [49] A. N. Gomez, I. Zhang, S. R. Kamalakara, D. Madaan, K. Swersky, Y. Gal, and G. E. Hinton, “Learning sparse networks using targeted dropout,” arXiv preprint arXiv:1905.13678 , 2019. [50] W. Zhou, T. Ge, F. Wei, M. Zhou, and K. Xu, “Scheduled DropHead: A regularization method for transformer mod-els,” in Findings of the Association for Computational Linguistics: EMNLP 2020 , 2020, pp. 1971–1980. [51] B. Li, Y. Hu, X. Nie, C. Han, X. Jiang, T. Guo, and L. Liu, “DropKey for vision transformer,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2023, pp. 22 700–22 709. [52] Z. Liu et al. , “Swin transformer: Hierarchical vision transformer using shifted windows,” in ICCV , 2021. [53] Y. Li, H. Mao, R. Girshick, and K. He, “Exploring plain vision transformer backbones for object detection,” in 
+
+Proceedings of the European Conference on Computer Vision (ECCV) . Springer, 2022. [54] Y. Xiao, V. Lepetit, and R. Marlet, “Few-shot object detection and viewpoint estimation for objects in the wild,” IEEE Transactions on Pattern Analysis and Ma-chine Intelligence , vol. 45, no. 3, pp. 3090–3106, 2023.
